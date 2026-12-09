@@ -1,0 +1,9 @@
+# Cuando todo funcione, fija las versiones con: pip freeze > requirements.lock
+statsbombpy
+mplsoccer
+pandas
+pandera
+sqlalchemy
+psycopg[binary]
+jupyterlab
+pytest

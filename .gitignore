@@ -1,0 +1,16 @@
+# Secretos
+.env
+# Datos y artefactos locales
+data/
+logs/
+*.parquet
+# Python
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

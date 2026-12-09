@@ -1,0 +1,46 @@
+name: pizarra-ia
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pizarra-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pizarra}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: pizarra
+      LECTOR_PASSWORD: ${LECTOR_PASSWORD:?Define LECTOR_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # solo accesible desde tu PC
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pizarra} -d pizarra"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    container_name: pizarra-airflow
+    command: standalone
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-pizarra}:${POSTGRES_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW_CONN_PIZARRA_DB: postgresql://${POSTGRES_USER:-pizarra}:${POSTGRES_PASSWORD}@postgres:5432/pizarra
+      # Cómodo para desarrollo; para producción se construye una imagen propia.
+      _PIP_ADDITIONAL_REQUIREMENTS: "statsbombpy pandera"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./pizarra:/opt/airflow/pizarra
+      - ./data:/opt/airflow/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pg-data:
