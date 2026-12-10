@@ -1,4 +1,4 @@
-"""DAG de ingesta de la Euro 2024: Bronze → Silver → Gold. Se lanza a mano.
+"""DAG de ingesta de la Euro 2024: Bronze → Silver → Gold → métricas. Se lanza a mano.
 
 La conexión a PostgreSQL es `pizarra_db` (variable `AIRFLOW_CONN_PIZARRA_DB`).
 """
@@ -79,6 +79,12 @@ def pizarra_ingesta():
     def gold(match_id):
         with _engine_gold() as engine:
             pipeline.cargar_silver(engine, BASE, match_id)
+        return match_id
+
+    @task
+    def metricas(match_id):
+        with _engine_gold() as engine:
+            pipeline.cargar_metricas_silver(engine, BASE, match_id)
 
     @task
     def comprobar_calidad():
@@ -88,7 +94,7 @@ def pizarra_ingesta():
     # Grupo mapeado: cada partido avanza sin esperar a los demás.
     @task_group
     def partido(match_id):
-        gold(silver(bronze(match_id)))
+        metricas(gold(silver(bronze(match_id))))
 
     partidos = listar_partidos()
     crear_tablas() >> partidos

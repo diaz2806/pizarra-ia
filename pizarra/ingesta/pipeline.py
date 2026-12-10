@@ -20,6 +20,7 @@ from pizarra.ingesta.silver import (
     eventos_silver,
     partido_silver,
 )
+from pizarra.metricas.calcular import calcular_metricas_partido, cargar_metricas
 
 # En el orden de los argumentos de `cargar_partido`.
 TABLAS_SILVER = ("partido", "eventos", "alineacion", "cambio_tactico")
@@ -56,6 +57,15 @@ def cargar_silver(engine, base, match_id):
         engine,
         *(pd.read_pickle(_ruta_silver(base, tipo, match_id)) for tipo in TABLAS_SILVER),
     )
+
+
+def cargar_metricas_silver(engine, base, match_id):
+    """Calcula las métricas de un partido desde Silver y las guarda en Gold."""
+    silver = (
+        pd.read_pickle(_ruta_silver(base, tipo, match_id))
+        for tipo in ("eventos", "alineacion", "cambio_tactico")
+    )
+    cargar_metricas(engine, match_id, *calcular_metricas_partido(*silver))
 
 
 def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):
