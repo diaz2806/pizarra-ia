@@ -80,6 +80,11 @@ def _detalle(eventos, campo):
     return valores
 
 
+def resultado_eventos(eventos):
+    """`resultado` de cada evento Silver, como se guarda en Gold."""
+    return _detalle(eventos, "outcome")
+
+
 def _jugadores(eventos, alineacion, cambio_tactico):
     """Todos los jugadores que aparecen en el partido, una fila por id."""
     origenes = [
@@ -137,7 +142,7 @@ def cargar_partido(engine, partido_df, eventos_df, alineacion_df, cambio_tactico
 
     eventos = eventos_df.assign(
         subtipo=_detalle(eventos_df, "type"),
-        resultado=_detalle(eventos_df, "outcome"),
+        resultado=resultado_eventos(eventos_df),
     )
     # La táctica de Silver no trae el segundo: se toma de su evento.
     cambios = cambio_tactico_df.merge(

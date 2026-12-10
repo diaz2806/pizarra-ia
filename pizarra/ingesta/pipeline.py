@@ -51,6 +51,11 @@ def transformar_partido(base, match_id):
         tabla.to_pickle(ruta)
 
 
+def leer_eventos_silver(base, match_id):
+    """Eventos Silver de un partido; `FileNotFoundError` si no se ha transformado."""
+    return pd.read_pickle(_ruta_silver(base, "eventos", match_id))
+
+
 def cargar_silver(engine, base, match_id):
     """Silver → Gold de un partido."""
     cargar_partido(

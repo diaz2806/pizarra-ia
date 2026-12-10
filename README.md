@@ -109,6 +109,17 @@ Escribe `informes/3943043.md`: tablas de datos, lectura táctica del Analista y 
 párrafos que el Crítico no verifica salen marcados. Con `PIZARRA_LLM=falso` no hace falta
 ningún modelo ni clave (la lectura es un texto de relleno).
 
+## API
+
+Con `PIZARRA_DB_URL` definida, Gold cargada y el modelo elegido como en el Analista:
+
+```bash
+uvicorn pizarra.api.app:app --reload
+```
+
+Los endpoints están documentados en http://localhost:8000/docs. El replay lee los eventos de
+Silver de `PIZARRA_DATOS` (por defecto, `data/`). No tiene autenticación: es solo para local.
+
 ## Datos
 
 Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según
