@@ -58,8 +58,12 @@ def engine():
     engine.dispose()
 
 
+# Sus columnas y su carga se prueban en `test_metricas_gold.py`.
+TABLAS_METRICAS = {"metrica_tramo", "metrica_partido", "red_pases_nodo", "red_pases_arista"}
+
+
 def test_crea_solo_las_tablas_del_modelo(engine):
-    assert set(inspect(engine).get_table_names()) == set(COLUMNAS)
+    assert set(inspect(engine).get_table_names()) == set(COLUMNAS) | TABLAS_METRICAS
 
 
 @pytest.mark.parametrize("tabla", COLUMNAS)
