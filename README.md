@@ -82,6 +82,21 @@ reinicia la aplicación:
 
 La URL lleva la contraseña: no guardes esta configuración en el repositorio.
 
+## Analista
+
+`Analista(crear_llm(), Consultas(url))` explica alertas (`explicar`) y responde preguntas
+sobre un partido (`responder`). El modelo se elige con variables de entorno:
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `PIZARRA_LLM` | `openai` (API compatible: Ollama, vLLM, LiteLLM…), `anthropic` o `falso` | `openai` |
+| `PIZARRA_LLM_URL` | URL de la API compatible con OpenAI | `http://localhost:11434/v1` (Ollama) |
+| `PIZARRA_LLM_MODELO` | Modelo | `qwen3:8b`; con `anthropic`, `claude-opus-5-5` |
+| `PIZARRA_LLM_CLAVE` | Clave de la API compatible, si la pide | no hace falta con Ollama |
+| `ANTHROPIC_API_KEY` | Clave para `anthropic` (de pago) | — |
+
+Con Ollama, descarga antes el modelo (`ollama pull qwen3:8b`).
+
 ## Datos
 
 Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según

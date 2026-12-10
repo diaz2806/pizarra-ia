@@ -1,0 +1,246 @@
+"""Modelos de lenguaje detrás de una interfaz común, para cambiar sin tocar el resto.
+
+El proveedor se elige con ``PIZARRA_LLM``:
+
+- ``openai`` (por defecto): cualquier API compatible con OpenAI. Sin más variables,
+  Ollama en local. Usa ``PIZARRA_LLM_URL``, ``PIZARRA_LLM_MODELO`` y, si el servidor
+  la pide, ``PIZARRA_LLM_CLAVE``.
+- ``anthropic``: la API de Anthropic; el SDK lee ``ANTHROPIC_API_KEY``. El modelo
+  también se cambia con ``PIZARRA_LLM_MODELO``.
+- ``falso``: respuestas guionizadas, para los tests y para probar sin modelo.
+
+Los mensajes de una conversación son diccionarios:
+
+- ``{"rol": "usuario", "texto": str}``
+- ``{"rol": "asistente", "texto": str, "llamadas": [LlamadaHerramienta], "crudo": ...}``
+- ``{"rol": "herramienta", "id": str, "contenido": str}``
+
+Las herramientas son ``{"nombre": str, "descripcion": str, "parametros": JSON Schema}``.
+Los SDK se importan al usarlos: los tests no los necesitan.
+"""
+
+import json
+import os
+import re
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+
+URL_OLLAMA = "http://localhost:11434/v1"
+MODELO_OLLAMA = "qwen3:8b"
+MODELO_ANTHROPIC = "claude-opus-5-5"
+MAX_TOKENS = 16000
+
+# Algunos modelos locales (qwen3) mezclan su razonamiento con la respuesta.
+RAZONAMIENTO = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+@dataclass
+class LlamadaHerramienta:
+    id: str
+    nombre: str
+    argumentos: dict | None  # `None` si el modelo no ha escrito un JSON válido
+
+
+@dataclass
+class RespuestaLLM:
+    texto: str = ""
+    llamadas: list = field(default_factory=list)  # de LlamadaHerramienta
+    # Contenido original del proveedor, para devolvérselo tal cual en el turno siguiente.
+    crudo: object = None
+
+
+class LLM(ABC):
+    @abstractmethod
+    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+        """Siguiente turno del modelo, como `RespuestaLLM`.
+
+        Con `usar_herramientas=False` se le pide que responda sin llamarlas. Siguen
+        declaradas porque la conversación puede contener llamadas anteriores.
+        """
+
+
+class LLMFalso(LLM):
+    """Devuelve en orden las `respuestas` dadas (`RespuestaLLM` o texto).
+
+    Sin guion responde siempre lo mismo, sin cifras. `peticiones` guarda lo recibido.
+    """
+
+    TEXTO_SIN_GUION = "Respuesta del modelo falso: no hay lectura táctica."
+
+    def __init__(self, respuestas=None):
+        self._respuestas = None if respuestas is None else list(respuestas)
+        self.peticiones = []
+
+    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+        self.peticiones.append(
+            {
+                "sistema": sistema,
+                "mensajes": list(mensajes),
+                "herramientas": herramientas,
+                "usar_herramientas": usar_herramientas,
+            }
+        )
+        if self._respuestas is None:
+            return RespuestaLLM(self.TEXTO_SIN_GUION)
+        if not self._respuestas:
+            raise AssertionError("LLMFalso: se ha agotado el guion")
+        respuesta = self._respuestas.pop(0)
+        if isinstance(respuesta, str):
+            return RespuestaLLM(respuesta)
+        return respuesta
+
+
+class LLMCompatibleOpenAI(LLM):
+    def __init__(self, url=None, modelo=None, cliente=None):
+        self.modelo = modelo or os.environ.get("PIZARRA_LLM_MODELO") or MODELO_OLLAMA
+        if cliente is None:
+            from openai import OpenAI
+
+            cliente = OpenAI(
+                base_url=url or os.environ.get("PIZARRA_LLM_URL") or URL_OLLAMA,
+                # Ollama no la comprueba, pero el SDK exige alguna.
+                api_key=os.environ.get("PIZARRA_LLM_CLAVE") or "ollama",
+            )
+        self._cliente = cliente
+
+    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+        respuesta = self._cliente.chat.completions.create(
+            model=self.modelo,
+            messages=[{"role": "system", "content": sistema}]
+            + [self._mensaje(m) for m in mensajes],
+            tools=[
+                {
+                    "type": "function",
+                    "function": {
+                        "name": h["nombre"],
+                        "description": h["descripcion"],
+                        "parameters": h["parametros"],
+                    },
+                }
+                for h in herramientas
+            ],
+            tool_choice="auto" if usar_herramientas else "none",
+        )
+        mensaje = respuesta.choices[0].message
+        return RespuestaLLM(
+            RAZONAMIENTO.sub("", mensaje.content or "").strip(),
+            [
+                LlamadaHerramienta(
+                    llamada.id,
+                    llamada.function.name,
+                    _argumentos(llamada.function.arguments),
+                )
+                for llamada in mensaje.tool_calls or []
+            ],
+        )
+
+    @staticmethod
+    def _mensaje(mensaje):
+        if mensaje["rol"] == "usuario":
+            return {"role": "user", "content": mensaje["texto"]}
+        if mensaje["rol"] == "herramienta":
+            return {
+                "role": "tool",
+                "tool_call_id": mensaje["id"],
+                "content": mensaje["contenido"],
+            }
+        salida = {"role": "assistant", "content": mensaje["texto"]}
+        if mensaje.get("llamadas"):
+            salida["tool_calls"] = [
+                {
+                    "id": llamada.id,
+                    "type": "function",
+                    "function": {
+                        "name": llamada.nombre,
+                        "arguments": json.dumps(llamada.argumentos or {}),
+                    },
+                }
+                for llamada in mensaje["llamadas"]
+            ]
+        return salida
+
+
+class LLMAnthropic(LLM):
+    def __init__(self, modelo=None, cliente=None):
+        self.modelo = modelo or os.environ.get("PIZARRA_LLM_MODELO") or MODELO_ANTHROPIC
+        if cliente is None:
+            from anthropic import Anthropic
+
+            cliente = Anthropic()
+        self._cliente = cliente
+
+    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+        respuesta = self._cliente.messages.create(
+            model=self.modelo,
+            max_tokens=MAX_TOKENS,
+            system=sistema,
+            messages=self._mensajes(mensajes),
+            tools=[
+                {
+                    "name": h["nombre"],
+                    "description": h["descripcion"],
+                    "input_schema": h["parametros"],
+                }
+                for h in herramientas
+            ],
+            tool_choice={"type": "auto" if usar_herramientas else "none"},
+        )
+        bloques = respuesta.content
+        return RespuestaLLM(
+            "".join(b.text for b in bloques if b.type == "text").strip(),
+            [
+                LlamadaHerramienta(b.id, b.name, b.input)
+                for b in bloques
+                if b.type == "tool_use"
+            ],
+            crudo=bloques,
+        )
+
+    @staticmethod
+    def _mensajes(mensajes):
+        """Los resultados de herramientas y el texto seguido van en un mismo turno."""
+        salida = []
+        for mensaje in mensajes:
+            if mensaje["rol"] == "asistente":
+                # `crudo` conserva los bloques de razonamiento que la API exige.
+                contenido = mensaje.get("crudo") or mensaje["texto"]
+                salida.append({"role": "assistant", "content": contenido})
+                continue
+            if mensaje["rol"] == "herramienta":
+                bloque = {
+                    "type": "tool_result",
+                    "tool_use_id": mensaje["id"],
+                    "content": mensaje["contenido"],
+                }
+            else:
+                bloque = {"type": "text", "text": mensaje["texto"]}
+            if salida and salida[-1]["role"] == "user":
+                salida[-1]["content"].append(bloque)
+            else:
+                salida.append({"role": "user", "content": [bloque]})
+        return salida
+
+
+PROVEEDORES = {
+    "falso": LLMFalso,
+    "openai": LLMCompatibleOpenAI,
+    "anthropic": LLMAnthropic,
+}
+
+
+def crear_llm(proveedor=None):
+    """El `LLM` de `proveedor` o, si no se indica, el de ``PIZARRA_LLM``."""
+    proveedor = proveedor or os.environ.get("PIZARRA_LLM") or "openai"
+    if proveedor not in PROVEEDORES:
+        raise ValueError(
+            f"PIZARRA_LLM={proveedor!r} no existe; usa {', '.join(PROVEEDORES)}"
+        )
+    return PROVEEDORES[proveedor]()
+
+
+def _argumentos(texto):
+    try:
+        argumentos = json.loads(texto or "{}")
+    except json.JSONDecodeError:
+        return None
+    return argumentos if isinstance(argumentos, dict) else None

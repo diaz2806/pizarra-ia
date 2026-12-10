@@ -9,4 +9,5 @@ jupyterlab
 pytest
 mcp>=2,<3
 openai
+anthropic
 pyyaml
