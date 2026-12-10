@@ -1,0 +1,193 @@
+"""Informe de partido en Markdown: datos de Gold y lectura táctica verificada.
+
+Las tablas se construyen con código a partir de `pizarra.consultas`. La lectura
+táctica son cuatro párrafos del Analista, cada uno revisado por el Crítico por
+separado: el que no se verifica sale marcado.
+"""
+
+PREGUNTAS = (
+    "Describe el planteamiento inicial de las dos selecciones y, si los hubo, sus "
+    "cambios de sistema.",
+    "Compara cómo presionaron las dos selecciones y dónde recuperaron el balón.",
+    "Explica cómo cambió el dominio del juego a lo largo de los tramos del partido.",
+    "Explica cómo llegaron los goles y qué ocasiones decidieron el partido.",
+)
+FORMATO = " Responde en un solo párrafo, sin títulos, listas ni tablas."
+
+CITA = (
+    "Datos: [StatsBomb Open Data](https://github.com/statsbomb/open-data). "
+    "StatsBomb es la fuente de los datos de este informe."
+)
+SIN_DATO = "—"
+
+
+def generar_informe(partido_id, analista, consultas):
+    """Markdown con el informe de un partido.
+
+    Lanza `ValueError` si el partido o sus métricas no están en Gold.
+    """
+    partido = consultas.partido(partido_id)
+    metricas = consultas.metricas_partido(partido_id)
+    tramos = consultas.metricas_tramos(partido_id)
+    datos = partido["datos"]
+    if datos is None:
+        raise ValueError(f"No existe el partido {partido_id} en Gold")
+    if not metricas["datos"] or not tramos["datos"]:
+        raise ValueError(f"Faltan las métricas del partido {partido_id} en Gold")
+
+    # Local primero, como en el marcador.
+    selecciones = [
+        (datos["local_id"], datos["local"]),
+        (datos["visitante_id"], datos["visitante"]),
+    ]
+    lectura, fuentes_lectura = _lectura(partido_id, analista)
+    lineas = [
+        f"# Informe: {_celda(datos['local'])} - {_celda(datos['visitante'])}",
+        "",
+        "## Datos",
+        "",
+        *_resultado(datos),
+        *_formaciones_y_presion(selecciones, metricas["datos"]),
+        *_dominio(selecciones, tramos["datos"]),
+        "## Lectura táctica",
+        "",
+        *lectura,
+        "## Fuentes",
+        "",
+        *_fuentes(
+            [partido["fuente"], metricas["fuente"], tramos["fuente"], *fuentes_lectura]
+        ),
+        "",
+        CITA,
+    ]
+    return "\n".join(lineas) + "\n"
+
+
+def _resultado(partido):
+    return [
+        "### Resultado",
+        "",
+        *_tabla(
+            ["Fecha", "Fase", "Local", "Marcador", "Visitante"],
+            [
+                [
+                    partido["fecha"],
+                    partido["fase"],
+                    partido["local"],
+                    f"{partido['goles_local']}-{partido['goles_visitante']}",
+                    partido["visitante"],
+                ]
+            ],
+        ),
+    ]
+
+
+def _formaciones_y_presion(selecciones, filas):
+    por_id = {fila["seleccion_id"]: fila for fila in filas}
+    formaciones, presion = [], []
+    for seleccion_id, nombre in selecciones:
+        fila = por_id.get(seleccion_id, {})
+        formaciones.append([nombre, fila.get("formacion_inicial") or SIN_DATO])
+        presion.append(
+            [
+                nombre,
+                _numero(fila.get("ppda"), 2),
+                _numero(fila.get("altura_recuperacion"), 1),
+            ]
+        )
+    return [
+        "### Formaciones iniciales",
+        "",
+        *_tabla(["Selección", "Formación"], formaciones),
+        "### Presión",
+        "",
+        *_tabla(["Selección", "PPDA", "Altura de recuperación"], presion),
+        "PPDA: cuanto menor, más presión. Altura de recuperación: de 0 a 120 "
+        "(portería rival).",
+        "",
+    ]
+
+
+def _dominio(selecciones, filas):
+    por_clave = {(fila["tramo"], fila["seleccion_id"]): fila for fila in filas}
+    salida = []
+    # `filas` ya viene en orden de juego.
+    for tramo in dict.fromkeys(fila["tramo"] for fila in filas):
+        for seleccion_id, nombre in selecciones:
+            fila = por_clave.get((tramo, seleccion_id), {})
+            salida.append(
+                [
+                    tramo,
+                    nombre,
+                    _numero(fila.get("pases_completados"), 0),
+                    _numero(fila.get("tiros"), 0),
+                    _numero(fila.get("xg"), 2),
+                    _numero(fila.get("field_tilt"), 1),
+                ]
+            )
+    return [
+        "### Dominio por tramos",
+        "",
+        *_tabla(
+            [
+                "Tramo",
+                "Selección",
+                "Pases completados",
+                "Tiros",
+                "xG",
+                "Field tilt (%)",
+            ],
+            salida,
+        ),
+    ]
+
+
+def _lectura(partido_id, analista):
+    """Párrafos del Analista (con su aviso si no se verifican) y fuentes usadas."""
+    lineas, fuentes = [], []
+    for pregunta in PREGUNTAS:
+        respuesta = analista.responder(pregunta + FORMATO, partido_id)
+        # En una sola línea: el texto del modelo no puede abrir secciones del informe.
+        lineas += [" ".join(respuesta.texto.split()).lstrip("# "), ""]
+        if not respuesta.verificada:
+            sin_respaldo = ", ".join(respuesta.veredicto.cifras_sin_respaldo)
+            motivo = (
+                f"el Crítico no encuentra en los datos estas cifras: {sin_respaldo}"
+                if sin_respaldo
+                else "el Analista no ha podido redactarlo"
+            )
+            lineas += [f"> ⚠️ **Párrafo no verificado**: {motivo}.", ""]
+        fuentes += respuesta.fuentes
+    return lineas, fuentes
+
+
+def _fuentes(fuentes):
+    """Una línea por consulta distinta: tabla de Gold y filtros."""
+    lineas = []
+    for fuente in fuentes:
+        filtros = ", ".join(
+            f"{clave}={_celda(valor)}" for clave, valor in fuente["filtros"].items()
+        )
+        lineas.append(f"- `{fuente['tabla']}`" + (f" ({filtros})" if filtros else ""))
+    return list(dict.fromkeys(lineas))
+
+
+def _tabla(cabecera, filas):
+    return [
+        "| " + " | ".join(cabecera) + " |",
+        "|" + " --- |" * len(cabecera),
+        *("| " + " | ".join(map(_celda, fila)) + " |" for fila in filas),
+        "",
+    ]
+
+
+def _celda(valor):
+    """Texto de los datos en una línea y sin romper la tabla."""
+    return " ".join(str(valor).split()).replace("|", "\\|")
+
+
+def _numero(valor, decimales):
+    """Con coma decimal; `SIN_DATO` si no hay valor."""
+    if valor is None:
+        return SIN_DATO
+    return f"{valor:.{decimales}f}".replace(".", ",")
