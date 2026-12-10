@@ -1,0 +1,6 @@
+# Los scripts que se ejecutan dentro de Linux (Docker) deben tener finales de línea LF,
+# aunque el repo se clone en Windows (si no, "#!/bin/sh\r" rompe el script).
+*.sh   text eol=lf
+*.sql  text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
