@@ -1,0 +1,134 @@
+/** Contrato de la API (T20). Las lecturas de Gold tienen la forma de `pizarra.consultas`. */
+
+export interface Fuente {
+  tabla: string
+  filtros: Record<string, string | number>
+  truncado?: boolean
+}
+
+export interface Consulta<T> {
+  datos: T
+  fuente: Fuente
+}
+
+export interface Partido {
+  id: number
+  fecha: string
+  fase: string
+  local_id: number
+  visitante_id: number
+  goles_local: number
+  goles_visitante: number
+  local: string
+  visitante: string
+}
+
+export interface MetricaPartido {
+  partido_id: number
+  seleccion_id: number
+  seleccion: string
+  ppda: number | null
+  altura_recuperacion: number | null
+  formacion_inicial: string
+}
+
+export interface MetricaTramo {
+  partido_id: number
+  seleccion_id: number
+  seleccion: string
+  tramo: string
+  pases_completados: number
+  tiros: number
+  xg: number
+  field_tilt: number | null
+}
+
+export interface Metricas {
+  partido: Consulta<MetricaPartido[]>
+  tramos: Consulta<MetricaTramo[]>
+}
+
+export interface NodoRed {
+  jugador_id: number
+  jugador: string
+  seleccion_id: number
+  x: number
+  y: number
+  pases: number
+}
+
+export interface AristaRed {
+  de_id: number
+  a_id: number
+  de: string
+  a: string
+  seleccion_id: number
+  pases: number
+}
+
+export interface RedPases {
+  nodos: NodoRed[]
+  aristas: AristaRed[]
+}
+
+export interface EventoReplay {
+  minuto: number
+  segundo: number
+  tipo: string
+  seleccion: string
+  jugador: string | null
+  x: number | null
+  y: number | null
+  fin_x: number | null
+  fin_y: number | null
+  xg: number | null
+  resultado: string | null
+}
+
+export interface Alerta {
+  minuto: number
+  segundo: number
+  tipo: string
+  seleccion: string
+  descripcion: string
+  datos: Record<string, unknown>
+}
+
+export interface Veredicto {
+  ok: boolean
+  cifras_sin_respaldo: string[]
+  cifras_respaldadas: { cifra: string; fuente: Fuente }[]
+}
+
+export interface Respuesta {
+  texto: string
+  fuentes: Fuente[]
+  veredicto: Veredicto
+  verificada: boolean
+}
+
+export interface OpcionesReplay {
+  velocidad?: number
+  /** Minuto del marcador desde el que empezar. */
+  desde?: number
+}
+
+export interface ManejadoresReplay {
+  alEvento: (evento: EventoReplay) => void
+  alAlerta: (alerta: Alerta) => void
+  /** El flujo se ha cerrado: fin del partido o conexión perdida. */
+  alCerrar?: () => void
+}
+
+export interface ClienteApi {
+  partidos(): Promise<Consulta<Partido[]>>
+  partido(id: number): Promise<Consulta<Partido>>
+  metricas(id: number): Promise<Metricas>
+  redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
+  /** Devuelve la función que detiene el replay. */
+  replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
+  explicar(id: number, alerta: Alerta): Promise<Respuesta>
+  preguntar(id: number, pregunta: string): Promise<Respuesta>
+  /** Markdown. */
+  informe(id: number): Promise<string>
+}

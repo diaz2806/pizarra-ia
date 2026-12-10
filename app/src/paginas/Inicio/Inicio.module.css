@@ -1,0 +1,168 @@
+.titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cuadro {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--separacion);
+}
+
+.ronda {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Cada cruce ocupa la misma fracción de su columna: así queda entre los dos de los que sale. */
+.ronda ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.ronda li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.cruce,
+.fila {
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.cruce:hover,
+.fila:hover {
+  background: var(--grada-alta);
+}
+
+.cruce {
+  display: block;
+  padding: 6px 10px;
+}
+
+.cruce > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 20px/1.3 var(--cond);
+}
+
+.cruce small {
+  display: block;
+  color: var(--cal-tenue);
+  font-size: 12px;
+}
+
+/* La que pasa destaca por peso y color; la eliminada queda en gris. */
+.ganadora {
+  color: var(--cal);
+}
+
+.eliminada {
+  color: var(--cal-tenue);
+}
+
+.eliminada .sigla,
+.eliminada .goles {
+  font-weight: 400;
+  font-family: var(--texto);
+  font-size: 16px;
+}
+
+.goles {
+  margin-left: auto;
+}
+
+.punto {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.grupos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--separacion);
+  margin-top: var(--separacion);
+}
+
+.grupos ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: 52px 1fr 40px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.fecha {
+  color: var(--cal-tenue);
+  font-size: 12px;
+}
+
+.local,
+.visitante {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 16px var(--cond);
+}
+
+.local {
+  justify-content: flex-end;
+}
+
+.marcador {
+  font: 700 20px var(--cond);
+  text-align: center;
+}
+
+@media (max-width: 1199px) {
+  .cuadro {
+    gap: 12px;
+  }
+
+  .grupos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .cuadro,
+  .grupos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cuadro {
+    gap: var(--separacion);
+  }
+
+  .fila {
+    min-height: 44px;
+  }
+}

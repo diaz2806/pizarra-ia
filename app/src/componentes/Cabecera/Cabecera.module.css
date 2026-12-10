@@ -1,0 +1,42 @@
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 700 22px var(--cond);
+  text-decoration: none;
+}
+
+.marca svg {
+  width: 26px;
+  height: 26px;
+}
+
+.selector {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--cal-tenue);
+  font-size: 14px;
+}
+
+.cambiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--cal);
+  text-decoration: none;
+}

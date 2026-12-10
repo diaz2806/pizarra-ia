@@ -1,0 +1,12 @@
+.hueco {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px dashed var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal-tenue);
+  font-size: 14px;
+  text-align: center;
+}

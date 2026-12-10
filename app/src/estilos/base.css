@@ -1,0 +1,100 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(1200px 500px at 50% -200px, var(--focos) 0%, var(--estadio) 60%)
+    no-repeat var(--estadio);
+  color: var(--cal);
+  font: 400 15px/1.5 var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amarilla);
+  outline-offset: 2px;
+}
+
+.app {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px 28px 40px;
+}
+
+.panel {
+  min-width: 0;
+  padding: 18px 20px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--cond);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 20px;
+}
+
+.sub {
+  color: var(--cal-tenue);
+  font-size: 14px;
+}
+
+.aviso {
+  padding: 24px 0;
+}
+
+.pie {
+  margin-top: 28px;
+  color: var(--cal-tenue);
+  font-size: 12px;
+  text-align: center;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .app {
+    padding: 12px 14px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

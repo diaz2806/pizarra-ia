@@ -109,6 +109,19 @@ Escribe `informes/3943043.md`: tablas de datos, lectura táctica del Analista y 
 párrafos que el Crítico no verifica salen marcados. Con `PIZARRA_LLM=falso` no hace falta
 ningún modelo ni clave (la lectura es un texto de relleno).
 
+## App
+
+La interfaz está en `app/` (React + Vite + TypeScript) y necesita Node 22:
+
+```bash
+cd app
+npm ci
+npm run dev        # http://localhost:5173
+```
+
+Sin más configuración usa datos de ejemplo. Los comandos, la conexión con la API y las
+capturas están en [`app/README.md`](app/README.md).
+
 ## Datos
 
 Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según
