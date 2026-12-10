@@ -1,6 +1,8 @@
 """Analista con `LLMFalso` y la final de la Euro 2024 (SQLite, sin red ni modelo)."""
 
+import inspect
 import json
+from importlib import import_module
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +11,7 @@ from pizarra.agentes.analista import (
     MAX_EVENTOS,
     MAX_LLAMADAS,
     SIN_RESPUESTA,
+    SISTEMA,
     Analista,
 )
 from pizarra.agentes.llm import (
@@ -204,6 +207,39 @@ def test_el_proveedor_se_elige_con_la_variable(monkeypatch):
     monkeypatch.setenv("PIZARRA_LLM", "otro")
     with pytest.raises(ValueError):
         crear_llm()
+
+
+def test_el_prompt_del_sistema_define_el_ppda(consultas):
+    llm = LLMFalso(["No lo sé."])
+
+    Analista(llm, consultas).responder("¿Qué es el PPDA?", FINAL)
+
+    sistema = llm.peticiones[0]["sistema"]
+    assert "PPDA (pases permitidos por acción defensiva)" in sistema
+    assert "÷ acciones defensivas de `equipo`" in sistema
+    assert "di que no\n  lo sabes" in sistema
+
+
+@pytest.mark.parametrize("nombre", ["dominio", "formaciones", "presion", "red_pases"])
+def test_el_glosario_cubre_todas_las_metricas(nombre):
+    modulo = import_module(f"pizarra.metricas.{nombre}")
+    publicas = [
+        funcion
+        for nombre_funcion, funcion in inspect.getmembers(modulo, inspect.isfunction)
+        if not nombre_funcion.startswith("_") and funcion.__module__ == modulo.__name__
+    ]
+
+    assert publicas
+    for funcion in publicas:
+        assert inspect.getdoc(funcion) in SISTEMA
+
+
+def test_el_modelo_por_defecto_de_ollama(monkeypatch):
+    monkeypatch.delenv("PIZARRA_LLM_MODELO", raising=False)
+
+    llm = LLMCompatibleOpenAI(cliente=SimpleNamespace())
+
+    assert llm.modelo == "qwen3:4b-instruct-2507-q4_K_M"
 
 
 # Los adaptadores se prueban con un cliente de mentira: solo la traducción.

@@ -26,7 +26,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
 URL_OLLAMA = "http://localhost:11434/v1"
-MODELO_OLLAMA = "qwen3:8b"
+MODELO_OLLAMA = "qwen3:4b-instruct-2507-q4_K_M"
 MODELO_ANTHROPIC = "claude-opus-5-5"
 MAX_TOKENS = 16000
 

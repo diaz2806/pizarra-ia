@@ -91,11 +91,11 @@ sobre un partido (`responder`). El modelo se elige con variables de entorno:
 |---|---|---|
 | `PIZARRA_LLM` | `openai` (API compatible: Ollama, vLLM, LiteLLM…), `anthropic` o `falso` | `openai` |
 | `PIZARRA_LLM_URL` | URL de la API compatible con OpenAI | `http://localhost:11434/v1` (Ollama) |
-| `PIZARRA_LLM_MODELO` | Modelo | `qwen3:8b`; con `anthropic`, `claude-opus-5-5` |
+| `PIZARRA_LLM_MODELO` | Modelo | `qwen3:4b-instruct-2507-q4_K_M`; con `anthropic`, `claude-opus-5-5` |
 | `PIZARRA_LLM_CLAVE` | Clave de la API compatible, si la pide | no hace falta con Ollama |
 | `ANTHROPIC_API_KEY` | Clave para `anthropic` (de pago) | — |
 
-Con Ollama, descarga antes el modelo (`ollama pull qwen3:8b`).
+Con Ollama, descarga antes el modelo (`ollama pull qwen3:4b-instruct-2507-q4_K_M`).
 
 ## Informe de partido
 
