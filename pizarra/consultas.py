@@ -1,0 +1,244 @@
+"""Consultas de solo lectura sobre Gold: la única puerta para leerla.
+
+Las usan el servidor MCP y los agentes. Cada método devuelve
+``{"datos": ..., "fuente": {"tabla": ..., "filtros": {...}}}`` para que el Crítico
+pueda comprobar cada cifra. Solo hay `SELECT`, y todos los valores van como
+parámetros de SQLAlchemy.
+
+Las selecciones se piden por id o por su nombre en Gold (`Spain`); si no existe,
+se lanza `ValueError`. Si no hay filas, `datos` queda vacío (`None` en `partido`).
+
+Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
+"""
+
+import unicodedata
+
+from sqlalchemy import create_engine, func, select
+
+from pizarra.gold import metricas, modelo
+from pizarra.metricas.dominio import TRAMOS
+
+MAX_JUGADORES = 25
+ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
+
+
+def _respuesta(datos, *tablas, **filtros):
+    """`filtros` sin valor (`None`) no se han aplicado y no se anotan."""
+    return {
+        "datos": datos,
+        "fuente": {
+            "tabla": ", ".join(tabla.fullname for tabla in tablas),
+            "filtros": {k: v for k, v in filtros.items() if v is not None},
+        },
+    }
+
+
+def _simplificar(texto):
+    """Sin tildes ni mayúsculas, para comparar nombres."""
+    descompuesto = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in descompuesto if not unicodedata.combining(c)).casefold()
+
+
+def _consulta_partidos():
+    partido = modelo.partido.c
+    local = modelo.seleccion.alias("local")
+    visitante = modelo.seleccion.alias("visitante")
+    return (
+        select(
+            *modelo.partido.c,
+            local.c.nombre.label("local"),
+            visitante.c.nombre.label("visitante"),
+        )
+        .select_from(
+            modelo.partido.join(local, partido.local_id == local.c.id).join(
+                visitante, partido.visitante_id == visitante.c.id
+            )
+        )
+        .order_by(partido.fecha, partido.id)
+    )
+
+
+def _con_seleccion(tabla):
+    """Filas de una tabla de métricas con el nombre de su selección."""
+    return select(*tabla.c, modelo.seleccion.c.nombre.label("seleccion")).join_from(
+        tabla, modelo.seleccion, tabla.c.seleccion_id == modelo.seleccion.c.id
+    )
+
+
+class Consultas:
+    def __init__(self, engine):
+        """`engine` es un `Engine` o la URL de conexión."""
+        if isinstance(engine, str):
+            engine = create_engine(engine)
+        self._engine = modelo.preparar_engine(engine)
+
+    def _filas(self, consulta):
+        with self._engine.connect() as conexion:
+            return [dict(fila) for fila in conexion.execute(consulta).mappings()]
+
+    def _seleccion_id(self, seleccion):
+        """Id de la selección pedida por id o nombre; `None` si no se pide ninguna."""
+        if seleccion is None:
+            return None
+        tabla = modelo.seleccion.c
+        texto = str(seleccion).strip()
+        if texto.isdecimal():
+            condicion = tabla.id == int(texto)
+        else:
+            condicion = func.lower(tabla.nombre) == texto.lower()
+        filas = self._filas(select(tabla.id).where(condicion))
+        if not filas:
+            raise ValueError(f"No existe la selección {seleccion!r}")
+        return filas[0]["id"]
+
+    def listar_partidos(self, fase=None):
+        """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…)."""
+        consulta = _consulta_partidos()
+        if fase is not None:
+            consulta = consulta.where(
+                func.lower(modelo.partido.c.fase) == fase.lower()
+            )
+        datos = self._filas(consulta)
+        for fila in datos:
+            fila["fecha"] = fila["fecha"].isoformat()
+        return _respuesta(datos, modelo.partido, fase=fase)
+
+    def partido(self, partido_id):
+        """Fecha, fase, selecciones y marcador de un partido."""
+        datos = self._filas(
+            _consulta_partidos().where(modelo.partido.c.id == partido_id)
+        )
+        for fila in datos:
+            fila["fecha"] = fila["fecha"].isoformat()
+        return _respuesta(
+            datos[0] if datos else None, modelo.partido, id=partido_id
+        )
+
+    def _metricas(self, tabla, partido_id, seleccion):
+        seleccion_id = self._seleccion_id(seleccion)
+        consulta = _con_seleccion(tabla).where(tabla.c.partido_id == partido_id)
+        if seleccion_id is not None:
+            consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
+        datos = self._filas(consulta.order_by(tabla.c.seleccion_id))
+        return _respuesta(
+            datos, tabla, partido_id=partido_id, seleccion_id=seleccion_id
+        )
+
+    def metricas_partido(self, partido_id, seleccion=None):
+        """PPDA, altura de recuperación y formación inicial de cada selección."""
+        return self._metricas(metricas.metrica_partido, partido_id, seleccion)
+
+    def metricas_tramos(self, partido_id, seleccion=None):
+        """Pases completados, tiros, xG y field tilt por tramo, en orden de juego."""
+        respuesta = self._metricas(metricas.metrica_tramo, partido_id, seleccion)
+        respuesta["datos"].sort(key=lambda fila: ORDEN_TRAMOS.index(fila["tramo"]))
+        return respuesta
+
+    def eventos(
+        self, partido_id, minuto_desde=0, minuto_hasta=130, tipo=None, limite=200
+    ):
+        """Eventos en orden de juego, con los dos minutos incluidos.
+
+        Devuelve como mucho `limite` filas; `fuente["truncado"]` avisa de que había
+        más, para que nadie cuente sobre una lista incompleta.
+        """
+        # En SQLite un LIMIT negativo significa «sin límite».
+        limite = max(int(limite), 0)
+        evento = modelo.evento
+        receptor = modelo.jugador.alias("receptor")
+        consulta = (
+            select(
+                *evento.c,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                modelo.jugador.c.nombre.label("jugador"),
+                receptor.c.nombre.label("receptor"),
+            )
+            .select_from(
+                evento.join(
+                    modelo.seleccion, evento.c.seleccion_id == modelo.seleccion.c.id
+                )
+                .outerjoin(modelo.jugador, evento.c.jugador_id == modelo.jugador.c.id)
+                .outerjoin(receptor, evento.c.receptor_id == receptor.c.id)
+            )
+            .where(
+                evento.c.partido_id == partido_id,
+                evento.c.minuto >= minuto_desde,
+                evento.c.minuto <= minuto_hasta,
+            )
+            # El descuento de una parte repite minutos de la siguiente.
+            .order_by(evento.c.periodo, evento.c.indice)
+            .limit(limite + 1)  # una de más para saber si se ha recortado
+        )
+        if tipo is not None:
+            consulta = consulta.where(evento.c.tipo == tipo)
+        datos = self._filas(consulta)
+        respuesta = _respuesta(
+            datos[:limite],
+            evento,
+            partido_id=partido_id,
+            minuto_desde=minuto_desde,
+            minuto_hasta=minuto_hasta,
+            tipo=tipo,
+            limite=limite,
+        )
+        respuesta["fuente"]["truncado"] = len(datos) > limite
+        return respuesta
+
+    def buscar_jugador(self, nombre):
+        """Jugadores cuyo nombre o apodo contiene todas las palabras de `nombre`.
+
+        No distingue tildes ni mayúsculas. Se filtra en Python porque `LIKE` no lo
+        hace igual en SQLite y PostgreSQL, y en un torneo hay pocos cientos de filas.
+        """
+        palabras = _simplificar(nombre).split()
+        jugador = modelo.jugador
+        encontrados = []
+        if palabras:
+            for fila in self._filas(
+                _con_seleccion(jugador).order_by(jugador.c.nombre)
+            ):
+                texto = _simplificar(f"{fila['nombre']} {fila['apodo'] or ''}")
+                if all(palabra in texto for palabra in palabras):
+                    encontrados.append(fila)
+        respuesta = _respuesta(encontrados[:MAX_JUGADORES], jugador, nombre=nombre)
+        respuesta["fuente"]["truncado"] = len(encontrados) > MAX_JUGADORES
+        return respuesta
+
+    def red_pases(self, partido_id, seleccion):
+        """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas)."""
+        seleccion_id = self._seleccion_id(seleccion)
+        if seleccion_id is None:
+            raise ValueError("red_pases necesita una selección")
+        nodo = metricas.red_pases_nodo
+        arista = metricas.red_pases_arista
+        jugador = modelo.jugador
+        nodos = (
+            select(*nodo.c, jugador.c.nombre.label("jugador"))
+            .join_from(nodo, jugador, nodo.c.jugador_id == jugador.c.id)
+            .where(
+                nodo.c.partido_id == partido_id, nodo.c.seleccion_id == seleccion_id
+            )
+            .order_by(nodo.c.pases.desc(), nodo.c.jugador_id)
+        )
+        de = jugador.alias("de")
+        a = jugador.alias("a")
+        aristas = (
+            select(*arista.c, de.c.nombre.label("de"), a.c.nombre.label("a"))
+            .select_from(
+                arista.join(de, arista.c.de_id == de.c.id).join(
+                    a, arista.c.a_id == a.c.id
+                )
+            )
+            .where(
+                arista.c.partido_id == partido_id,
+                arista.c.seleccion_id == seleccion_id,
+            )
+            .order_by(arista.c.pases.desc(), arista.c.de_id, arista.c.a_id)
+        )
+        return _respuesta(
+            {"nodos": self._filas(nodos), "aristas": self._filas(aristas)},
+            nodo,
+            arista,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+        )
