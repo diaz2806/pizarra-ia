@@ -2,7 +2,7 @@
 
 Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un encargo completo (dónde, qué sabemos, qué no, cuándo acaba) y también existe como *issue* en GitHub.
 
-**Cómo se usa:** se lanza una ola entera; cuando sus PR están revisados y fusionados en `main`, se lanza la siguiente. Una tarea que depende de otra **no empieza** si esa otra no está en `main`.
+**Cómo se usa:** se lanza una ola entera; cuando sus PR están revisados y fusionados en `pre-deploy`, se lanza la siguiente. Una tarea que depende de otra **no empieza** si esa otra no está en `pre-deploy`.
 
 | Tarea | Ola | Depende de | Qué |
 | --- | --- | --- | --- |
@@ -73,11 +73,11 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 - ADR 0002 explica el modelo (contexto, decisión, consecuencias), con el formato del ADR 0001.
 - Test que crea las tablas en SQLite y comprueba columnas y claves. `pytest -q` en verde.
 
-## Ola 2 · necesitan la ola 1 en main
+## Ola 2 · necesitan la ola 1 en pre-deploy
 
 ### T04 · Capa Silver: aplanar eventos y validar con Pandera
 
-**Antes de empezar:** comprueba con `git log main` que T01 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T01 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `pizarra/ingesta/silver.py`, `pizarra/ingesta/esquemas.py` y `tests/test_silver.py`.
 
@@ -99,7 +99,7 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 
 ### T05 · Carga en Gold desde Silver
 
-**Antes de empezar:** comprueba con `git log main` que T01, T03 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T01, T03 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `pizarra/ingesta/gold.py` y `tests/test_carga_gold.py`.
 
@@ -121,7 +121,7 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 
 ### T06 · DAG de Airflow: Bronze → Silver → Gold
 
-**Antes de empezar:** comprueba con `git log main` que T02, T04, T05 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T02, T04, T05 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `dags/pizarra_ingesta.py` y `tests/test_dag.py`.
 
@@ -139,11 +139,11 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 - `tests/test_dag.py` carga el `DagBag` y comprueba que no hay errores de importación (se salta solo si Airflow no está instalado).
 - En el PR, el comando para probarlo: `docker compose exec airflow airflow dags list-import-errors`.
 
-## Ola 4 · métricas (bloque 2), necesitan T04 en main
+## Ola 4 · métricas (bloque 2), necesitan T04 en pre-deploy
 
 ### T07 · Métrica: onces y formaciones
 
-**Antes de empezar:** comprueba con `git log main` que T04 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T04 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `pizarra/metricas/formaciones.py` (+ `__init__.py`) y `tests/test_formaciones.py`.
 
@@ -161,7 +161,7 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 
 ### T08 · Métrica: dominio por tramos de 15 minutos
 
-**Antes de empezar:** comprueba con `git log main` que T04 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T04 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `pizarra/metricas/dominio.py` y `tests/test_dominio.py`.
 
@@ -180,7 +180,7 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 
 ### T09 · Métrica: presión (PPDA y altura de recuperación)
 
-**Antes de empezar:** comprueba con `git log main` que T04 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T04 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `pizarra/metricas/presion.py` y `tests/test_presion.py`.
 
@@ -198,7 +198,7 @@ Tareas para el equipo de agentes durante la semana de vacaciones. Cada una es un
 
 ### T10 · Métrica: red de pases y posiciones medias
 
-**Antes de empezar:** comprueba con `git log main` que T04 ya está fusionado. Si no, para y avisa.
+**Antes de empezar:** comprueba con `git log pre-deploy` que T04 ya está fusionado. Si no, para y avisa.
 
 **Dónde:** `pizarra/metricas/red_pases.py` y `tests/test_red_pases.py`.
 
