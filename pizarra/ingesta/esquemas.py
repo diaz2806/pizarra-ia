@@ -48,6 +48,21 @@ ESQUEMA_EVENTOS = pa.DataFrameSchema(
     ),
 )
 
+ESQUEMA_PARTIDO = pa.DataFrameSchema(
+    {
+        "match_id": pa.Column(int, unique=True),
+        "match_date": pa.Column(str),
+        "competition_stage": pa.Column(str),
+        "home_team_id": pa.Column(int),
+        "home_team": pa.Column(str),
+        "away_team_id": pa.Column(int),
+        "away_team": pa.Column(str),
+        "home_score": pa.Column(int, pa.Check.ge(0)),
+        "away_score": pa.Column(int, pa.Check.ge(0)),
+    },
+    coerce=True,
+)
+
 # Una fila por jugador de cada `tactics`. La usan `alineacion` y `cambio_tactico`.
 ESQUEMA_TACTICA = pa.DataFrameSchema(
     {

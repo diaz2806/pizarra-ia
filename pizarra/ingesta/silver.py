@@ -9,7 +9,11 @@ Los nombres de columna siguen los de `statsbombpy`: `type`, `team`, `team_id`,
 
 import pandas as pd
 
-from pizarra.ingesta.esquemas import ESQUEMA_EVENTOS, ESQUEMA_TACTICA
+from pizarra.ingesta.esquemas import (
+    ESQUEMA_EVENTOS,
+    ESQUEMA_PARTIDO,
+    ESQUEMA_TACTICA,
+)
 
 # Columna de lista -> columnas en las que se reparte.
 COORDENADAS = {
@@ -71,6 +75,28 @@ def eventos_silver(json_eventos):
             eventos[columna] = eventos[columna].astype("Int64")
 
     return ESQUEMA_EVENTOS.validate(eventos)
+
+
+def partido_silver(json_partidos, match_id):
+    """DataFrame de una fila con el partido `match_id` de la lista de partidos."""
+    filas = [
+        {
+            "match_id": partido["match_id"],
+            "match_date": partido["match_date"],
+            "competition_stage": partido["competition_stage"]["name"],
+            "home_team_id": partido["home_team"]["home_team_id"],
+            "home_team": partido["home_team"]["home_team_name"],
+            "away_team_id": partido["away_team"]["away_team_id"],
+            "away_team": partido["away_team"]["away_team_name"],
+            "home_score": partido["home_score"],
+            "away_score": partido["away_score"],
+        }
+        for partido in _lista(json_partidos)
+        if partido["match_id"] == match_id
+    ]
+    if not filas:
+        raise ValueError(f"El partido {match_id} no está en la lista de partidos")
+    return ESQUEMA_PARTIDO.validate(pd.DataFrame(filas))
 
 
 def _tactica(json_eventos, tipo):
