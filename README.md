@@ -31,6 +31,57 @@ el log al arrancar: `docker compose logs airflow | grep -i password`.
 | `tests/` | Tests y set de regresión | 2–7 |
 | `docs/adr/` | Decisiones de arquitectura | todo |
 
+## Servidor MCP `pizarra-mcp`
+
+Expone Gold como herramientas de solo lectura: `listar_partidos`, `partido`,
+`metricas_partido`, `metricas_tramos`, `eventos`, `buscar_jugador` y `red_pases`. Cada
+respuesta trae `datos` y `fuente` (tabla y filtros).
+
+Antes hay que tener el entorno arrancado, Gold cargada por el pipeline y las dependencias
+instaladas. El servidor lee la base de datos de la variable `PIZARRA_DB_URL`; usa el usuario
+de solo lectura `pizarra_lector`, con la contraseña que pusiste en `LECTOR_PASSWORD`:
+
+```
+postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra
+```
+
+Si cambiaste `POSTGRES_PORT`, cambia también el puerto. Con la variable definida,
+`python -m pizarra.mcp.servidor` arranca el servidor por stdio (normalmente lo lanza el
+cliente, no tú).
+
+En los ejemplos, `<repo>` es la ruta absoluta de este repositorio. El Python es el del
+entorno virtual (en Linux y macOS, `<repo>/.venv/bin/python`).
+
+### Claude Code
+
+```bash
+claude mcp add --env PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra" --env PYTHONPATH="<repo>" --transport stdio pizarra-mcp -- "<repo>/.venv/Scripts/python.exe" -m pizarra.mcp.servidor
+```
+
+Compruébalo con `claude mcp list` o con `/mcp` dentro de una sesión.
+
+### Claude Desktop
+
+En *Settings → Developer → Edit Config* (`claude_desktop_config.json`) añade esto y
+reinicia la aplicación:
+
+```json
+{
+  "mcpServers": {
+    "pizarra-mcp": {
+      "command": "<repo>/.venv/Scripts/python.exe",
+      "args": ["-m", "pizarra.mcp.servidor"],
+      "env": {
+        "PIZARRA_DB_URL": "postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra",
+        "PYTHONPATH": "<repo>"
+      }
+    }
+  }
+}
+```
+
+La URL lleva la contraseña: no guardes esta configuración en el repositorio.
+
 ## Datos
 
 Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según
