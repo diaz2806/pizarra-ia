@@ -8,5 +8,5 @@ psycopg[binary]
 jupyterlab
 pytest
 mcp
-anthropic
+openai
 pyyaml
