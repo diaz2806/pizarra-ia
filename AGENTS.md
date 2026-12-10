@@ -22,8 +22,9 @@ Lee también `docs/adr/` antes de proponer cambios de arquitectura.
 - Nombres del dominio en español y siempre iguales: partido, selección, jugador, evento,
   tramo, alerta, informe. No inventes sinónimos.
 - Tests sin red ni base de datos real: datos de `tests/fixtures/` y SQLite en memoria.
-- Si una tarea depende de otra que aún no está en `main`, no empieces: para y avísalo.
-- Cambios pequeños, una rama por tarea y PR en borrador; el merge lo hace Alberto.
+- Ramas: cada tarea sale de `pre-deploy` y su PR va contra `pre-deploy`. Nunca contra `main`: `main` solo recibe lo que Alberto ha probado.
+- Si una tarea depende de otra que aún no está en `pre-deploy`, no empieces: para y avísalo.
+- Cambios pequeños, una rama por tarea.
 - Las tareas de la semana están en `docs/backlog/` y como issues de GitHub.
 
 ## No tocar
