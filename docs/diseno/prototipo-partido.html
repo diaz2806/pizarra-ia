@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pizarra IA · Final de la Euro 2024 (prototipo)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/700.css">
+<style>
+:root{
+  --estadio:#0F1E2E; --grada:#16293D; --grada-alta:#1E3550; --linea:#2A4057;
+  --cal:#F3F5F2; --cal-tenue:#9FB0BF; --cesped:#2E7D4F; --cesped-claro:#358C59;
+  --amarilla:#F5C518; --roja:#E5484D; --esp:#D4283C; --eng:#E6E9EE;
+  --cond:"Barlow Condensed",sans-serif; --texto:"Barlow",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(1200px 500px at 50% -200px,#1A3350 0%,var(--estadio) 60%);background-color:var(--estadio);
+  color:var(--cal);font:400 15px/1.5 var(--texto);font-variant-numeric:tabular-nums;min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--amarilla);outline-offset:2px}
+.app{max-width:1400px;margin:0 auto;padding:16px 28px 40px}
+
+/* cabecera */
+.top{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px}
+.marca-app{font:700 22px var(--cond);letter-spacing:.01em;display:flex;align-items:center;gap:10px}
+.marca-app svg{width:26px;height:26px}
+.selector{display:flex;align-items:center;gap:10px;color:var(--cal-tenue);font-size:14px}
+.selector b{color:var(--cal);font-weight:600}
+.chip-sel{border:1px solid var(--linea);border-radius:999px;padding:6px 14px;background:var(--grada)}
+
+/* marcador */
+.marcador{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:var(--grada);
+  border:1px solid var(--linea);border-radius:12px;padding:14px 24px;position:relative;overflow:hidden}
+.marcador::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--esp)}
+.marcador::after{content:"";position:absolute;right:0;top:0;bottom:0;width:4px;background:var(--eng)}
+.equipo{display:flex;align-items:center;gap:14px}
+.equipo.vis{justify-content:flex-end;text-align:right}
+.bandera{width:40px;height:28px;border-radius:3px;overflow:hidden;flex:none;box-shadow:0 0 0 1px #0004}
+.sigla{font:700 34px/1 var(--cond)}
+.goleadores{font-size:13px;color:var(--cal-tenue)}
+.centro{text-align:center;padding:0 36px}
+.res{font:700 64px/1 var(--cond);display:flex;gap:18px;align-items:center;justify-content:center}
+.res .sep{color:var(--cal-tenue);font-size:40px}
+.reloj{display:inline-flex;align-items:center;gap:8px;font:600 18px var(--cond);margin-top:2px}
+.vivo{width:8px;height:8px;border-radius:50%;background:var(--amarilla);animation:late 1.4s ease-in-out infinite}
+@keyframes late{50%{opacity:.25}}
+.contexto{color:var(--cal-tenue);font-size:13px;margin-top:2px}
+
+.controles{display:flex;align-items:center;gap:10px;justify-content:center;margin:12px 0 22px}
+.play{width:44px;height:44px;border-radius:50%;background:var(--amarilla);color:var(--estadio);display:grid;place-items:center}
+.vel{display:flex;border:1px solid var(--linea);border-radius:8px;overflow:hidden}
+.vel button{padding:8px 14px;font:600 15px var(--cond);color:var(--cal-tenue)}
+.vel button[aria-pressed=true]{background:var(--grada-alta);color:var(--cal)}
+.barra{flex:0 1 520px;height:6px;border-radius:3px;background:var(--linea);position:relative}
+.barra i{position:absolute;left:0;top:0;bottom:0;width:95.5%;border-radius:3px;background:var(--cal-tenue)}
+.barra b{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--cal);left:95.5%;transform:translate(-50%,-50%)}
+.barra s{position:absolute;top:-5px;width:3px;height:16px;background:var(--amarilla);border-radius:1px}
+
+/* rejilla */
+.rejilla{display:grid;grid-template-columns:7fr 5fr;gap:24px;align-items:start}
+.panel{background:var(--grada);border:1px solid var(--linea);border-radius:12px;padding:18px 20px}
+.panel h2{font:600 22px/1.2 var(--cond);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sub{color:var(--cal-tenue);font-size:13px}
+.capas{display:flex;gap:4px;background:var(--estadio);border-radius:8px;padding:3px}
+.capas button{padding:5px 12px;border-radius:6px;font:500 14px var(--texto);color:var(--cal-tenue)}
+.capas button[aria-pressed=true]{background:var(--grada-alta);color:var(--cal)}
+.campo{margin-top:14px;border-radius:6px;overflow:hidden;max-height:60vh;aspect-ratio:3/2}
+.campo svg{display:block;width:100%;height:100%}
+.lc{fill:none;stroke:var(--cal);stroke-opacity:.7;stroke-width:.35}
+.pase{stroke:var(--cal);stroke-width:.45;opacity:.9;stroke-dasharray:40;stroke-dashoffset:40;animation:traza .5s ease-out forwards;animation-delay:calc(var(--i)*.35s + .3s)}
+.pase.tiro{stroke:var(--amarilla);stroke-width:.7}
+@keyframes traza{to{stroke-dashoffset:0}}
+.gol circle:first-child{animation:anillo 2.4s ease-out infinite}
+@keyframes anillo{0%{stroke-opacity:1}100%{stroke-opacity:0}}
+.leyenda{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--cal-tenue)}
+.leyenda span{display:inline-flex;align-items:center;gap:6px}
+.pt{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+.momento svg{width:100%;height:auto;margin-top:8px;overflow:visible}
+.mv{font:600 11px var(--cond);fill:var(--cal-tenue);text-anchor:middle}
+.mt{font:500 11px var(--texto);fill:var(--cal-tenue);text-anchor:middle}
+.marca line{stroke:var(--amarilla);stroke-width:1;stroke-dasharray:2 3}
+.marca circle{fill:var(--amarilla)}
+.marca text{font:600 10px var(--cond);fill:var(--amarilla);text-anchor:middle}
+.eje{stroke:var(--linea);stroke-width:1}
+
+/* vestuario */
+.vestuario{display:flex;flex-direction:column;max-height:calc(100vh - 32px);position:sticky;top:16px}
+.feed{list-style:none;padding:0;margin-top:12px;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.alerta{border-radius:8px;background:var(--estadio);border:1px solid var(--linea);padding:12px 14px}
+.alerta.activa{border-color:var(--amarilla)}
+.cab{display:flex;gap:12px;align-items:flex-start}
+.tarjeta{width:14px;height:19px;border-radius:2px;background:var(--amarilla);flex:none;margin-top:3px;transform:rotate(-8deg)}
+.minuto{font:700 20px/1 var(--cond);min-width:34px;padding-top:2px}
+.alerta h3{font:600 16px/1.3 var(--texto)}
+.firma{display:flex;align-items:center;gap:6px;color:var(--cal-tenue);font-size:13px;margin-top:2px}
+.firma svg{width:20px;height:20px}
+.porque{margin-left:auto;align-self:center;border:1px solid var(--linea);border-radius:6px;padding:5px 10px;font-size:13px;font-weight:500;white-space:nowrap}
+.explicacion{margin:12px 0 0 60px;padding-left:14px;border-left:2px solid var(--linea)}
+.quien{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--cal-tenue)}
+.quien svg{width:28px;height:28px}
+.explicacion p{margin-top:6px;font-size:14.5px;max-width:60ch}
+.var{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.sello{display:inline-flex;align-items:center;gap:6px;font-weight:600;padding:3px 10px 3px 6px;border-radius:4px}
+.sello.ok{background:#2E7D4F33;color:#7DD3A0}
+.sello.no{background:#E5484D26;color:#FF8A8E}
+.sello svg{width:18px;height:18px}
+.fuente{border:1px dashed var(--linea);border-radius:4px;padding:2px 8px;color:var(--cal-tenue);font-size:12px}
+.escribiendo{display:flex;align-items:center;gap:8px;margin:10px 0 0 60px;font-size:13px;color:var(--cal-tenue)}
+.escribiendo svg{width:28px;height:28px}
+
+/* abajo */
+.abajo{display:grid;grid-template-columns:7fr 5fr;gap:24px;margin-top:24px}
+.fila{display:grid;grid-template-columns:56px 1fr 56px;gap:12px;align-items:center;margin-top:12px}
+.fila .n{font:600 20px var(--cond)}
+.fila .n.d{text-align:right}
+.fila .menor{color:var(--cal-tenue)}
+.nombre{font-size:13px;color:var(--cal-tenue);text-align:center;margin-bottom:4px}
+.duelo{display:flex;height:6px;gap:3px}
+.duelo i{border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{border:1px solid var(--linea);border-radius:999px;padding:6px 12px;font-size:13.5px;text-align:left}
+.preguntar{display:flex;gap:8px;margin-top:14px}
+.preguntar input{flex:1;background:var(--estadio);border:1px solid var(--linea);border-radius:8px;padding:11px 14px;color:var(--cal);font:inherit}
+.preguntar input::placeholder{color:var(--cal-tenue)}
+.preguntar button{background:var(--cal);color:var(--estadio);font-weight:600;border-radius:8px;padding:0 18px}
+.pie{margin-top:28px;color:var(--cal-tenue);font-size:12.5px;text-align:center}
+
+/* móvil */
+.tabs{display:none}
+@media (max-width:1199px){.rejilla,.abajo{grid-template-columns:1fr}.vestuario{max-height:none}}
+@media (max-width:768px){
+  .app{padding:12px 14px 90px}
+  .selector .chip-sel{display:none}
+  .marcador{padding:10px 14px}.sigla{font-size:24px}.bandera{width:28px;height:20px}.res{font-size:42px;gap:10px}.centro{padding:0 10px}
+  .goleadores,.contexto{display:none}.panel h2{flex-wrap:wrap}.panel h2 .sub{flex-basis:100%;font:400 12px var(--texto)}.capas{width:100%}.capas button{flex:1}.barra{display:none}
+  .explicacion{margin-left:0}.escribiendo{margin-left:0}
+  .tabs{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--grada);border-top:1px solid var(--linea)}
+  .tabs button{flex:1;min-height:56px;font:500 13px var(--texto);color:var(--cal-tenue)}
+  .tabs button[aria-current=page]{color:var(--amarilla)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.pase{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="flecha" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z" fill="var(--cal)"/></marker>
+    <path id="cam" d="M15 5l5-2c1.5 3 6.5 3 8 0l5 2 11 9-5 7-4-3v26H13V18l-4 3-5-7z"/>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div class="marca-app">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="4" width="24" height="18" rx="2" fill="var(--cesped)"/><path d="M13 4v18M1 9h4v8H1M25 9h-4v8h4" fill="none" stroke="var(--cal)" stroke-width="1.2"/><circle cx="13" cy="13" r="3.2" fill="none" stroke="var(--cal)" stroke-width="1.2"/></svg>
+      Pizarra IA
+    </div>
+    <nav class="selector" aria-label="Partido">
+      <span>Euro 2024</span><span class="chip-sel">Final, 14 de julio, Berlín</span><span class="chip-sel">Cambiar partido</span>
+    </nav>
+  </header>
+
+  <section class="marcador" aria-label="Marcador">
+    <div class="equipo">
+      <svg class="bandera" viewBox="0 0 3 2"><rect width="3" height="2" fill="#AA151B"/><rect y=".5" width="3" height="1" fill="#F1BF00"/></svg>
+      <div><div class="sigla">ESP</div><div class="goleadores">N. Williams 47', Oyarzabal 86'</div></div>
+    </div>
+    <div class="centro">
+      <div class="res"><span>2</span><span class="sep">–</span><span>1</span></div>
+      <div class="reloj"><span class="vivo"></span>86'</div>
+    </div>
+    <div class="equipo vis">
+      <div><div class="sigla">ENG</div><div class="goleadores">Palmer 73'</div></div>
+      <svg class="bandera" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><rect x="12.5" width="5" height="20" fill="#CE1124"/><rect y="7.5" width="30" height="5" fill="#CE1124"/></svg>
+    </div>
+  </section>
+
+  <div class="controles" role="group" aria-label="Replay">
+    <button class="play" aria-label="Pausar"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="currentColor"/></svg></button>
+    <div class="vel"><button aria-pressed="false">×1</button><button aria-pressed="false">×10</button><button aria-pressed="true">×30</button></div>
+    <div class="barra" aria-label="Minuto 86 de 90"><i></i><s style="left:52%"></s><s style="left:81%"></s><s style="left:95.5%"></s><b></b></div>
+  </div>
+
+  <main class="rejilla">
+    <div>
+      <section class="panel">
+        <h2>El campo <div class="capas" role="group" aria-label="Capa"><button aria-pressed="false">Jugadas</button><button aria-pressed="true">Tiros</button><button aria-pressed="false">Red de pases</button></div></h2>
+        <div class="campo">
+          <svg viewBox="0 0 120 80" role="img" aria-label="Tiros de la final y jugada del 2–1">
+            <rect x="0" y="0" width="10" height="80" fill="var(--cesped)"/><rect x="10" y="0" width="10" height="80" fill="var(--cesped-claro)"/><rect x="20" y="0" width="10" height="80" fill="var(--cesped)"/><rect x="30" y="0" width="10" height="80" fill="var(--cesped-claro)"/><rect x="40" y="0" width="10" height="80" fill="var(--cesped)"/><rect x="50" y="0" width="10" height="80" fill="var(--cesped-claro)"/><rect x="60" y="0" width="10" height="80" fill="var(--cesped)"/><rect x="70" y="0" width="10" height="80" fill="var(--cesped-claro)"/><rect x="80" y="0" width="10" height="80" fill="var(--cesped)"/><rect x="90" y="0" width="10" height="80" fill="var(--cesped-claro)"/><rect x="100" y="0" width="10" height="80" fill="var(--cesped)"/><rect x="110" y="0" width="10" height="80" fill="var(--cesped-claro)"/>
+            <rect class="lc" x=".5" y=".5" width="119" height="79"/>
+            <line class="lc" x1="60" y1=".5" x2="60" y2="79.5"/><circle class="lc" cx="60" cy="40" r="10"/><circle cx="60" cy="40" r=".5" fill="var(--cal)" opacity=".7"/>
+            <rect class="lc" x=".5" y="18" width="17.5" height="44"/><rect class="lc" x=".5" y="30" width="5.5" height="20"/>
+            <rect class="lc" x="102" y="18" width="17.5" height="44"/><rect class="lc" x="114" y="30" width="5.5" height="20"/>
+            <path class="lc" d="M18 32a10 10 0 0 1 0 16M102 32a10 10 0 0 0 0 16"/>
+            <text x="3" y="77" font-size="2.6" fill="var(--cal)" opacity=".6" font-family="Barlow">← ENG ataca</text>
+            <text x="117" y="77" font-size="2.6" fill="var(--cal)" opacity=".6" font-family="Barlow" text-anchor="end">ESP ataca →</text>
+            <circle cx="115.6" cy="28.4" r="1.38" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="112.9" cy="36.2" r="1.80" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="23.799999999999997" cy="39.2" r="1.16" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<circle cx="101.2" cy="49.8" r="1.16" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="95.0" cy="31.2" r="0.90" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="113.9" cy="30.2" r="1.47" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="17.400000000000006" cy="43.3" r="1.16" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<circle cx="5.599999999999994" cy="50.1" r="2.21" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<g class="gol"><circle cx="109.9" cy="28.0" r="3.12" fill="none" stroke="var(--amarilla)" stroke-width=".45"/><circle cx="109.9" cy="28.0" r="1.72" fill="var(--amarilla)"/></g>
+<circle cx="108.8" cy="32.1" r="2.60" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="95.8" cy="46.1" r="0.90" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="110.9" cy="51.0" r="2.55" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="97.2" cy="43.4" r="1.16" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="21.0" cy="42.8" r="1.27" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<circle cx="103.5" cy="49.7" r="2.08" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="111.9" cy="43.8" r="1.64" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="93.3" cy="35.9" r="0.90" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<circle cx="29.0" cy="39.9" r="1.38" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<circle cx="112.0" cy="24.9" r="1.04" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<g class="gol"><circle cx="21.599999999999994" cy="31.0" r="2.44" fill="none" stroke="var(--amarilla)" stroke-width=".45"/><circle cx="21.599999999999994" cy="31.0" r="1.04" fill="var(--amarilla)"/></g>
+<circle cx="107.2" cy="50.2" r="2.08" fill="none" stroke="var(--esp)" stroke-width=".5" opacity=".9"/>
+<g class="gol"><circle cx="111.2" cy="36.3" r="4.15" fill="none" stroke="var(--amarilla)" stroke-width=".45"/><circle cx="111.2" cy="36.3" r="2.75" fill="var(--amarilla)"/></g>
+<circle cx="10.5" cy="35.9" r="1.27" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<circle cx="5.200000000000003" cy="44.5" r="1.80" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+<circle cx="6.900000000000006" cy="38.6" r="1.72" fill="none" stroke="var(--eng)" stroke-width=".5" opacity=".9"/>
+            <line x1="27" y1="43.8" x2="49.3" y2="47" class="pase" style="--i:0" marker-end="url(#flecha)"/>
+<line x1="52.6" y1="46.6" x2="63.4" y2="34.9" class="pase" style="--i:1" marker-end="url(#flecha)"/>
+<line x1="70.7" y1="33.6" x2="88.2" y2="39.9" class="pase" style="--i:2" marker-end="url(#flecha)"/>
+<line x1="88.9" y1="37.8" x2="99.7" y2="12.7" class="pase" style="--i:3" marker-end="url(#flecha)"/>
+<line x1="100" y1="12.7" x2="111.2" y2="36.3" class="pase" style="--i:4" marker-end="url(#flecha)"/>
+<line x1="111.2" y1="36.3" x2="120" y2="39" class="pase tiro" style="--i:5"/>
+          </svg>
+        </div>
+        <div class="leyenda">
+          <span><i class="pt" style="border:1.5px solid var(--esp)"></i>Tiro de España</span>
+          <span><i class="pt" style="border:1.5px solid var(--eng)"></i>Tiro de Inglaterra</span>
+          <span><i class="pt" style="background:var(--amarilla)"></i>Gol</span>
+          <span>Tamaño = xG</span>
+          <span>Flechas: jugada del 2–1 (86')</span>
+        </div>
+      </section>
+
+      <section class="panel momento" style="margin-top:24px">
+        <h2>Quién mandó en cada tramo <span class="sub">Dominio territorial (% de pases en el último tercio)</span></h2>
+        <svg viewBox="0 -8 600 142" role="img" aria-label="Dominio por tramos">
+          <line class="eje" x1="0" y1="60" x2="600" y2="60"/>
+          <rect x="12" y="17" width="88" height="43" rx="2" fill="var(--esp)"/><text x="56" y="13" class="mv">93 %</text><text x="56" y="126" class="mt">0–15'</text><rect x="110" y="42" width="88" height="18" rx="2" fill="var(--esp)"/><text x="154" y="38" class="mv">68 %</text><text x="154" y="126" class="mt">15–30'</text><rect x="208" y="28" width="88" height="32" rx="2" fill="var(--esp)"/><text x="252" y="24" class="mv">82 %</text><text x="252" y="126" class="mt">30–45'</text><rect x="306" y="60" width="88" height="11" rx="2" fill="var(--eng)"/><text x="350" y="82" class="mv">61 %</text><text x="350" y="126" class="mt">45–60'</text><rect x="404" y="60" width="88" height="15" rx="2" fill="var(--eng)"/><text x="448" y="86" class="mv">65 %</text><text x="448" y="126" class="mt">60–75'</text><rect x="502" y="21" width="88" height="39" rx="2" fill="var(--esp)"/><text x="546" y="17" class="mv">89 %</text><text x="546" y="126" class="mt">75–90'</text>
+          <g class="marca"><line x1="319.1" y1="8" x2="319.1" y2="112"/><circle cx="319.1" cy="8" r="3.5"/><text x="319.1" y="4">47'</text></g><g class="marca"><line x1="488.9" y1="8" x2="488.9" y2="112"/><circle cx="488.9" cy="8" r="3.5"/><text x="488.9" y="4">73'</text></g><g class="marca"><line x1="573.9" y1="8" x2="573.9" y2="112"/><circle cx="573.9" cy="8" r="3.5"/><text x="573.9" y="4">86'</text></g>
+        </svg>
+        <div class="leyenda"><span><i class="pt" style="background:var(--esp)"></i>España por encima</span><span><i class="pt" style="background:var(--eng)"></i>Inglaterra por debajo</span><span>Pulsa una marca para saltar a ese minuto</span></div>
+      </section>
+    </div>
+
+    <aside class="panel vestuario" aria-label="Vestuario">
+      <h2>Vestuario <span class="sub">4 alertas</span></h2>
+      <ol class="feed" aria-live="polite">
+        <li class="alerta activa">
+          <div class="cab"><span class="tarjeta" aria-hidden="true"></span><span class="minuto">86'</span>
+            <div><h3>Gol de España: Oyarzabal</h3><div class="firma"><svg viewBox="0 0 48 48"><use href="#cam" fill="var(--cal)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="17" fill="var(--estadio)">7</text></svg>Observador</div></div>
+          </div>
+          <div class="escribiendo"><svg viewBox="0 0 48 48" class="balanceo"><use href="#cam" fill="var(--cesped)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="16" fill="var(--cal)">10</text></svg>El Analista está mirando la jugada…</div>
+        </li>
+        <li class="alerta">
+          <div class="cab"><span class="tarjeta" aria-hidden="true"></span><span class="minuto">75'</span>
+            <div><h3>Inglaterra se adueña del tramo 60–75'</h3><div class="firma"><svg viewBox="0 0 48 48"><use href="#cam" fill="var(--cal)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="17" fill="var(--estadio)">7</text></svg>Observador</div></div>
+          </div>
+          <div class="explicacion">
+            <div class="quien"><svg viewBox="0 0 48 48"><use href="#cam" fill="var(--cesped)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="16" fill="var(--cal)">10</text></svg>Analista</div>
+            <p>Inglaterra pasó del 18 % al 65 % del dominio territorial entre el descanso y el minuto 75. En ese tramo llegó el empate de Palmer, con un tiro de solo 0,04 de xG desde fuera del área.</p>
+            <div class="var"><span class="sello ok"><svg viewBox="0 0 18 18"><rect x="1.5" y="3" width="15" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 8l2.2 2.2L12.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 15.5h4" stroke="currentColor" stroke-width="1.5"/></svg>Revisado: verificado</span><span class="fuente">gold.metrica_tramo</span><span class="fuente">gold.evento</span></div>
+          </div>
+        </li>
+        <li class="alerta">
+          <div class="cab"><span class="tarjeta" aria-hidden="true"></span><span class="minuto">73'</span>
+            <div><h3>Gol de Inglaterra: Palmer</h3><div class="firma"><svg viewBox="0 0 48 48"><use href="#cam" fill="var(--cal)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="17" fill="var(--estadio)">7</text></svg>Observador</div></div>
+          </div>
+          <div class="explicacion">
+            <div class="quien"><svg viewBox="0 0 48 48"><use href="#cam" fill="var(--cesped)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="16" fill="var(--cal)">10</text></svg>Analista</div>
+            <p>El gol llega tras una presión alta que obligó a España a rifar el balón.</p>
+            <div class="var"><span class="sello no"><svg viewBox="0 0 18 18"><rect x="1.5" y="3" width="15" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 5.5l6 5M12 5.5l-6 5" stroke="currentColor" stroke-width="1.6"/><path d="M7 15.5h4" stroke="currentColor" stroke-width="1.5"/></svg>Revisado: sin verificar</span><span class="sub">No hay datos de presión que lo respalden en ese minuto.</span></div>
+          </div>
+        </li>
+        <li class="alerta">
+          <div class="cab"><span class="tarjeta" aria-hidden="true"></span><span class="minuto">47'</span>
+            <div><h3>Gol de España: Nico Williams</h3><div class="firma"><svg viewBox="0 0 48 48"><use href="#cam" fill="var(--cal)"/><text x="24" y="36" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="17" fill="var(--estadio)">7</text></svg>Observador</div></div>
+            <button class="porque">¿Por qué?</button>
+          </div>
+        </li>
+      </ol>
+    </aside>
+  </main>
+
+  <div class="abajo">
+    <section class="panel">
+      <h2>Cara a cara <span class="sub">Hasta el 86'</span></h2>
+      <div class="fila"><span class="n">1,80</span><div><div class="nombre">xG</div><div class="duelo"><i style="flex:1.80;background:var(--esp)"></i><i style="flex:.74;background:var(--eng)"></i></div></div><span class="n d menor">0,74</span></div>
+      <div class="fila"><span class="n">16</span><div><div class="nombre">Tiros</div><div class="duelo"><i style="flex:16;background:var(--esp)"></i><i style="flex:9;background:var(--eng)"></i></div></div><span class="n d menor">9</span></div>
+      <div class="fila"><span class="n">592</span><div><div class="nombre">Pases</div><div class="duelo"><i style="flex:592;background:var(--esp)"></i><i style="flex:323;background:var(--eng)"></i></div></div><span class="n d menor">323</span></div>
+      <div class="fila"><span class="n">88 %</span><div><div class="nombre">Acierto en el pase</div><div class="duelo"><i style="flex:88;background:var(--esp)"></i><i style="flex:79;background:var(--eng)"></i></div></div><span class="n d menor">79 %</span></div>
+      <div class="fila"><span class="n">68 %</span><div><div class="nombre">Dominio territorial</div><div class="duelo"><i style="flex:68;background:var(--esp)"></i><i style="flex:32;background:var(--eng)"></i></div></div><span class="n d menor">32 %</span></div>
+    </section>
+    <section class="panel">
+      <h2>Pregunta al Analista
+        <svg viewBox="0 0 48 48" width="34" height="34" aria-label="Crítico"><use href="#cam" fill="#15181C" stroke="var(--amarilla)" stroke-width="1.5"/><rect x="17" y="24" width="14" height="10" rx="1.5" fill="none" stroke="var(--amarilla)" stroke-width="1.6"/><text x="24" y="32" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="7" fill="var(--amarilla)">VAR</text></svg>
+      </h2>
+      <p class="sub" style="margin-top:4px">Responde con las cifras del partido y el Crítico revisa cada una antes de enseñártela.</p>
+      <div class="chips"><button>¿Por qué España dominó el último tramo?</button><button>¿Qué jugador dio más pases?</button><button>Compara el xG de las dos partes</button></div>
+      <form class="preguntar" onsubmit="return false"><input aria-label="Tu pregunta" placeholder="Escribe tu pregunta sobre el partido"><button>Preguntar</button></form>
+    </section>
+  </div>
+
+  <p class="pie">Prototipo estático. Las cifras están calculadas del fixture de la final (tests/fixtures); los textos del Analista son de ejemplo.</p>
+</div>
+
+<nav class="tabs" aria-label="Secciones"><button aria-current="page">Directo</button><button>Vestuario</button><button>Datos</button><button>Pregunta</button></nav>
+
+<style>.balanceo{transform-origin:50% 10%;animation:percha 1.6s ease-in-out infinite}@keyframes percha{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}</style>
+</body>
+</html>

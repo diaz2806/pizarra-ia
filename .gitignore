@@ -14,3 +14,8 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Frontend
+app/node_modules/
+app/dist/
+app/capturas/
