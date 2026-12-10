@@ -97,6 +97,18 @@ sobre un partido (`responder`). El modelo se elige con variables de entorno:
 
 Con Ollama, descarga antes el modelo (`ollama pull qwen3:8b`).
 
+## Informe de partido
+
+Con `PIZARRA_DB_URL` definida (como en el servidor MCP) y Gold cargada:
+
+```bash
+python scripts/generar_informe.py --partido 3943043
+```
+
+Escribe `informes/3943043.md`: tablas de datos, lectura táctica del Analista y fuentes. Los
+párrafos que el Crítico no verifica salen marcados. Con `PIZARRA_LLM=falso` no hace falta
+ningún modelo ni clave (la lectura es un texto de relleno).
+
 ## Datos
 
 Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según
