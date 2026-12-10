@@ -1,107 +1,193 @@
 ---
 name: pizarra-ui
-description: Lenguaje visual y reglas de frontend de Pizarra IA. Úsala siempre que crees o cambies algo en app/ (componentes, estilos, animaciones, pantallas) o revises un cambio visual.
+description: Lenguaje visual y de UX de la app de Pizarra IA (carpeta app/). Úsala siempre que crees o cambies pantallas, componentes, estilos, gráficos o textos de la interfaz, y al revisar un PR que toque app/.
 ---
 
-# Pizarra IA · lenguaje visual
+# Pizarra IA · interfaz
 
-La app es **una pizarra táctica de vestuario**: fondo de pizarra verde oscuro, trazos de tiza, y tres
-agentes con personaje propio que comentan el partido. Tiene que llamar la atención en un vídeo de
-3 minutos y, a la vez, dejar leer cada cifra con su fuente. Si una pantalla parece un panel de
-administración genérico, está mal.
+La app es un **centro del partido** para analizar la Euro 2024 con agentes: se elige un partido, se
+reproduce, los agentes avisan y explican, y se pueden hacer preguntas. Debe sentirse como una
+**noche de final bajo los focos**: retransmisión de televisión y app de estadísticas buena (FotMob,
+The Athletic, Opta Analyst), no un panel de administración ni una pizarra que lo ocupe todo.
 
-## Idea central
+La referencia visual aprobada es `docs/diseno/prototipo-partido.html`. Ábrela antes de empezar y,
+si algo de esta skill y el prototipo no coinciden, manda el prototipo y avisa en el PR.
 
-- **El campo es la pizarra.** Ocupa el centro y es lo más grande de la pantalla. Todo lo demás gira
-  alrededor de lo que pasa en él.
-- **Los agentes son personajes**, no logs. Cada alerta la firma un personaje con su globo de texto.
-- **La verdad se ve.** Toda cifra lleva cerca su fuente (chip pequeño con la tabla de Gold) y las
-  respuestas verificadas llevan el sello del Crítico. Lo no verificado se ve distinto (trazo
-  discontinuo y etiqueta «sin verificar»).
+## Para quién y para qué
 
-## Paleta (variables CSS en `app/src/estilos/tokens.css`)
+- Público: aficionado que entiende de fútbol y quiere saber **por qué** pasó algo, no solo qué pasó.
+- Tarea principal de cada pantalla, en una frase:
+  - Inicio: elegir un partido.
+  - Partido: ver cómo cambió el partido y entender cada momento clave.
+- Cada cifra que se ve lleva su fuente a un clic (chip «Fuente: gold.metrica_tramo»). Es una regla
+  del proyecto (AGENTS.md), no un adorno.
+
+## Tokens
+
+Defínelos una vez en `app/src/estilos/tokens.css` y no escribas colores sueltos en componentes.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--pizarra` | `#1b2a23` | Fondo general |
-| `--pizarra-clara` | `#24382e` | Paneles y tarjetas |
-| `--tiza` | `#efeadf` | Texto principal, líneas del campo |
-| `--tiza-tenue` | `#efeadf99` | Texto secundario |
-| `--tiza-amarilla` | `#f2cf5b` | **El único color de énfasis**: alerta activa, momento clave, foco |
-| `--tiza-roja` | `#ee8b7f` | Errores y «sin verificar» |
-| `--verificado` | `#8fd3a5` | Sello del Crítico |
+| `--estadio` | `#0F1E2E` | fondo de la app (cielo nocturno) |
+| `--grada` | `#16293D` | superficies: paneles, tarjetas |
+| `--grada-alta` | `#1E3550` | superficie elevada, hover, campo activo |
+| `--linea` | `#2A4057` | bordes y separadores |
+| `--cal` | `#F3F5F2` | texto principal y líneas del campo (la cal) |
+| `--cal-tenue` | `#9FB0BF` | texto secundario |
+| `--cesped` | `#2E7D4F` / `--cesped-claro` `#358C59` | campo (franjas de corte) y estado «verificado» |
+| `--amarilla` | `#F5C518` | **único color de énfasis**: alertas, gol, elemento activo |
+| `--roja` | `#E5484D` | «sin verificar», errores |
 
-Los colores de cada selección salen de los datos (local y visitante) y solo se usan en sus
-jugadores, tiros y líneas de pase, nunca en la interfaz. Contraste mínimo AA en todo el texto.
+- Los colores de tarjeta tienen significado futbolero: **amarilla = aviso del Observador**,
+  **roja = el Crítico no lo valida**, **césped = verificado**. No los uses para decorar.
+- Cada selección se pinta con su color principal (`app/src/estilos/selecciones.ts`), siempre en
+  puntos, bordes o franjas finas, nunca de fondo de grandes áreas. Si dos colores chocan, la
+  visitante usa el secundario.
+- Contraste mínimo AA (4,5:1 en texto normal). Nunca transmitas algo solo con color: añade forma o texto.
 
-## Tipografía (con `@fontsource`, nada desde CDN)
+## Tipografía
 
-- **Títulos y rótulos a mano:** `Caveat Brush` (aspecto de tiza). Solo títulos, nombres de
-  personaje y rótulos del campo; nunca en párrafos ni en cifras.
-- **Texto:** `IBM Plex Sans`.
-- **Cifras:** `IBM Plex Mono` con números tabulares, para que las estadísticas no bailen.
+- Una sola familia en dos anchos, con `@fontsource` (nada desde CDN):
+  - **Barlow Condensed** 600/700: marcador, dorsales, títulos y cifras grandes (aire de rotulación de estadio).
+  - **Barlow** 400/500/600: todo lo demás.
+- Cifras siempre con `font-variant-numeric: tabular-nums` para que no bailen en el replay.
+- Escala: 12 · 14 · 16 · 20 · 28 · 40 · 64 px. Texto de lectura a 16 px, líneas de ≤ 70 caracteres.
+- Mayúsculas solo donde el fútbol las usa: siglas de selección (ESP, ENG) y nombres en el dorsal.
+  Nada de etiquetas en mayúsculas espaciadas encima de cada bloque.
 
-## Textura y trazo
+## Composición de la pantalla de partido
 
-- Fondo con una textura sutil de pizarra (ruido SVG en `feTurbulence`, opacidad ≤ 6 %), sin imágenes.
-- Líneas del campo y trazos con un filtro SVG de «tiza» (bordes ligeramente irregulares). Un solo
-  filtro reutilizado, definido una vez.
-- Esquinas suaves (8 px), sin sombras duras: profundidad con tonos de `--pizarra-clara`.
+Escritorio (≥ 1200 px), rejilla de 12 columnas, 24 px de separación:
 
-## El campo (componente `Campo`)
+```
+┌──────────────────────────── cabecera fina: Pizarra IA · selector de partido ───────────────┐
+│  MARCADOR tipo televisión: bandera ESP 2 – 1 ENG bandera  ·  minuto  ·  controles replay   │
+├──────────────────────────────────────────────┬─────────────────────────────────────────────┤
+│ CAMPO (7 col) con capas: Jugadas·Tiros·Red   │ VESTUARIO (5 col): feed de alertas          │
+│ proporción 3:2, nunca más alto que 60 vh     │ tarjeta amarilla + explicación + sello VAR  │
+├──────────────────────────────────────────────┤ (scroll propio)                             │
+│ MOMENTUM: dominio por tramo, marcas de alerta│                                             │
+├──────────────────────────────────────────────┴─────────────────────────────────────────────┤
+│ CARA A CARA: barras enfrentadas (xG, tiros, pases, acierto, dominio) │ PREGUNTA al Analista │
+└────────────────────────────────────────────────────────────────────────────────────────────┘
+```
 
-- SVG con el sistema de coordenadas de StatsBomb (120 × 80), escalado al contenedor.
-- Pases: línea de tiza que se dibuja (`stroke-dashoffset`) y se desvanece en 2 s.
-- Tiros: estrella cuyo tamaño es el xG. Gol: destello amarillo y el marcador cambia.
-- Presión y recuperaciones: puntos pequeños que se apagan solos.
-- Rótulos de jugador a mano, solo cuando aportan (quién tira, quién recibe un pase clave).
+- **El campo es una pieza, no el fondo.** Ocupa como mucho 7 de 12 columnas y el 60 % del alto.
+  Lo memorable de la app es el campo vivo; todo lo demás es sobrio y ordenado.
+- Inicio: el **cuadro de eliminatorias** de la Euro (octavos → final) como pieza principal, y
+  debajo los grupos A–F en lista compacta. Cada partido es una fila clicable con siglas, resultado
+  y fecha.
+- Móvil (≤ 768 px): marcador fijo arriba, el campo a todo el ancho y debajo pestañas
+  **Directo · Vestuario · Datos · Pregunta** (barra inferior, botones de ≥ 44 px).
+- Tableta (769–1199 px): campo y momentum arriba a todo el ancho, vestuario y cara a cara en dos columnas.
 
-## Los personajes (componente `Personaje`, SVG propio, nada de imágenes externas)
+## Componentes clave
 
-| Personaje | Animal | Papel | Detalle |
+**Marcador** (`Marcador/`): como el rótulo de televisión. Siglas y bandera de cada selección, goles
+en Barlow Condensed 64 px, minuto del replay con un punto que late en amarillo mientras reproduce.
+Debajo, goleadores con su minuto en texto pequeño.
+
+**Campo** (`Campo/`): SVG en el sistema de StatsBomb (120 × 80). Césped con franjas de corte
+alternas (`--cesped` / `--cesped-claro`), líneas en `--cal` al 70 %. Cada selección ataca hacia
+x = 120 en sus datos: la visitante se dibuja invertida. Capas:
+- *Jugadas*: los pases de los últimos ~8 s como flechas finas que se desvanecen; el que lleva a un
+  tiro se resalta en amarillo.
+- *Tiros*: círculos con área proporcional al xG; gol relleno en amarillo con anillo; fallado solo contorno.
+- *Red de pases*: nodos con el dorsal en la posición media, grosor de enlace por número de pases.
+Siempre con leyenda corta debajo («Tamaño = xG»).
+
+**Momentum** (`Momentum/`): barras divergentes por tramo de 15': hacia arriba la local, hacia abajo
+la visitante, con el color de cada una. Marcas verticales en los minutos de gol y de alerta; al
+pulsar una, el replay salta allí. Es nuestra versión del gráfico de momentum de FotMob.
+
+**Vestuario** (`Vestuario/`): lista de alertas de más nueva a más vieja. Cada alerta es una
+**tarjeta amarilla** (rectángulo vertical pequeño en `--amarilla` junto al minuto), título corto,
+quién la firma (la camiseta del Observador) y botón «¿Por qué?». La explicación del Analista se
+despliega debajo y termina con el **sello VAR** del Crítico: «Revisado: verificado» en `--cesped`
+con los chips de fuente, o «Revisado: sin verificar» en `--roja` con el motivo.
+
+**Cara a cara** (`CaraACara/`): filas con la cifra de cada selección a los lados y una barra
+partida en el centro (como las estadísticas de FotMob). La cifra mayor en `--cal`, la menor en `--cal-tenue`.
+
+**Pregunta** (`Pregunta/`): chat compacto. Propuestas de pregunta en chips («¿Por qué España
+dominó el último tramo?»). Mientras el Analista trabaja, su camiseta en estado `trabajando`.
+Cada respuesta con sus fuentes y el sello VAR.
+
+## Los agentes: camisetas con dorsal
+
+Nada de animales, mascotas ni emojis. Cada agente es **una camiseta vista de espaldas**, en SVG
+propio, con su nombre y dorsal, como las que se cuelgan en el vestuario:
+
+| Agente | Camiseta | Dorsal | Papel futbolero |
 | --- | --- | --- | --- |
-| **Observador** | Búho | Avisa de lo que pasa (reglas, sin LLM) | Prismáticos; ojos que se abren cuando salta una alerta |
-| **Analista** | Zorro | Explica el porqué con el LLM | Libreta y lápiz; escribe mientras el LLM responde |
-| **Crítico** | Castor | Comprueba cada cifra | Lupa; pone el sello «VERIFICADO» o tacha en rojo |
+| Observador | blanca (`--cal`) con número en `--estadio` | 7 | el que ve el espacio y avisa |
+| Analista | verde (`--cesped`) con número en `--cal` | 10 | el que piensa el partido y lo explica |
+| Crítico | negra de árbitro con ribete `--amarilla` | sin número, insignia VAR | revisa cada cifra antes de darla por buena |
 
-Estados de cada personaje: `reposo`, `trabajando`, `contento`, `duda`. Animaciones cortas (≤ 600 ms)
-y en bucle solo mientras trabajan. Todos con el mismo trazo de tiza que el campo.
+Estados (`<Camiseta agente="analista" estado="trabajando" />`):
+- `reposo`: quieta.
+- `trabajando`: leve balanceo, como colgada en la percha, y tres puntos bajo el dorsal.
+- `contento`: pequeño distintivo con ✓ en `--cesped`.
+- `duda`: distintivo con «?» en `--amarilla`.
 
-## Disposición de la pantalla principal (`/partido/:id`)
-
-1. Arriba, el marcador a mano y los controles del replay (play, pausa, ×1 · ×10 · ×30, minuto).
-2. Centro, el campo, lo más grande posible.
-3. A la derecha, el **vestuario**: las alertas, cada una firmada por su personaje con su globo,
-   el sello del Crítico y los chips de fuente.
-4. Abajo, la **línea del partido**: barras de dominio por tramos (field tilt) con marcas en los
-   minutos de cada alerta. Al pulsar una marca, el replay salta a ese minuto.
-5. Pestañas secundarias: **Informe** (Markdown del informe verificado) y **Pregunta** (chat con el
-   Analista, con fuentes en cada respuesta).
-
-En móvil (≤ 768 px) el vestuario pasa debajo del campo. La app se presenta en escritorio, pero en
-móvil tiene que verse bien.
+Animaciones cortas (≤ 600 ms o en bucle suave), y con `prefers-reduced-motion` todo queda quieto.
 
 ## Movimiento
 
-- Animaciones con CSS y SVG; nada de librerías de animación salvo que un encargo lo pida.
-- Respeta `prefers-reduced-motion`: sin animaciones de trazo, cambios instantáneos.
-- Nada parpadea más de 3 veces por segundo.
+- Un único momento orquestado: **el gol** (destello amarillo en el campo, el marcador cambia con
+  un giro de cifra, aparece la tarjeta en el vestuario). Todo lo demás, transiciones de 150–200 ms
+  que responden a lo que hace el usuario.
+- Nada de entradas con fundido y deslizamiento en cada bloque ni hovers en todas las tarjetas.
 
-## Reglas técnicas
+## Textos
 
-- React + Vite + TypeScript estricto. Estado local y un cliente de API tipado en `app/src/api/`.
-- Las cifras nunca se calculan en el frontend: vienen de la API con su fuente.
-- Textos de la interfaz en español; nombres del dominio de `AGENTS.md`.
-- Accesible: roles ARIA en los controles del replay, foco visible en amarillo, `alt` o `aria-label`
-  en cada SVG con significado.
+- Español claro, frases cortas y en voz activa. Los términos del dominio (partido, selección,
+  jugador, evento, tramo, alerta, informe) siempre iguales; métricas con su nombre del glosario
+  (xG, PPDA, dominio territorial).
+- Botones que dicen lo que hacen: «Reproducir», «Explicar alerta», «Preguntar». Sin «→» al final.
+- Vacíos y errores dicen qué hacer: «Aún no hay alertas. Pulsa Reproducir para empezar el partido».
 
-## Cómo se revisa un cambio visual
+## Lo que delata una interfaz genérica (evítalo)
 
-Los tests no ven la pantalla. Todo cambio visual se revisa con capturas:
+- Tarjetas idénticas con el mismo radio y la misma sombra gris en todo. Aquí: radios de 4 px en
+  datos, 12 px en paneles; sin sombras, la profundidad viene de `--grada` / `--grada-alta`.
+- Degradados de adorno, morados, glassmorphism, iconos 3D.
+- Inter, Roboto, Arial o la fuente del sistema.
+- Etiquetas en mayúsculas encima de cada sección, numeración 01/02/03 sin secuencia real,
+  cadenas «A · B · C» como metadatos.
+- Un número enorme con una etiqueta pequeña y un degradado como «héroe».
 
-1. `npm run captura` (Playwright) genera PNG de cada pantalla a 1440 × 900 y a 390 × 844 en
-   `app/capturas/`, con datos de ejemplo de `app/src/mocks/`.
-2. El Revisor **abre las capturas** y comprueba esta lista: el campo es lo más grande; solo hay un
-   color de énfasis; cada cifra tiene fuente; los personajes se distinguen; nada se corta en móvil;
-   el texto se lee sobre la pizarra.
-3. Las capturas no se suben al repo (están en `.gitignore`); en el PR se describe qué se vio.
+## Calidad mínima (sin anunciarla)
+
+- Teclado: todo se maneja con Tab/Enter/Espacio, foco visible en `--amarilla`; el replay con Espacio (play/pausa) y ←/→ (±1 min).
+- `aria-live="polite"` en el vestuario para que un lector de pantalla anuncie alertas nuevas.
+- Rendimiento: el campo pinta solo los eventos visibles; nada de re-renderizar 3.300 eventos por fotograma.
+- Sin dependencias pesadas de gráficos: SVG propio. Iconos de `lucide-react` si hacen falta.
+
+## Revisión visual (obligatoria en todo PR que toque app/)
+
+1. `npm run captura` genera PNG de cada ruta a 1440 × 900 y 390 × 844 en `app/capturas/`
+   usando los mocks de `app/src/mocks/`.
+2. **Abre las capturas** (con la herramienta de lectura de imágenes) y comprueba esta lista. En el
+   PR, una línea por punto con lo que ves:
+   - ¿Se entiende en 3 segundos qué partido es, cómo va y qué es lo más importante?
+   - ¿El campo cabe sin dominar la pantalla y se lee la leyenda?
+   - ¿Solo hay un color de énfasis (amarilla) y se usa para lo que importa?
+   - ¿Las cifras están alineadas y con su fuente a mano?
+   - ¿Algo de la lista «Lo que delata una interfaz genérica»?
+   - ¿Móvil sin scroll horizontal y con botones de ≥ 44 px?
+3. Antes de dar el PR por bueno: quita un adorno («mírate al espejo y quita un accesorio»).
+
+## Stack
+
+React 18 + Vite + TypeScript estricto en `app/`. CSS Modules + `tokens.css` (sin Tailwind ni
+librerías de componentes). Cliente de API tipado en `app/src/api/`; mientras la API no responda,
+mocks en `app/src/mocks/` generados de `tests/fixtures/` de la final.
+
+## De dónde sale esta skill
+
+Adapta al proyecto las ideas de dos skills de diseño muy usadas con Claude Code:
+`frontend-design` de Anthropic (anclar el diseño en el mundo del producto, un solo elemento
+memorable, lista de rasgos genéricos que evitar, revisar con capturas) e Impeccable de Paul Bakaus
+(contexto de diseño fijo en el repo y revisión con lista de anti‑patrones). Si están instaladas,
+úsalas como apoyo, pero manda esta skill.
