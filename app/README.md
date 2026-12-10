@@ -44,14 +44,14 @@ pero métricas, eventos y respuestas solo de la final.
 | `src/componentes/` | Piezas de la interfaz, con CSS Modules |
 | `src/paginas/` | Una carpeta por ruta |
 
-## Contrato que se da por hecho de la API
+## Contrato de la API
 
 - `GET /api/partidos`, `/api/partidos/{id}` y `.../red-pases/{seleccion}`:
   `{datos, fuente}`, como `pizarra.consultas`.
 - `GET .../metricas`: `{partido: {datos, fuente}, tramos: {datos, fuente}}`.
-- `GET .../replay`: eventos SSE sin nombre o llamados `evento`, y `alerta` con los campos
-  de `Alerta` del Observador.
-- `POST .../explicar`: el cuerpo es la alerta. `POST .../pregunta`: `{pregunta}`. Las dos
+- `GET .../replay`: mensajes SSE `evento`, `alerta` (con los campos de `Alerta` del
+  Observador) y `fin`, tras el que se cierra la conexión.
+- `POST .../explicar`: el cuerpo es la alerta. `POST .../pregunta`: `{texto}`. Las dos
   devuelven `{texto, fuentes, veredicto, verificada}`.
 - `GET .../informe`: el Markdown como texto.
 

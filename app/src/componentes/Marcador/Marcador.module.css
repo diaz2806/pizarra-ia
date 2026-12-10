@@ -10,24 +10,26 @@
 
 .equipo {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  gap: 14px;
   padding: 14px 24px;
   border-left: 4px solid transparent;
 }
 
 .visitante {
-  align-items: flex-end;
+  flex-direction: row-reverse;
   text-align: right;
   border-left: 0;
   border-right: 4px solid transparent;
 }
 
 .sigla {
+  display: block;
   font: 700 40px/1 var(--cond);
 }
 
 .nombre {
+  display: block;
   color: var(--cal-tenue);
   font-size: 14px;
 }
@@ -64,6 +66,7 @@
   }
 
   .equipo {
+    gap: 8px;
     padding: 8px 12px;
   }
 

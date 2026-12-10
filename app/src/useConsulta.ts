@@ -20,5 +20,6 @@ export function useConsulta<T>(pedir: () => Promise<T>, clave: string | number):
   }, [clave])
 
   // No enseñar lo de la clave anterior mientras llega lo nuevo.
-  return estado.clave === clave ? estado : {}
+  // `Object.is`: la clave de `/partido/abc` es `NaN` y debe llegar a enseñar su error.
+  return Object.is(estado.clave, clave) ? estado : {}
 }
