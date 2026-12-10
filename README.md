@@ -16,7 +16,7 @@ pip install -r requirements.txt
 jupyter lab notebooks/00_exploracion.ipynb
 ```
 
-Airflow queda en http://localhost:8080. El usuario es `admin` y la contraseña la imprime en
+Airflow queda en http://localhost:8080 (o en el puerto que pongas en `AIRFLOW_PORT`). El usuario es `admin` y la contraseña la imprime en
 el log al arrancar: `docker compose logs airflow | grep -i password`.
 
 ## Estructura
