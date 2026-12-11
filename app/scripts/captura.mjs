@@ -13,6 +13,80 @@ const PANTALLAS = {
   movil: { width: 390, height: 844 },
 }
 
+// Recorre el replay de la final: un momento con pases, el instante del primer gol y,
+// al terminar, las capas Tiros y Red de pases.
+async function replay(pagina, capturar) {
+  const boton = (name) => pagina.getByRole('button', { name, exact: true })
+  const marcador = () => pagina.locator('h1').first().textContent()
+  const minuto = async (tecla, veces = 1) => {
+    for (let i = 0; i < veces; i += 1) await pagina.keyboard.press(tecla)
+  }
+
+  await boton('Reproducir').click()
+  await boton('Pausar').click()
+  await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
+
+  await minuto('ArrowRight', 14)
+  await capturar('pases')
+
+  for (let i = 0; i < 60 && !(await marcador()).includes('España 1'); i += 1) {
+    await minuto('ArrowRight')
+  }
+  await minuto('ArrowLeft')
+  await boton('Reproducir').click()
+  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
+  await boton('Pausar').click()
+  await capturar('gol')
+
+  await minuto('ArrowRight', 60)
+  const final = await marcador()
+  if (final !== 'España 2, Inglaterra 1') throw new Error(`El replay acaba en «${final}»`)
+  await boton('Tiros').click()
+  await capturar('tiros')
+  await boton('Red de pases').click()
+  await pagina.locator('svg text', { hasText: /^16$/ }).waitFor()
+  await capturar('red')
+}
+
+// Con `npm run captura -- --entero` (unos 4 minutos más) la final se reproduce además
+// entera a ×30, en tiempo real, mirando cada fotograma: sin parones ni saltos de reloj.
+async function entero(pagina) {
+  await pagina.getByRole('button', { name: 'Reproducir', exact: true }).click()
+  const medida = await pagina.evaluate(
+    () =>
+      new Promise((resolver) => {
+        const inicio = performance.now()
+        let anterior = inicio
+        let antes = ''
+        const m = { segundos: 0, mayorParon: 0, mayorEspera: 0, saltos: [], marcador: '' }
+        let cambio = inicio
+        const minutos = (texto) => texto.split('+').reduce((suma, n) => suma + parseInt(n, 10), 0)
+        requestAnimationFrame(function mirar(ahora) {
+          m.mayorParon = Math.max(m.mayorParon, ahora - anterior)
+          anterior = ahora
+          const reloj = document.querySelector('[role=progressbar]').getAttribute('aria-valuetext')
+          if (reloj !== antes && reloj !== 'Sin empezar') {
+            // Solo se puede volver atrás del añadido de la primera parte al 46'.
+            const paso = antes ? minutos(reloj) - minutos(antes) : 0
+            if (paso > 1 || (paso < 0 && !antes.startsWith('45+'))) m.saltos.push([antes, reloj])
+            if (antes) m.mayorEspera = Math.max(m.mayorEspera, ahora - cambio)
+            antes = reloj
+            cambio = ahora
+          }
+          if (document.querySelector('button[aria-label=Repetir]')) {
+            m.segundos = (ahora - inicio) / 1000
+            m.marcador = document.querySelector('h1').textContent
+            resolver(m)
+          } else requestAnimationFrame(mirar)
+        })
+      }),
+  )
+  console.log('Reproducción entera:', JSON.stringify(medida))
+  if (medida.saltos.length || medida.marcador !== 'España 2, Inglaterra 1') {
+    throw new Error('La reproducción entera tiene saltos o no acaba 2-1')
+  }
+}
+
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const destino = fileURLToPath(new URL('../capturas/', import.meta.url))
 
@@ -40,10 +114,25 @@ try {
       // La primera es lo que se ve al entrar; la segunda, la página entera.
       await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}.png` })
       await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}-completa.png`, fullPage: true })
-      const sobra = await pagina.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      )
-      if (sobra > 0) fallos.push(`${nombre} ${pantalla}: ${sobra}px de scroll horizontal`)
+      const medir = async (vista) => {
+        const sobra = await pagina.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )
+        if (sobra > 0) fallos.push(`${vista} ${pantalla}: ${sobra}px de scroll horizontal`)
+      }
+      await medir(nombre)
+      if (nombre === 'partido') {
+        await replay(pagina, async (momento) => {
+          await pagina.evaluate(() => window.scrollTo(0, 0))
+          await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png` })
+          await medir(`${nombre}-${momento}`)
+        })
+      }
+    }
+    if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
+      await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
+      await entero(pagina)
     }
     await pagina.close()
   }

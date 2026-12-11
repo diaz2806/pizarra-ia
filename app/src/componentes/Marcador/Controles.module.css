@@ -1,0 +1,100 @@
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px 0 22px;
+}
+
+.controles button {
+  cursor: pointer;
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--amarilla);
+  border: 0;
+  border-radius: 50%;
+  color: var(--estadio);
+}
+
+.controles .play {
+  color: var(--estadio);
+}
+
+.velocidades {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+}
+
+.velocidades button {
+  min-width: 48px;
+  min-height: 42px;
+  background: none;
+  border: 0;
+  color: var(--cal-tenue);
+  font: 600 16px var(--cond);
+}
+
+.velocidades button:focus-visible {
+  outline-offset: -2px;
+}
+
+.velocidades button[aria-pressed='true'] {
+  background: var(--grada-alta);
+  box-shadow: inset 0 -2px 0 var(--cal);
+  color: var(--cal);
+}
+
+.barra {
+  position: relative;
+  flex: 0 1 520px;
+  height: 6px;
+  background: var(--linea);
+  border-radius: 3px;
+}
+
+.barra i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--cal-tenue);
+  border-radius: 3px;
+}
+
+/* Un gol. */
+.barra s {
+  position: absolute;
+  top: -5px;
+  width: 3px;
+  height: 16px;
+  margin-left: -1.5px;
+  background: var(--amarilla);
+  border-radius: 1px;
+}
+
+.error {
+  flex-basis: 100%;
+  color: var(--roja);
+  font-size: 14px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .controles {
+    margin-bottom: 12px;
+  }
+
+  .velocidades button {
+    min-width: 44px;
+  }
+
+  .barra {
+    flex: 1;
+  }
+}

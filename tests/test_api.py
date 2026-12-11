@@ -114,7 +114,7 @@ def test_metricas(cliente, consultas):
 def test_red_de_pases(cliente, consultas):
     cuerpo = cliente.get(f"{URL}/red-pases/Spain").json()
 
-    assert cuerpo == consultas.red_pases(FINAL, "Spain")
+    assert cuerpo == consultas.red_pases(FINAL, "Spain", dorsales=True)
     assert cuerpo["datos"]["nodos"]
 
 
@@ -149,6 +149,7 @@ def test_replay_emite_los_eventos_y_las_alertas_de_gol(crear, datos):
     eventos = de(recibidos, "evento")
     assert len(eventos) == len(pipeline.leer_eventos_silver(datos, FINAL))
     assert all(set(e) == set(api.CAMPOS_EVENTO) for e in eventos)
+    assert {e["periodo"] for e in eventos} == {1, 2}
     goles = [a for a in de(recibidos, "alerta") if a["tipo"] == "gol"]
     assert [(a["minuto"], a["seleccion"]) for a in goles] == [
         (46, "Spain"),

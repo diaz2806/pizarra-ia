@@ -47,6 +47,7 @@ MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
 CAMPOS_EVENTO = {
+    "periodo": "period",
     "minuto": "minute",
     "segundo": "second",
     "tipo": "tipo",
@@ -170,10 +171,10 @@ def crear_app(
 
     @app.get("/api/partidos/{partido_id}/red-pases/{seleccion}")
     def red_pases(partido_id: PartidoId, seleccion: str):
-        """Red de pases de una selección, por nombre (`Spain`) o id."""
+        """Red de pases de una selección, por nombre (`Spain`) o id, con dorsales."""
         partido_o_404(partido_id)
         try:
-            return gold().red_pases(partido_id, seleccion)
+            return gold().red_pases(partido_id, seleccion, dorsales=True)
         except (ValueError, OverflowError):
             raise HTTPException(404, "No existe la selección") from None
 

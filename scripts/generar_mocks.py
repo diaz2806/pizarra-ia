@@ -37,6 +37,7 @@ DESTINO = RAIZ / "app" / "src" / "mocks" / "datos"
 
 # Campo del replay -> columna de Silver.
 CAMPOS_EVENTO = {
+    "periodo": "period",
     "minuto": "minute",
     "segundo": "second",
     "tipo": "tipo",
@@ -129,7 +130,7 @@ def main():
         guardar(
             "red-pases.json",
             {
-                nombre: consultas.red_pases(FINAL, nombre)
+                nombre: consultas.red_pases(FINAL, nombre, dorsales=True)
                 for nombre in ("Spain", "England")
             },
         )
