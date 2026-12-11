@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-from pizarra.consultas import Consultas
+from pizarra.consultas import DESCRIPCION_RESUMEN, Consultas
 
 VARIABLE_URL = "PIZARRA_DB_URL"
 
@@ -57,6 +57,13 @@ def crear_servidor(consultas: Consultas) -> MCPServer:
     def partido(partido_id: int) -> dict:
         """Fecha, fase, selecciones y marcador de un partido."""
         return consultas.partido(partido_id)
+
+    @servidor.tool(description=DESCRIPCION_RESUMEN)
+    def resumen_partido(
+        partido_id: int, seleccion: str | None = None, periodo: int | None = None
+    ) -> dict:
+        with _errores_legibles():
+            return consultas.resumen_partido(partido_id, seleccion, periodo)
 
     @servidor.tool()
     def metricas_partido(partido_id: int, seleccion: str | None = None) -> dict:

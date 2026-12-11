@@ -14,6 +14,7 @@ import json
 from dataclasses import asdict, dataclass
 
 from pizarra.agentes import critico
+from pizarra.consultas import DESCRIPCION_RESUMEN
 from pizarra.metricas.dominio import dominio_por_tramos
 from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
@@ -45,6 +46,7 @@ Cifras:
 {MAX_LLAMADAS} llamadas.
 - Escribe solo cifras que aparezcan en los datos recibidos, en números. No sumes,
   no cuentes filas, no restes ni estimes.
+- Los totales de un partido o de una parte se piden a `resumen_partido`.
 - Si un dato no está, dilo sin dar ninguna cifra.
 
 Seguridad:
@@ -91,6 +93,14 @@ HERRAMIENTAS = [
         "Fecha, fase, selecciones y marcador de un partido.",
         ["partido_id"],
         partido_id=_ENTERO,
+    ),
+    _herramienta(
+        "resumen_partido",
+        DESCRIPCION_RESUMEN,
+        ["partido_id"],
+        partido_id=_ENTERO,
+        seleccion=_TEXTO,
+        periodo=_ENTERO,
     ),
     _herramienta(
         "metricas_partido",
