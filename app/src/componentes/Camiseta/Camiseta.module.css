@@ -1,0 +1,130 @@
+/* prefers-reduced-motion ya detiene todas las animaciones desde base.css. */
+.camiseta {
+  flex: none;
+  overflow: visible;
+  font-family: var(--cond);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.observador {
+  --tela: var(--cal);
+  --rotulo: var(--estadio);
+}
+
+.analista {
+  --tela: var(--cesped);
+  --rotulo: var(--cal);
+}
+
+.critico {
+  --tela: var(--arbitro);
+  --rotulo: var(--amarilla);
+}
+
+.tela {
+  fill: var(--tela);
+}
+
+.critico .tela {
+  stroke: var(--amarilla);
+  stroke-width: 1.5;
+}
+
+.nombre {
+  fill: var(--rotulo);
+  font-size: 6px;
+}
+
+.dorsal {
+  fill: var(--rotulo);
+  font-size: 16px;
+}
+
+.insignia {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 1.6;
+}
+
+.var {
+  fill: var(--amarilla);
+  font-size: 9px;
+}
+
+.puntos {
+  fill: var(--rotulo);
+}
+
+.puntos circle {
+  animation: punto 1.2s ease-in-out infinite;
+}
+
+.puntos circle:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.puntos circle:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.balanceo {
+  transform-origin: 24px 5px;
+  animation: percha 1.6s ease-in-out infinite;
+}
+
+.distintivo {
+  transform-origin: 40px 40px;
+  animation: aparece 200ms ease-out;
+}
+
+/* El borde del color del fondo separa el distintivo de la camiseta. */
+.distintivo circle {
+  stroke: var(--estadio);
+  stroke-width: 2;
+}
+
+.distintivo path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.contento circle {
+  fill: var(--cesped);
+}
+
+.contento path {
+  stroke: var(--cal);
+}
+
+.duda circle {
+  fill: var(--amarilla);
+}
+
+.duda path {
+  stroke: var(--estadio);
+}
+
+@keyframes percha {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes punto {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes aparece {
+  from {
+    transform: scale(0);
+  }
+}
