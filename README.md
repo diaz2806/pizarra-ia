@@ -47,8 +47,8 @@ capturas están en [`app/README.md`](app/README.md).
 ## Servidor MCP `pizarra-mcp`
 
 Expone Gold como herramientas de solo lectura: `listar_partidos`, `partido`,
-`metricas_partido`, `metricas_tramos`, `eventos`, `buscar_jugador` y `red_pases`. Cada
-respuesta trae `datos` y `fuente` (tabla y filtros).
+`resumen_partido`, `metricas_partido`, `metricas_tramos`, `eventos`, `buscar_jugador` y
+`red_pases`. Cada respuesta trae `datos` y `fuente` (tabla y filtros).
 
 Antes hay que tener el entorno arrancado, Gold cargada por el pipeline y las dependencias
 instaladas. El servidor lee la base de datos de la variable `PIZARRA_DB_URL`; usa el usuario

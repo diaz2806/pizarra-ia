@@ -73,7 +73,8 @@ evento = Table(
     Column("fin_y", Float),
     Column("fin_z", Float),
     Column("xg", Float),
-    Column("resultado", String),  # en un pase, nulo significa completado
+    # En un pase, nulo significa completado. En una falta o conducta, la tarjeta.
+    Column("resultado", String),
 )
 
 # Once inicial: una fila por titular; la formación se repite en las 11 filas.

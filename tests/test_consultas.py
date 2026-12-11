@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 from sqlalchemy import create_engine, event
 
 from pizarra.consultas import MAX_JUGADORES, Consultas
@@ -14,6 +15,7 @@ from pizarra.ingesta.bronze import ruta_bronze
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
+PREGUNTAS = FIXTURES.parents[1] / "eval" / "regresion" / "preguntas.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -45,6 +47,7 @@ def consultas(engine):
     [
         ("listar_partidos", (), "gold.partido"),
         ("partido", (FINAL,), "gold.partido"),
+        ("resumen_partido", (FINAL,), "gold.evento, gold.cambio_tactico"),
         ("metricas_partido", (FINAL,), "gold.metrica_partido"),
         ("metricas_tramos", (FINAL,), "gold.metrica_tramo"),
         ("eventos", (FINAL,), "gold.evento"),
@@ -95,6 +98,68 @@ def test_seleccion_desconocida(consultas):
         consultas.metricas_partido(FINAL, "Narnia")
     with pytest.raises(ValueError):
         consultas.red_pases(FINAL, None)
+
+
+# Preguntas del set de regresión que piden un total: (campo, selección, periodo).
+# D28 es del partido entero: sirve la fila de cualquiera de las dos selecciones.
+TOTALES = {
+    "D01": ("tiros", "Spain", None),
+    "D02": ("tiros", "England", None),
+    "D03": ("goles", "Spain", None),
+    "D04": ("goles", "England", None),
+    "D06": ("xg", "Spain", None),
+    "D07": ("xg", "England", None),
+    "D18": ("pases_completados", "Spain", None),
+    "D19": ("pases_completados", "England", None),
+    "D20": ("corners", "Spain", None),
+    "D21": ("corners", "England", None),
+    "D22": ("faltas_cometidas", "Spain", None),
+    "D23": ("faltas_cometidas", "England", None),
+    "D24": ("tiros", "Spain", 2),
+    "D25": ("tiros", "England", 1),
+    "D27": ("sustituciones", "England", None),
+    "D28": ("cambios_de_sistema_partido", "Spain", None),
+}
+ESPERADAS = {
+    pregunta["id"]: pregunta.get("respuesta_esperada")
+    for pregunta in yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
+}
+
+
+@pytest.mark.parametrize("pregunta", TOTALES)
+def test_el_resumen_responde_los_totales_del_set_de_regresion(consultas, pregunta):
+    campo, seleccion, periodo = TOTALES[pregunta]
+
+    [fila] = consultas.resumen_partido(FINAL, seleccion, periodo)["datos"]
+
+    assert fila[campo] == ESPERADAS[pregunta]
+
+
+def test_resumen_de_la_final(engine, consultas):
+    spain, england = (
+        consultas.resumen_partido(FINAL, nombre)["datos"][0]
+        for nombre in ("Spain", "England")
+    )
+
+    # Contado a mano en el JSON: 4 faltas con amarilla y un pase en fuera de juego.
+    assert spain["tarjetas_amarillas"] + england["tarjetas_amarillas"] == 4
+    assert spain["tarjetas_rojas"] == england["tarjetas_rojas"] == 0
+    assert spain["fueras_de_juego"] + england["fueras_de_juego"] == 1
+    for fila in (spain, england):
+        assert fila["goles"] <= fila["tiros_a_puerta"] <= fila["tiros"]
+        assert fila["pases_completados"] <= fila["pases"]
+
+
+def test_resumen_por_partes(consultas):
+    entero = consultas.resumen_partido(FINAL)["datos"]
+    partes = [consultas.resumen_partido(FINAL, periodo=p) for p in (1, 2)]
+
+    assert partes[0]["fuente"]["filtros"] == {"partido_id": FINAL, "periodo": 1}
+    for total, primera, segunda in zip(entero, *(p["datos"] for p in partes)):
+        for campo in ("goles", "tiros", "pases", "sustituciones"):
+            assert primera[campo] + segunda[campo] == total[campo]
+    # La final no tuvo prórroga: sin filas, no una fila de ceros.
+    assert consultas.resumen_partido(FINAL, periodo=3)["datos"] == []
 
 
 def test_tramos_en_orden_de_juego(consultas):
@@ -173,6 +238,7 @@ def test_solo_hace_select(engine, consultas):
     try:
         consultas.listar_partidos()
         consultas.partido(FINAL)
+        consultas.resumen_partido(FINAL, "Spain", 1)
         consultas.metricas_partido(FINAL, "Spain")
         consultas.metricas_tramos(FINAL)
         consultas.eventos(FINAL)

@@ -81,8 +81,13 @@ def _detalle(eventos, campo):
 
 
 def resultado_eventos(eventos):
-    """`resultado` de cada evento Silver, como se guarda en Gold."""
-    return _detalle(eventos, "outcome")
+    """`resultado` de cada evento Silver, como se guarda en Gold.
+
+    Es el *outcome*; en `Foul Committed` y `Bad Behaviour`, que no lo tienen, es la
+    tarjeta (`Yellow Card`, `Second Yellow` o `Red Card`).
+    """
+    # Solo esos dos tipos tienen columna `<clave>_card`.
+    return _detalle(eventos, "outcome").fillna(_detalle(eventos, "card"))
 
 
 def _jugadores(eventos, alineacion, cambio_tactico):
