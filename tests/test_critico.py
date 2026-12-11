@@ -119,6 +119,14 @@ def consultas(tmp_path_factory):
     engine.dispose()
 
 
+def test_las_formaciones_de_los_cambios_tacticos_respaldan(consultas):
+    cambios = consultas.cambios_tacticos(FINAL, "England")
+
+    veredicto = verificar("Pasó a un 4-1-2-1-2 en el 89'.", [cambios])
+
+    assert veredicto.ok, veredicto.cifras_sin_respaldo
+
+
 def test_con_las_consultas_de_la_final(consultas):
     metricas = consultas.metricas_partido(FINAL, "Spain")
     tiros = consultas.eventos(FINAL, tipo="Shot")

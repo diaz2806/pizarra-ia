@@ -21,6 +21,7 @@ Para las capturas hace falta una vez `npm exec --no -- playwright install chromi
 - `/`: cuadro de eliminatorias y grupos A–F.
 - `/partido/:id`: marcador, controles del replay (Espacio y ←/→) y el campo; huecos para
   momentum, vestuario, cara a cara y pregunta.
+- `/camisetas`: muestra de `<Camiseta>` (los tres agentes, cuatro estados, a 64, 28 y 20 px).
 
 El replay (`src/replay/`) descarga el SSE a la máxima velocidad y marca el ritmo en el
 navegador: pausar, cambiar de velocidad y saltar no piden nada más a la API.

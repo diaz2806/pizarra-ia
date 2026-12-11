@@ -46,7 +46,7 @@ def verificar(texto, hechos):
         for clave, valor in _valores(hecho["datos"]):
             if isinstance(valor, (int, float)):
                 numeros.append((Decimal(str(valor)), hecho["fuente"]))
-            elif clave == "formacion_inicial":
+            elif clave in ("formacion_inicial", "formacion"):
                 formaciones.append((valor, hecho["fuente"]))
             elif clave in TEXTOS_CON_CIFRAS:
                 numeros.extend(

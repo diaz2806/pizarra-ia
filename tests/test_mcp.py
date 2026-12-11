@@ -10,6 +10,7 @@ from mcp import Client
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
+from pizarra.agentes.analista import HERRAMIENTAS
 from pizarra.consultas import Consultas
 from pizarra.gold import modelo
 from pizarra.ingesta import pipeline
@@ -22,11 +23,14 @@ FINAL = 3943043
 LLAMADAS = {
     "listar_partidos": {},
     "partido": {"partido_id": FINAL},
+    "resumen_partido": {"partido_id": FINAL, "periodo": 2},
     "metricas_partido": {"partido_id": FINAL},
     "metricas_tramos": {"partido_id": FINAL, "seleccion": "Spain"},
     "eventos": {"partido_id": FINAL, "tipo": "Shot"},
     "buscar_jugador": {"nombre": "Oyarzabal"},
     "red_pases": {"partido_id": FINAL, "seleccion": "Spain"},
+    "cambios_tacticos": {"partido_id": FINAL},
+    "alineaciones": {"partido_id": FINAL, "seleccion": "England"},
 }
 
 
@@ -76,6 +80,17 @@ def test_registra_las_herramientas_esperadas(servidor):
     assert all(h.description for h in herramientas)
 
 
+@pytest.mark.parametrize(
+    "nombre", ["resumen_partido", "cambios_tacticos", "alineaciones"]
+)
+def test_misma_descripcion_que_en_el_analista(servidor, nombre):
+    herramientas = _con_cliente(servidor, lambda c: c.list_tools()).tools
+    [en_mcp] = [h for h in herramientas if h.name == nombre]
+    [en_analista] = [h for h in HERRAMIENTAS if h["nombre"] == nombre]
+
+    assert en_mcp.description == en_analista["descripcion"]
+
+
 @pytest.mark.parametrize("nombre", LLAMADAS)
 def test_cada_herramienta_devuelve_datos_y_fuente(servidor, nombre):
     respuesta = _llamar(servidor, nombre, LLAMADAS[nombre])
@@ -102,7 +117,15 @@ def test_los_argumentos_llegan_a_la_consulta(servidor):
 
 
 @pytest.mark.parametrize(
-    "nombre", ["metricas_partido", "metricas_tramos", "red_pases"]
+    "nombre",
+    [
+        "resumen_partido",
+        "metricas_partido",
+        "metricas_tramos",
+        "red_pases",
+        "cambios_tacticos",
+        "alineaciones",
+    ],
 )
 def test_una_seleccion_desconocida_es_un_error_que_se_explica(servidor, nombre):
     argumentos = {"partido_id": FINAL, "seleccion": "Narnia"}

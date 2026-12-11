@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
-const RUTAS = { inicio: '/', partido: '/partido/3943043' }
+const RUTAS = { inicio: '/', partido: '/partido/3943043', camisetas: '/camisetas' }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
   tableta: { width: 1024, height: 768 },

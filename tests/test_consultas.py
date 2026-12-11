@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 from sqlalchemy import create_engine, event
 
 from pizarra.consultas import MAX_JUGADORES, Consultas
@@ -14,6 +15,7 @@ from pizarra.ingesta.bronze import ruta_bronze
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
+PREGUNTAS = FIXTURES.parents[1] / "eval" / "regresion" / "preguntas.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -45,6 +47,7 @@ def consultas(engine):
     [
         ("listar_partidos", (), "gold.partido"),
         ("partido", (FINAL,), "gold.partido"),
+        ("resumen_partido", (FINAL,), "gold.evento, gold.cambio_tactico"),
         ("metricas_partido", (FINAL,), "gold.metrica_partido"),
         ("metricas_tramos", (FINAL,), "gold.metrica_tramo"),
         ("eventos", (FINAL,), "gold.evento"),
@@ -54,6 +57,8 @@ def consultas(engine):
             (FINAL, "Spain"),
             "gold.red_pases_nodo, gold.red_pases_arista",
         ),
+        ("cambios_tacticos", (FINAL,), "gold.cambio_tactico, gold.alineacion"),
+        ("alineaciones", (FINAL, "Spain"), "gold.alineacion, gold.evento"),
     ],
 )
 def test_cada_funcion_devuelve_datos_y_fuente(consultas, funcion, argumentos, tabla):
@@ -106,6 +111,140 @@ def test_red_de_pases_con_dorsales(consultas):
     assert con["datos"]["aristas"] == sin["datos"]["aristas"]
     assert all(isinstance(nodo["dorsal"], int) for nodo in con["datos"]["nodos"])
     assert con["fuente"]["tabla"].endswith("gold.alineacion")
+
+
+# Preguntas del set de regresión que piden un total: (campo, selección, periodo).
+# D28 es del partido entero: sirve la fila de cualquiera de las dos selecciones.
+TOTALES = {
+    "D01": ("tiros", "Spain", None),
+    "D02": ("tiros", "England", None),
+    "D03": ("goles", "Spain", None),
+    "D04": ("goles", "England", None),
+    "D06": ("xg", "Spain", None),
+    "D07": ("xg", "England", None),
+    "D18": ("pases_completados", "Spain", None),
+    "D19": ("pases_completados", "England", None),
+    "D20": ("corners", "Spain", None),
+    "D21": ("corners", "England", None),
+    "D22": ("faltas_cometidas", "Spain", None),
+    "D23": ("faltas_cometidas", "England", None),
+    "D24": ("tiros", "Spain", 2),
+    "D25": ("tiros", "England", 1),
+    "D27": ("sustituciones", "England", None),
+    "D28": ("cambios_de_sistema_partido", "Spain", None),
+}
+ESPERADAS = {
+    pregunta["id"]: pregunta.get("respuesta_esperada")
+    for pregunta in yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
+}
+
+
+@pytest.mark.parametrize("pregunta", TOTALES)
+def test_el_resumen_responde_los_totales_del_set_de_regresion(consultas, pregunta):
+    campo, seleccion, periodo = TOTALES[pregunta]
+
+    [fila] = consultas.resumen_partido(FINAL, seleccion, periodo)["datos"]
+
+    assert fila[campo] == ESPERADAS[pregunta]
+
+
+def test_resumen_de_la_final(engine, consultas):
+    spain, england = (
+        consultas.resumen_partido(FINAL, nombre)["datos"][0]
+        for nombre in ("Spain", "England")
+    )
+
+    # Contado a mano en el JSON: 4 faltas con amarilla y un pase en fuera de juego.
+    assert spain["tarjetas_amarillas"] + england["tarjetas_amarillas"] == 4
+    assert spain["tarjetas_rojas"] == england["tarjetas_rojas"] == 0
+    assert spain["fueras_de_juego"] + england["fueras_de_juego"] == 1
+    for fila in (spain, england):
+        assert fila["goles"] <= fila["tiros_a_puerta"] <= fila["tiros"]
+        assert fila["pases_completados"] <= fila["pases"]
+
+
+def test_resumen_por_partes(consultas):
+    entero = consultas.resumen_partido(FINAL)["datos"]
+    partes = [consultas.resumen_partido(FINAL, periodo=p) for p in (1, 2)]
+
+    assert partes[0]["fuente"]["filtros"] == {"partido_id": FINAL, "periodo": 1}
+    for total, primera, segunda in zip(entero, *(p["datos"] for p in partes)):
+        for campo in ("goles", "tiros", "pases", "sustituciones"):
+            assert primera[campo] + segunda[campo] == total[campo]
+    # La final no tuvo prórroga: sin filas, no una fila de ceros.
+    assert consultas.resumen_partido(FINAL, periodo=3)["datos"] == []
+
+
+@pytest.fixture(scope="module")
+def crudo():
+    ruta = FIXTURES / f"eventos_{FINAL}.json"
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def _de_tipo(crudo, tipo, seleccion=None):
+    return [
+        e
+        for e in crudo
+        if e["type"]["name"] == tipo and seleccion in (None, e["team"]["name"])
+    ]
+
+
+def test_cambios_tacticos_de_la_final(consultas, crudo):
+    datos = consultas.cambios_tacticos(FINAL)["datos"]
+
+    assert [fila["evento_id"] for fila in datos] == [
+        e["id"] for e in _de_tipo(crudo, "Tactical Shift")
+    ]
+    assert [
+        (f["seleccion"], f["minuto"], f["formacion"], f["cambia_dibujo"])
+        for f in datos
+    ] == [
+        # StatsBomb registra cambios en los que el 4-2-3-1 no se mueve.
+        ("England", 69, "4-2-3-1", False),
+        ("England", 89, "4-1-2-1-2", True),
+        ("Spain", 89, "4-2-3-1", False),
+    ]
+    england = consultas.cambios_tacticos(FINAL, "England")["datos"]
+    assert england == [f for f in datos if f["seleccion"] == "England"]
+
+
+@pytest.mark.parametrize("seleccion", ["Spain", "England"])
+def test_alineaciones_de_la_final(consultas, crudo, seleccion):
+    datos = consultas.alineaciones(FINAL, seleccion)["datos"]
+    [inicial] = _de_tipo(crudo, "Starting XI", seleccion)
+
+    assert datos["formacion_inicial"] == "4-2-3-1"
+    assert len(datos["titulares"]) == 11
+    assert {
+        (f["jugador_id"], f["dorsal"], f["nombre"], f["posicion"])
+        for f in datos["titulares"]
+    } == {
+        (
+            t["player"]["id"],
+            t["jersey_number"],
+            t["player"]["name"],
+            t["position"]["name"],
+        )
+        for t in inicial["tactics"]["lineup"]
+    }
+    assert datos["suplentes"]
+    assert [
+        (f["jugador_id"], f["nombre"], f["minuto"], f["sustituye_a"])
+        for f in datos["suplentes"]
+    ] == [
+        (
+            e["substitution"]["replacement"]["id"],
+            e["substitution"]["replacement"]["name"],
+            e["minute"],
+            e["player"]["name"],
+        )
+        for e in _de_tipo(crudo, "Substitution", seleccion)
+    ]
+
+
+def test_alineaciones_necesita_una_seleccion(consultas):
+    with pytest.raises(ValueError):
+        consultas.alineaciones(FINAL, None)
 
 
 def test_tramos_en_orden_de_juego(consultas):
@@ -184,11 +323,14 @@ def test_solo_hace_select(engine, consultas):
     try:
         consultas.listar_partidos()
         consultas.partido(FINAL)
+        consultas.resumen_partido(FINAL, "Spain", 1)
         consultas.metricas_partido(FINAL, "Spain")
         consultas.metricas_tramos(FINAL)
         consultas.eventos(FINAL)
         consultas.buscar_jugador("Kane")
         consultas.red_pases(FINAL, "England")
+        consultas.cambios_tacticos(FINAL, "England")
+        consultas.alineaciones(FINAL, "Spain")
     finally:
         event.remove(engine, "before_cursor_execute", apuntar)
 

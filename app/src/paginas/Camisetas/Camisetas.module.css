@@ -1,0 +1,45 @@
+.muestra {
+  max-width: 640px;
+  margin: 16px auto 0;
+}
+
+.tabla {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.tabla th {
+  padding: 8px 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.tabla th[scope='row'] {
+  color: var(--cal-tenue);
+  text-align: left;
+}
+
+.tabla tbody tr {
+  border-top: 1px solid var(--linea);
+}
+
+.caso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.pequenas {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .muestra {
+    padding: 14px 12px;
+  }
+}
