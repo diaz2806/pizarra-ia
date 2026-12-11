@@ -11,14 +11,19 @@ Frontend en React 18 + Vite + TypeScript. El diseño lo marcan la skill
 | `npm run dev` | Servidor de desarrollo en http://localhost:5173 |
 | `npm run lint` | Comprueba los tipos (`tsc --noEmit`) |
 | `npm run build` | Comprueba los tipos y genera `dist/` |
-| `npm run captura` | PNG de cada ruta en `capturas/` (escritorio, tableta y móvil) |
+| `npm run captura` | PNG de cada ruta en `capturas/` (escritorio, tableta y móvil) y del replay: pases, gol, tiros y red |
+| `npm run captura -- --entero` | Además reproduce la final a ×30 en tiempo real (~4 min) y falla si el reloj salta |
 
 Para las capturas hace falta una vez `npm exec --no -- playwright install chromium`.
 
 ## Rutas
 
 - `/`: cuadro de eliminatorias y grupos A–F.
-- `/partido/:id`: marcador y huecos para campo, momentum, vestuario, cara a cara y pregunta.
+- `/partido/:id`: marcador, controles del replay (Espacio y ←/→) y el campo; huecos para
+  momentum, vestuario, cara a cara y pregunta.
+
+El replay (`src/replay/`) descarga el SSE a la máxima velocidad y marca el ritmo en el
+navegador: pausar, cambiar de velocidad y saltar no piden nada más a la API.
 
 ## Datos: ejemplo o API
 
@@ -47,10 +52,10 @@ pero métricas, eventos y respuestas solo de la final.
 ## Contrato de la API
 
 - `GET /api/partidos`, `/api/partidos/{id}` y `.../red-pases/{seleccion}`:
-  `{datos, fuente}`, como `pizarra.consultas`.
+  `{datos, fuente}`, como `pizarra.consultas`. Los nodos de la red llevan `dorsal`.
 - `GET .../metricas`: `{partido: {datos, fuente}, tramos: {datos, fuente}}`.
 - `GET .../replay`: mensajes SSE `evento`, `alerta` (con los campos de `Alerta` del
-  Observador) y `fin`, tras el que se cierra la conexión.
+  Observador) y `fin`, tras el que se cierra la conexión. Cada evento lleva su `periodo`.
 - `POST .../explicar`: el cuerpo es la alerta. `POST .../pregunta`: `{texto}`. Las dos
   devuelven `{texto, fuentes, veredicto, verificada}`.
 - `GET .../informe`: el Markdown como texto.

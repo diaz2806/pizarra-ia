@@ -1,0 +1,173 @@
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.opciones {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--estadio);
+  border-radius: 8px;
+}
+
+.opciones button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--cal-tenue);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.opciones button[aria-pressed='true'] {
+  background: var(--grada-alta);
+  color: var(--cal);
+}
+
+/* El campo es una pieza: 3:2 y nunca más alto que el 60 % de la pantalla. */
+.marco {
+  position: relative;
+  width: 100%;
+  max-width: 90vh;
+  margin: 14px auto 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.marco svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+
+.aviso {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: 90%;
+  padding: 8px 14px;
+  background: var(--grada);
+  border-radius: var(--radio-dato);
+  font-size: 14px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.cal {
+  fill: none;
+  stroke: var(--cal);
+  stroke-opacity: 0.7;
+  stroke-width: 0.35;
+}
+
+.sentido {
+  fill: var(--cal);
+  font-size: 2.6px;
+}
+
+.pase {
+  stroke-dasharray: 1;
+  animation: traza 0.35s ease-out;
+}
+
+@keyframes traza {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.fallado {
+  stroke-dasharray: 1.4 1;
+  animation: aparece 0.35s ease-out;
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+.origen {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.anillo {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.45;
+  animation: anillo 2.4s ease-out infinite;
+}
+
+@keyframes anillo {
+  to {
+    stroke-opacity: 0;
+  }
+}
+
+.destello {
+  fill: var(--amarilla);
+  opacity: 0;
+  pointer-events: none;
+  animation: destello 0.6s ease-out;
+}
+
+@keyframes destello {
+  from {
+    opacity: 0.6;
+  }
+}
+
+.dorsal {
+  font: 700 3.6px var(--cond);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 10px;
+  color: var(--cal-tenue);
+  font-size: 14px;
+}
+
+.leyenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+@media (max-width: 768px) {
+  .opciones {
+    width: 100%;
+  }
+
+  .opciones button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .leyenda {
+    font-size: 12px;
+  }
+}

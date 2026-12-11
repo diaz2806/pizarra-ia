@@ -35,12 +35,12 @@ export function clienteHttp(base: string): ClienteApi {
         alAlerta(JSON.parse(mensaje.data)),
       )
       // Al cerrarse el flujo, EventSource reconectaría y repetiría el partido.
-      const terminar = () => {
+      const terminar = (completo: boolean) => {
         flujo.close()
-        alCerrar?.()
+        alCerrar?.(completo)
       }
-      flujo.addEventListener('fin', terminar)
-      flujo.onerror = terminar
+      flujo.addEventListener('fin', () => terminar(true))
+      flujo.onerror = () => terminar(false)
       return () => flujo.close()
     },
     explicar: (id, alerta) => json(`/${id}/explicar`, alerta),

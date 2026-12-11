@@ -52,10 +52,56 @@
   font-size: 40px;
 }
 
+.pie {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
 .contexto {
-  margin-bottom: 4px;
   color: var(--cal-tenue);
   font-size: 14px;
+}
+
+.reloj {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 600 20px var(--cond);
+}
+
+.vivo {
+  width: 8px;
+  height: 8px;
+  background: var(--amarilla);
+  border-radius: 50%;
+  animation: late 1.4s ease-in-out infinite;
+}
+
+@keyframes late {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.giro {
+  animation: giro 0.5s ease-out;
+}
+
+@keyframes giro {
+  from {
+    transform: rotateX(90deg);
+    color: var(--amarilla);
+  }
+}
+
+.goleadores {
+  padding: 0;
+  list-style: none;
+  color: var(--cal-tenue);
+  font-size: 12px;
 }
 
 @media (max-width: 768px) {
@@ -75,6 +121,7 @@
   }
 
   .nombre,
+  .goleadores,
   .contexto {
     display: none;
   }

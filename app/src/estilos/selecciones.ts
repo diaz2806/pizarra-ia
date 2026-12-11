@@ -62,6 +62,13 @@ function distancia(a: string, b: string): number {
   return Math.hypot(...canales(a).map((valor, i) => valor - otro[i]!))
 }
 
+/** Color del texto que se lee encima de `color`. */
+export function textoSobre(color: string): string {
+  if (!color.startsWith('#')) return 'var(--estadio)'
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+  return 0.299 * r! + 0.587 * g! + 0.114 * b! > 140 ? 'var(--estadio)' : 'var(--cal)'
+}
+
 /** Colores de un partido: si chocan, la visitante usa el secundario. */
 export function coloresPartido(local: string, visitante: string): [string, string] {
   const sinDatos = 'var(--cal-tenue)'

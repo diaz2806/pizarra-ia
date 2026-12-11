@@ -204,8 +204,12 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(encontrados) > MAX_JUGADORES
         return respuesta
 
-    def red_pases(self, partido_id, seleccion):
-        """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas)."""
+    def red_pases(self, partido_id, seleccion, dorsales=False):
+        """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas).
+
+        Con `dorsales`, cada nodo lleva el suyo (`None` si no fue titular). Lo pide el
+        campo de la app; los agentes no, para que el Crítico no lo tome por una cifra.
+        """
         seleccion_id = self._seleccion_id(seleccion)
         if seleccion_id is None:
             raise ValueError("red_pases necesita una selección")
@@ -220,6 +224,15 @@ class Consultas:
             )
             .order_by(nodo.c.pases.desc(), nodo.c.jugador_id)
         )
+        tablas = [nodo, arista]
+        if dorsales:
+            titular = modelo.alineacion
+            nodos = nodos.outerjoin(
+                titular,
+                (titular.c.partido_id == nodo.c.partido_id)
+                & (titular.c.jugador_id == nodo.c.jugador_id),
+            ).add_columns(titular.c.dorsal)
+            tablas.append(titular)
         de = jugador.alias("de")
         a = jugador.alias("a")
         aristas = (
@@ -237,8 +250,7 @@ class Consultas:
         )
         return _respuesta(
             {"nodos": self._filas(nodos), "aristas": self._filas(aristas)},
-            nodo,
-            arista,
+            *tablas,
             partido_id=partido_id,
             seleccion_id=seleccion_id,
         )
