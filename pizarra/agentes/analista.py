@@ -14,7 +14,11 @@ import json
 from dataclasses import asdict, dataclass
 
 from pizarra.agentes import critico
-from pizarra.consultas import DESCRIPCION_RESUMEN
+from pizarra.consultas import (
+    DESCRIPCION_ALINEACIONES,
+    DESCRIPCION_CAMBIOS,
+    DESCRIPCION_RESUMEN,
+)
 from pizarra.metricas.dominio import dominio_por_tramos
 from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
@@ -101,6 +105,20 @@ HERRAMIENTAS = [
         partido_id=_ENTERO,
         seleccion=_TEXTO,
         periodo=_ENTERO,
+    ),
+    _herramienta(
+        "cambios_tacticos",
+        DESCRIPCION_CAMBIOS,
+        ["partido_id"],
+        partido_id=_ENTERO,
+        seleccion=_TEXTO,
+    ),
+    _herramienta(
+        "alineaciones",
+        DESCRIPCION_ALINEACIONES,
+        ["partido_id", "seleccion"],
+        partido_id=_ENTERO,
+        seleccion=_TEXTO,
     ),
     _herramienta(
         "metricas_partido",

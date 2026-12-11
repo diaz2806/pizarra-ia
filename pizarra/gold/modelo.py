@@ -66,7 +66,7 @@ evento = Table(
     Column("subtipo", String),  # p. ej. "Tackle" en un Duel
     Column("seleccion_id", Integer, _referencia("seleccion.id"), nullable=False),
     Column("jugador_id", Integer, _referencia("jugador.id")),
-    Column("receptor_id", Integer, _referencia("jugador.id")),  # destinatario del pase
+    Column("receptor_id", Integer, _referencia("jugador.id")),  # del pase, o quien entra en un cambio
     Column("x", Float),
     Column("y", Float),
     Column("fin_x", Float),
