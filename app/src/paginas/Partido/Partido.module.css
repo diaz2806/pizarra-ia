@@ -19,12 +19,6 @@
 
 .vestuario {
   grid-area: vest;
-  display: flex;
-  flex-direction: column;
-}
-
-.feed {
-  flex: 1;
 }
 
 .caraACara {
@@ -66,10 +60,6 @@
 
   .campo {
     padding: 14px 8px;
-  }
-
-  .feed {
-    min-height: 240px;
   }
 
   .oculta {

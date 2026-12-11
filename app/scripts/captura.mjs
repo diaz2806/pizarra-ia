@@ -46,6 +46,44 @@ async function replay(pagina, capturar) {
   await boton('Red de pases').click()
   await pagina.locator('svg text', { hasText: /^16$/ }).waitFor()
   await capturar('red')
+
+  await vestuario(pagina, capturar)
+}
+
+// El vestuario con la final ya jugada: se explica la última alerta, se ve a la camiseta
+// del Analista trabajando y después el sello del Crítico con sus fuentes; luego una
+// alerta que el Crítico rechaza (el mock rechaza los cambios de sistema).
+async function vestuario(pagina, capturar) {
+  // En móvil el vestuario es una pestaña.
+  const pestana = pagina.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: 'Vestuario' })
+  if (await pestana.isVisible()) await pestana.click()
+
+  const feed = pagina.locator('ol[aria-live="polite"]')
+  const alertas = feed.locator('li')
+  if ((await alertas.count()) < 10) throw new Error('El vestuario no tiene las alertas de la final')
+  if ((await feed.locator('li[class*="activa"]').count()) !== 1) {
+    throw new Error('Debe haber una sola alerta activa')
+  }
+  const porque = (alerta) => alerta.getByRole('button', { name: /^¿Por qué\?/ })
+
+  // El gol de España en el 86'.
+  const ultima = alertas.filter({ hasText: 'Gol de España: ' }).first()
+  await porque(ultima).click()
+  await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
+  // Mientras trabaja, las demás no se pueden pedir.
+  const otra = alertas.filter({ hasText: 'Gol de Inglaterra' })
+  if ((await porque(otra).getAttribute('aria-disabled')) !== 'true') {
+    throw new Error('Se puede pedir otra explicación mientras el Analista trabaja')
+  }
+  await capturar('vestuario-trabajando')
+  await ultima.getByText('Revisado: verificado').waitFor()
+  if ((await ultima.locator('details').count()) < 1) throw new Error('Faltan los chips de fuente')
+
+  const cambio = alertas.filter({ hasText: 'cambia de sistema' }).first()
+  await porque(cambio).click()
+  await cambio.getByText('Revisado: sin verificar').waitFor()
+  await cambio.scrollIntoViewIfNeeded()
+  await capturar('vestuario-sello')
 }
 
 // Con `npm run captura -- --entero` (unos 4 minutos más) la final se reproduce además
