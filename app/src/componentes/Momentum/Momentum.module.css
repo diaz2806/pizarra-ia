@@ -1,0 +1,73 @@
+.grafico {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+
+.cifra {
+  fill: var(--cal-tenue);
+  font: 600 14px var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+.tramo {
+  fill: var(--cal);
+  font: 600 16px var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 4px;
+  padding: 0;
+  color: var(--cal-tenue);
+  font-size: 13px;
+  list-style: none;
+}
+
+.leyenda li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.tarjeta {
+  width: 8px;
+  height: 11px;
+  background: var(--amarilla);
+  border-radius: 1.5px;
+}
+
+.marca {
+  cursor: pointer;
+}
+
+.marca:hover line,
+.marca:focus-visible line {
+  stroke-width: 3;
+}
+
+.marca:focus-visible {
+  outline: 2px solid var(--amarilla);
+  outline-offset: 2px;
+}
+
+/* El SVG se encoge con el ancho: el texto crece para seguir leyéndose (≈ 14 px). */
+@media (max-width: 768px) {
+  .cifra {
+    font-size: 25px;
+  }
+
+  .tramo {
+    font-size: 27px;
+  }
+}

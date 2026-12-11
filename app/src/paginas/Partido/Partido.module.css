@@ -29,8 +29,21 @@
   grid-area: pregunta;
 }
 
+.informe {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--amarilla);
+  font-size: 14px;
+}
+
 .pestanas {
   display: none;
+}
+
+@media (max-width: 768px) {
+  .informe {
+    padding: 12px 0;
+  }
 }
 
 /* Tableta: campo y momentum a todo el ancho; vestuario y cara a cara en dos columnas. */

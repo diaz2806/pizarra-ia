@@ -64,6 +64,12 @@ h2 {
   font-size: 14px;
 }
 
+h2 > .sub {
+  margin-left: 12px;
+  font-family: var(--texto);
+  font-weight: 400;
+}
+
 .aviso {
   padding: 24px 0;
 }

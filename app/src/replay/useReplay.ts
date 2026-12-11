@@ -157,6 +157,12 @@ export function useReplay(id: number) {
     else if (estado === 'sin-empezar' || estado === 'terminado') setEstado('pausa')
   }
 
+  /** Salta al segundo de juego `destino` (el `t` de una alerta). */
+  function saltarA(destino: number) {
+    if (!parar.current) descargar()
+    saltar(destino - reloj.current)
+  }
+
   const { jugadas, tiros, alertas, completo, cortado } = flujo.current
   const empezado = estado !== 'sin-empezar'
   const jugados = empezado ? hasta(jugadas, t) : 0
@@ -172,6 +178,7 @@ export function useReplay(id: number) {
     setVelocidad,
     alternar,
     saltar,
+    saltarA,
     /** Segundo de juego que marca el reloj. */
     t,
     ventana,

@@ -1,0 +1,69 @@
+.filas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 14px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cifra local · barra partida · cifra visitante; el nombre de la fila, encima. */
+.fila {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  grid-template-areas:
+    'nombre nombre nombre'
+    'local barra visitante'
+    'nota nota nota';
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.nombre {
+  grid-area: nombre;
+  color: var(--cal-tenue);
+  font-size: 14px;
+  text-align: center;
+}
+
+.cifra {
+  color: var(--cal-tenue);
+  font: 600 20px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.local {
+  grid-area: local;
+  text-align: left;
+}
+
+.visitante {
+  grid-area: visitante;
+  text-align: right;
+}
+
+/* La cifra mayor, en cal; la menor, en cal tenue. */
+.mayor {
+  color: var(--cal);
+}
+
+.barra {
+  grid-area: barra;
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  background: var(--linea);
+  border-radius: var(--radio-dato);
+  overflow: hidden;
+}
+
+.lado {
+  display: block;
+  height: 100%;
+}
+
+.nota {
+  grid-area: nota;
+  font-size: 12px;
+  text-align: center;
+}

@@ -6,7 +6,12 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
-const RUTAS = { inicio: '/', partido: '/partido/3943043', camisetas: '/camisetas' }
+const RUTAS = {
+  inicio: '/',
+  partido: '/partido/3943043',
+  informe: '/partido/3943043/informe',
+  camisetas: '/camisetas',
+}
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
   tableta: { width: 1024, height: 768 },
@@ -84,6 +89,54 @@ async function vestuario(pagina, capturar) {
   await cambio.getByText('Revisado: sin verificar').waitFor()
   await cambio.scrollIntoViewIfNeeded()
   await capturar('vestuario-sello')
+
+  await momentum(pagina, capturar, pestana)
+  await caraACara(pagina, capturar)
+  await pregunta(pagina, capturar)
+}
+
+const abrirPestana = async (pagina, nombre) => {
+  const pestana = pagina.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: nombre })
+  if (await pestana.isVisible()) await pestana.click()
+}
+
+// El momentum pinta los 6 tramos y, al pulsar una marca de alerta, el replay salta a ese minuto.
+async function momentum(pagina, capturar) {
+  await abrirPestana(pagina, 'Directo')
+  const grafico = pagina.getByRole('group', { name: 'Dominio territorial por tramo' })
+  const tramos = grafico.locator('text', { hasText: /^\d+-\d+\+?'$/ })
+  if ((await tramos.count()) !== 6) throw new Error('El momentum no pinta los 6 tramos')
+  const marcas = grafico.getByRole('button', { name: /^Ir a la alerta/ })
+  if ((await marcas.count()) < 10) throw new Error('El momentum no tiene las marcas de alerta')
+
+  const reloj = () => pagina.locator('[role=progressbar]').getAttribute('aria-valuetext')
+  const antes = await reloj()
+  await marcas.first().click()
+  await pagina.waitForFunction(
+    (previo) => document.querySelector('[role=progressbar]').getAttribute('aria-valuetext') !== previo,
+    antes,
+  )
+  await grafico.scrollIntoViewIfNeeded()
+  await capturar('momentum', true)
+}
+
+// El cara a cara con las cinco filas.
+async function caraACara(pagina, capturar) {
+  await abrirPestana(pagina, 'Datos')
+  const filas = pagina.locator('section', { has: pagina.getByRole('heading', { name: /^Cara a cara/ }) }).getByRole('img')
+  if ((await filas.count()) !== 5) throw new Error('El cara a cara no tiene sus cinco filas')
+  await capturar('cara-a-cara', true)
+}
+
+// El chat: una propuesta, la camiseta del Analista trabajando y la respuesta con sello y fuentes.
+async function pregunta(pagina, capturar) {
+  await abrirPestana(pagina, 'Pregunta')
+  await pagina.getByRole('button', { name: '¿Cómo presionó cada selección?' }).click()
+  await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
+  await pagina.getByText('Revisado: verificado').last().waitFor()
+  const chat = pagina.getByLabel('Conversación')
+  if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')
+  await capturar('pregunta', true)
 }
 
 // Con `npm run captura -- --entero` (unos 4 minutos más) la final se reproduce además
@@ -172,10 +225,10 @@ try {
       }
       await medir(nombre)
       if (nombre === 'partido') {
-        await replay(pagina, async (momento) => {
-          await pagina.evaluate(() => window.scrollTo(0, 0))
+        await replay(pagina, async (momento, entera = false) => {
+          if (!entera) await pagina.evaluate(() => window.scrollTo(0, 0))
           await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
-          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png` })
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: entera })
           await medir(`${nombre}-${momento}`)
         })
       }
