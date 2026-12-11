@@ -101,10 +101,11 @@ def crear_app(
         return Analista(recursos["llm"], gold())
 
     def partido_o_404(partido_id):
-        respuesta = gold().partido(partido_id)
-        if respuesta["datos"] is None:
-            raise HTTPException(404, "No existe el partido")
-        return respuesta
+        consultas = gold()  # fuera del `try`: sus errores no son un 404
+        try:
+            return consultas.partido(partido_id)
+        except ValueError:
+            raise HTTPException(404, "No existe el partido") from None
 
     def eventos_o_404(partido_id):
         base = datos or os.environ.get("PIZARRA_DATOS") or RAIZ / "data"

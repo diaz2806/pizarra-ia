@@ -30,8 +30,6 @@ def generar_informe(partido_id, analista, consultas):
     metricas = consultas.metricas_partido(partido_id)
     tramos = consultas.metricas_tramos(partido_id)
     datos = partido["datos"]
-    if datos is None:
-        raise ValueError(f"No existe el partido {partido_id} en Gold")
     if not metricas["datos"] or not tramos["datos"]:
         raise ValueError(f"Faltan las métricas del partido {partido_id} en Gold")
 
