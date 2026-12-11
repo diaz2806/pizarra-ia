@@ -144,6 +144,17 @@ def test_seleccion_desconocida(consultas):
         consultas.red_pases(FINAL, None)
 
 
+def test_red_de_pases_con_dorsales(consultas):
+    sin = consultas.red_pases(FINAL, "Spain")
+    con = consultas.red_pases(FINAL, "Spain", dorsales=True)
+
+    assert all("dorsal" not in nodo for nodo in sin["datos"]["nodos"])
+    assert len(con["datos"]["nodos"]) == len(sin["datos"]["nodos"])
+    assert con["datos"]["aristas"] == sin["datos"]["aristas"]
+    assert all(isinstance(nodo["dorsal"], int) for nodo in con["datos"]["nodos"])
+    assert con["fuente"]["tabla"].endswith("gold.alineacion")
+
+
 # Preguntas del set de regresión que piden un total: (campo, selección, periodo).
 # D28 es del partido entero: sirve la fila de cualquiera de las dos selecciones.
 TOTALES = {

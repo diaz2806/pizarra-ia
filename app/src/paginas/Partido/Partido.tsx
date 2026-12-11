@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { api } from '../../api'
+import { api, type Consulta, type Partido as DatosPartido } from '../../api'
+import Campo from '../../componentes/Campo/Campo'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
+import Vestuario from '../../componentes/Vestuario/Vestuario'
+import { useReplay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Partido.module.css'
 
@@ -14,7 +18,6 @@ type Pestana = (typeof PESTANAS)[number]
 export default function Partido() {
   const id = Number(useParams().id)
   const { datos: partido, error } = useConsulta(() => api.partido(id), id)
-  const [pestana, setPestana] = useState<Pestana>('Directo')
 
   if (error)
     return (
@@ -25,33 +28,35 @@ export default function Partido() {
     )
   if (!partido) return <main className="aviso">Cargando el partido…</main>
 
+  // La clave reinicia el replay al cambiar de partido.
+  return <Centro key={id} partido={partido} />
+}
+
+function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
+  const [pestana, setPestana] = useState<Pestana>('Directo')
+  const replay = useReplay(partido.datos.id)
+
   const zona = (nombre: string, de: Pestana) =>
     `panel ${nombre} ${pestana === de ? '' : estilos.oculta}`
 
   return (
     <>
-      <Marcador partido={partido} />
-      <Hueco texto="Aquí irán los controles del replay." clase={estilos.controles} />
+      <Marcador partido={partido} replay={replay} />
+      <Controles replay={replay} />
 
       <main className={estilos.rejilla}>
         <section className={zona(estilos.campo!, 'Directo')}>
-          <h2>El campo</h2>
-          <Hueco
-            texto="Aquí irá el campo, con las capas Jugadas, Tiros y Red de pases."
-            clase={estilos.cesped}
-          />
+          <Campo partido={partido.datos} replay={replay} />
         </section>
         <section className={zona(estilos.momentum!, 'Directo')}>
           <h2>Quién mandó en cada tramo</h2>
           <Hueco texto="Aquí irá el dominio territorial por tramo, con las marcas de alerta." />
         </section>
-        <aside className={zona(estilos.vestuario!, 'Vestuario')}>
-          <h2>Vestuario</h2>
-          <Hueco
-            texto="Aquí irán las alertas, la explicación del Analista y la revisión del Crítico."
-            clase={estilos.feed}
-          />
-        </aside>
+        <Vestuario
+          partidoId={partido.datos.id}
+          replay={replay}
+          className={zona(estilos.vestuario!, 'Vestuario')}
+        />
         <section className={zona(estilos.caraACara!, 'Datos')}>
           <h2>Cara a cara</h2>
           <Hueco texto="Aquí irán xG, tiros, pases, acierto y dominio de las dos selecciones." />

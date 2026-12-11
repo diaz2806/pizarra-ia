@@ -55,6 +55,8 @@ export interface NodoRed {
   x: number
   y: number
   pases: number
+  /** `null` si no fue titular. */
+  dorsal: number | null
 }
 
 export interface AristaRed {
@@ -72,6 +74,8 @@ export interface RedPases {
 }
 
 export interface EventoReplay {
+  /** 1 y 2, las partes; 3 y 4, la prórroga; 5, la tanda de penaltis. */
+  periodo: number
   minuto: number
   segundo: number
   tipo: string
@@ -116,8 +120,8 @@ export interface OpcionesReplay {
 export interface ManejadoresReplay {
   alEvento: (evento: EventoReplay) => void
   alAlerta: (alerta: Alerta) => void
-  /** El flujo se ha cerrado: fin del partido o conexión perdida. */
-  alCerrar?: () => void
+  /** El flujo se ha cerrado: `completo` si llegó al fin, `false` si se cortó. */
+  alCerrar?: (completo: boolean) => void
 }
 
 export interface ClienteApi {

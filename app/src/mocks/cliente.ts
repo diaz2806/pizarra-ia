@@ -14,6 +14,11 @@ import partidosJson from './datos/partidos.json'
 const FINAL = 3943043
 const partidos = partidosJson as unknown as Consulta<Partido[]>
 
+/** Milisegundos que tarda el Analista de mentira. */
+const ESPERA_EXPLICACION = 1200
+/** Las alertas de este tipo salen «sin verificar», como muestra del sello rojo. */
+const TIPO_RECHAZADO = 'cambio_sistema'
+
 type MensajeReplay =
   | { evento: 'evento'; datos: EventoReplay }
   | { evento: 'alerta'; datos: Alerta }
@@ -64,6 +69,10 @@ export const clienteMock: ClienteApi = {
       const segundo = ({ datos }: MensajeReplay) => datos.minuto * 60 + datos.segundo
 
       let i = 0
+      // La hora a la que toca cada mensaje se cuenta desde el principio: los
+      // temporizadores del navegador no bajan de unos milisegundos y, a mucha
+      // velocidad, esperar evento a evento acumularía retraso.
+      let toca = performance.now()
       const avanzar = () => {
         while (!parado && i < mensajes.length) {
           const mensaje = mensajes[i]!
@@ -73,24 +82,42 @@ export const clienteMock: ClienteApi = {
           // Como `ReplaySource`: entre una parte y la siguiente no se espera.
           const siguiente = mensajes[i]
           const salto = siguiente ? segundo(siguiente) - segundo(mensaje) : 0
-          if (salto > 0) {
-            espera = window.setTimeout(avanzar, (salto * 1000) / velocidad)
+          if (salto > 0) toca += (salto * 1000) / velocidad
+          const falta = toca - performance.now()
+          if (salto > 0 && falta > 0) {
+            espera = window.setTimeout(avanzar, falta)
             return
           }
         }
-        if (!parado) alCerrar?.()
+        if (!parado) alCerrar?.(true)
       }
       if (!parado) avanzar()
     }
 
-    reproducir().catch(() => alCerrar?.())
+    reproducir().catch(() => alCerrar?.(false))
     return () => {
       parado = true
       window.clearTimeout(espera)
     }
   },
 
-  explicar: async (id) => (await respuestas(id)).explicar,
+  async explicar(id, alerta) {
+    const { explicar } = await respuestas(id)
+    // El modelo real tarda: así se ve a la camiseta del Analista trabajando.
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
+    // Como `Analista.explicar`: la fuente es la propia alerta.
+    const fuente = { tabla: 'alerta del Observador', filtros: { tipo: alerta.tipo, minuto: alerta.minuto } }
+    // Un caso rechazado por el Crítico, para ver el sello rojo.
+    if (alerta.tipo === TIPO_RECHAZADO) {
+      return {
+        texto: 'Con el cambio de sistema, el PPDA de la selección bajó a 6,2.',
+        fuentes: [fuente],
+        veredicto: { ok: false, cifras_sin_respaldo: ['6,2'], cifras_respaldadas: [] },
+        verificada: false,
+      }
+    }
+    return { ...explicar, fuentes: [fuente] }
+  },
 
   preguntar: async (id) => (await respuestas(id)).pregunta,
 

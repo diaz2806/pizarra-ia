@@ -1,0 +1,194 @@
+/**
+ * El replay de un partido. El SSE se descarga a la máxima velocidad y la app marca el
+ * ritmo con su propio reloj: así pausar, cambiar de velocidad o saltar es inmediato
+ * y los tirones de la red no se ven.
+ */
+import { useEffect, useRef, useState } from 'react'
+
+import { api, type Alerta, type EventoReplay } from '../api'
+import { esGol, esTiro, TANDA } from './juego'
+
+export const VELOCIDADES = [1, 10, 30] as const
+export type Velocidad = (typeof VELOCIDADES)[number]
+
+export type EstadoReplay = 'sin-empezar' | 'reproduciendo' | 'pausa' | 'terminado'
+
+export interface Jugada extends EventoReplay {
+  /** Orden de llegada. */
+  n: number
+  /** Segundos de juego desde el inicio, sin descansos (como espera `ReplaySource`). */
+  t: number
+}
+
+export interface AlertaDelReplay extends Alerta {
+  /** Segundos de juego en que salta, como en `Jugada`. */
+  t: number
+  /** Periodo del evento que la provoca: la alerta no lo trae y el minuto solo no lo dice. */
+  periodo: number
+}
+
+/** La máxima que admite la API. */
+const DESCARGA = 1000
+/** Cada cuánto se repinta, en milisegundos. */
+const FOTOGRAMA = 50
+
+/** Segundos de juego que un pase sigue a la vista: ~8, y 1,5 s reales si va rápido. */
+const ventanaDe = (velocidad: number) => Math.max(8, velocidad * 1.5)
+/** Los goles se quedan este múltiplo de la ventana. */
+export const DURA_GOL = 3
+
+function flujoVacio() {
+  return {
+    jugadas: [] as Jugada[],
+    tiros: [] as Jugada[],
+    alertas: [] as AlertaDelReplay[],
+    desfase: 0,
+    completo: false,
+    cortado: false,
+  }
+}
+
+/** Cuántos elementos, ordenados por `t`, han ocurrido ya. */
+function hasta(lista: { t: number }[], t: number): number {
+  let [bajo, alto] = [0, lista.length]
+  while (bajo < alto) {
+    const medio = (bajo + alto) >> 1
+    if (lista[medio]!.t <= t) bajo = medio + 1
+    else alto = medio
+  }
+  return bajo
+}
+
+export function useReplay(id: number) {
+  const flujo = useRef(flujoVacio())
+  const parar = useRef<() => void>()
+  const reloj = useRef(0)
+  const [t, setT] = useState(0)
+  const [estado, setEstado] = useState<EstadoReplay>('sin-empezar')
+  const [velocidad, setVelocidad] = useState<Velocidad>(30)
+  // Cambia cuando se corta o se completa la descarga, para repintar.
+  const [, setCierre] = useState(0)
+
+  function mover(nuevo: number) {
+    reloj.current = nuevo
+    setT(nuevo)
+  }
+
+  function descargar() {
+    parar.current?.()
+    const datos = (flujo.current = flujoVacio())
+    const ultimo = () => datos.jugadas[datos.jugadas.length - 1]
+    parar.current = api.replay(
+      id,
+      { velocidad: DESCARGA },
+      {
+        alEvento(evento) {
+          const anterior = ultimo()
+          const segundo = evento.minuto * 60 + evento.segundo
+          if (anterior && evento.periodo !== anterior.periodo) datos.desfase = anterior.t - segundo
+          const jugada = {
+            ...evento,
+            n: datos.jugadas.length,
+            t: Math.max(anterior?.t ?? 0, datos.desfase + segundo),
+          }
+          datos.jugadas.push(jugada)
+          if (esTiro(jugada)) datos.tiros.push(jugada)
+        },
+        alAlerta: (alerta) =>
+          datos.alertas.push({ ...alerta, t: ultimo()?.t ?? 0, periodo: ultimo()?.periodo ?? 1 }),
+        alCerrar(completo) {
+          datos.completo = completo
+          datos.cortado = !completo
+          // Si se ha saltado más allá de lo que había, el reloj vuelve al último evento.
+          const fin = ultimo()?.t
+          if (fin !== undefined && reloj.current >= fin) {
+            mover(fin)
+            if (completo) setEstado('terminado')
+          }
+          setCierre((veces) => veces + 1)
+        },
+      },
+    )
+  }
+
+  useEffect(
+    () => () => {
+      parar.current?.()
+      parar.current = undefined
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (estado !== 'reproduciendo') return
+    let anterior = performance.now()
+    let fotograma = requestAnimationFrame(function avanzar(ahora) {
+      fotograma = requestAnimationFrame(avanzar)
+      if (ahora - anterior < FOTOGRAMA) return
+      // Con la pestaña oculta no hay fotogramas: al volver no se salta lo no visto.
+      const paso = (Math.min(ahora - anterior, 250) / 1000) * velocidad
+      anterior = ahora
+      const { jugadas, completo, cortado } = flujo.current
+      const tope = jugadas[jugadas.length - 1]?.t ?? 0
+      // Si el reloj alcanza a la descarga, espera.
+      if (reloj.current < tope) mover(Math.min(reloj.current + paso, tope))
+      else if (completo) setEstado('terminado')
+      else if (cortado) setEstado('pausa')
+    })
+    return () => cancelAnimationFrame(fotograma)
+  }, [estado, velocidad])
+
+  /** Reproducir o pausar. Al terminar, vuelve a empezar. */
+  function alternar() {
+    if (estado === 'reproduciendo') return setEstado('pausa')
+    if (!parar.current || flujo.current.cortado) descargar()
+    if (estado === 'terminado') mover(0)
+    setEstado('reproduciendo')
+  }
+
+  /** Adelanta o retrocede `segundos` de juego. */
+  function saltar(segundos: number) {
+    if (!parar.current) descargar()
+    const { jugadas, completo } = flujo.current
+    const tope = completo ? jugadas[jugadas.length - 1]!.t : Infinity
+    const destino = Math.min(Math.max(reloj.current + segundos, 0), tope)
+    mover(destino)
+    if (destino === tope) setEstado('terminado')
+    else if (estado === 'sin-empezar' || estado === 'terminado') setEstado('pausa')
+  }
+
+  const { jugadas, tiros, alertas, completo, cortado } = flujo.current
+  const empezado = estado !== 'sin-empezar'
+  const jugados = empezado ? hasta(jugadas, t) : 0
+  const ventana = ventanaDe(velocidad)
+  const tirados = tiros.slice(0, empezado ? hasta(tiros, t) : 0)
+  const actual = jugados ? jugadas[jugados - 1] : undefined
+  // El reloj sigue corriendo en las interrupciones, aunque no haya eventos.
+  const segundos = actual && actual.minuto * 60 + actual.segundo + Math.floor(t - actual.t)
+
+  return {
+    estado,
+    velocidad,
+    setVelocidad,
+    alternar,
+    saltar,
+    /** Segundo de juego que marca el reloj. */
+    t,
+    ventana,
+    /** El momento del partido que se está viendo. */
+    reloj:
+      actual && segundos !== undefined
+        ? { periodo: actual.periodo, minuto: Math.floor(segundos / 60), segundo: segundos % 60 }
+        : undefined,
+    /** Solo lo que aún puede verse: nunca el partido entero. */
+    recientes: jugadas.slice(hasta(jugadas, t - ventana * DURA_GOL), jugados),
+    /** Todos los tiros hasta ahora, sin la tanda. */
+    tiros: tirados.filter((tiro) => tiro.periodo !== TANDA),
+    goles: tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro)),
+    alertas: alertas.slice(0, empezado ? hasta(alertas, t) : 0),
+    descargado: completo,
+    cortado,
+  }
+}
+
+export type Replay = ReturnType<typeof useReplay>
