@@ -4,10 +4,14 @@ El proveedor se elige con ``PIZARRA_LLM``:
 
 - ``openai`` (por defecto): cualquier API compatible con OpenAI. Sin más variables,
   Ollama en local. Usa ``PIZARRA_LLM_URL``, ``PIZARRA_LLM_MODELO`` y, si el servidor
-  la pide, ``PIZARRA_LLM_CLAVE``.
+  la pide, ``PIZARRA_LLM_CLAVE``. ``PIZARRA_OLLAMA_NUM_CTX`` (8192) fija el contexto
+  de Ollama: por defecto es pequeño y corta sin avisar.
 - ``anthropic``: la API de Anthropic; el SDK lee ``ANTHROPIC_API_KEY``. El modelo
   también se cambia con ``PIZARRA_LLM_MODELO``.
 - ``falso``: respuestas guionizadas, para los tests y para probar sin modelo.
+
+Parámetros comunes, con su valor por defecto: ``PIZARRA_LLM_TEMPERATURA`` (0,2),
+``PIZARRA_LLM_TIMEOUT`` (120 s) y ``PIZARRA_LLM_MAX_TOKENS`` (16000).
 
 Los mensajes de una conversación son diccionarios:
 
@@ -29,9 +33,36 @@ URL_OLLAMA = "http://localhost:11434/v1"
 MODELO_OLLAMA = "qwen3:4b-instruct-2507-q4_K_M"
 MODELO_ANTHROPIC = "claude-opus-5-5"
 MAX_TOKENS = 16000
+TEMPERATURA = 0.2
+TIMEOUT = 120.0
+NUM_CTX = 8192
 
 # Algunos modelos locales (qwen3) mezclan su razonamiento con la respuesta.
 RAZONAMIENTO = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+
+def _numero(variable, defecto, tipo):
+    """`variable` de entorno como `tipo`; el valor por defecto si falta o no es válida."""
+    try:
+        return tipo(os.environ[variable])
+    except (KeyError, ValueError):
+        return defecto
+
+
+def temperatura():
+    return _numero("PIZARRA_LLM_TEMPERATURA", TEMPERATURA, float)
+
+
+def timeout():
+    return _numero("PIZARRA_LLM_TIMEOUT", TIMEOUT, float)
+
+
+def max_tokens():
+    return _numero("PIZARRA_LLM_MAX_TOKENS", MAX_TOKENS, int)
+
+
+def num_ctx():
+    return _numero("PIZARRA_OLLAMA_NUM_CTX", NUM_CTX, int)
 
 
 @dataclass
@@ -47,9 +78,14 @@ class RespuestaLLM:
     llamadas: list = field(default_factory=list)  # de LlamadaHerramienta
     # Contenido original del proveedor, para devolvérselo tal cual en el turno siguiente.
     crudo: object = None
+    # Tokens que cuenta el proveedor; `None` si no los da.
+    tokens_entrada: int | None = None
+    tokens_salida: int | None = None
 
 
 class LLM(ABC):
+    modelo = "desconocido"
+
     @abstractmethod
     def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
         """Siguiente turno del modelo, como `RespuestaLLM`.
@@ -66,6 +102,7 @@ class LLMFalso(LLM):
     """
 
     TEXTO_SIN_GUION = "Respuesta del modelo falso: no hay lectura táctica."
+    modelo = "falso"
 
     def __init__(self, respuestas=None):
         self._respuestas = None if respuestas is None else list(respuestas)
@@ -120,8 +157,14 @@ class LLMCompatibleOpenAI(LLM):
                 for h in herramientas
             ],
             tool_choice="auto" if usar_herramientas else "none",
+            temperature=temperatura(),
+            timeout=timeout(),
+            max_tokens=max_tokens(),
+            # Sin esto Ollama usa un contexto pequeño y corta el prompt sin avisar.
+            extra_body={"options": {"num_ctx": num_ctx()}},
         )
         mensaje = respuesta.choices[0].message
+        uso = getattr(respuesta, "usage", None)
         return RespuestaLLM(
             RAZONAMIENTO.sub("", mensaje.content or "").strip(),
             [
@@ -132,6 +175,8 @@ class LLMCompatibleOpenAI(LLM):
                 )
                 for llamada in mensaje.tool_calls or []
             ],
+            tokens_entrada=getattr(uso, "prompt_tokens", None),
+            tokens_salida=getattr(uso, "completion_tokens", None),
         )
 
     @staticmethod
@@ -172,7 +217,9 @@ class LLMAnthropic(LLM):
     def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
         respuesta = self._cliente.messages.create(
             model=self.modelo,
-            max_tokens=MAX_TOKENS,
+            max_tokens=max_tokens(),
+            temperature=temperatura(),
+            timeout=timeout(),
             system=sistema,
             messages=self._mensajes(mensajes),
             tools=[
@@ -186,6 +233,7 @@ class LLMAnthropic(LLM):
             tool_choice={"type": "auto" if usar_herramientas else "none"},
         )
         bloques = respuesta.content
+        uso = getattr(respuesta, "usage", None)
         return RespuestaLLM(
             "".join(b.text for b in bloques if b.type == "text").strip(),
             [
@@ -194,6 +242,8 @@ class LLMAnthropic(LLM):
                 if b.type == "tool_use"
             ],
             crudo=bloques,
+            tokens_entrada=getattr(uso, "input_tokens", None),
+            tokens_salida=getattr(uso, "output_tokens", None),
         )
 
     @staticmethod
