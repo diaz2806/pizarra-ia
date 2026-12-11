@@ -1,0 +1,27 @@
+import { useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+
+import { usaMocks } from './api'
+import Cabecera from './componentes/Cabecera/Cabecera'
+import Inicio from './paginas/Inicio/Inicio'
+import Partido from './paginas/Partido/Partido'
+
+export default function App() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+
+  return (
+    <div className="app">
+      <Cabecera />
+      <Routes>
+        <Route path="/" element={<Inicio />} />
+        <Route path="/partido/:id" element={<Partido />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <footer className="pie">
+        Datos de StatsBomb Open Data.
+        {usaMocks && ' Estás viendo datos de ejemplo, sin conexión con la API.'}
+      </footer>
+    </div>
+  )
+}

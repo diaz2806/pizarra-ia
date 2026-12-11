@@ -1,0 +1,28 @@
+.chip {
+  color: var(--cal-tenue);
+  font-size: 12px;
+}
+
+.chip summary {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px dashed var(--linea);
+  border-radius: var(--radio-dato);
+  list-style: none;
+  cursor: pointer;
+}
+
+.chip summary::-webkit-details-marker {
+  display: none;
+}
+
+.chip p {
+  margin-top: 4px;
+}
+
+@media (max-width: 768px) {
+  .chip summary {
+    min-height: 44px;
+    padding: 12px;
+  }
+}

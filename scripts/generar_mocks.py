@@ -1,0 +1,152 @@
+"""Genera los datos de ejemplo del frontend (`app/src/mocks/datos/`).
+
+Salen de `tests/fixtures/` pasando por el mismo código que usará la API: pipeline,
+`Consultas`, `ReplaySource`, `Observador`, `Analista` (con `LLMFalso`) e informe.
+Sin red, sin base de datos real y sin LLM real. Datos de StatsBomb Open Data.
+
+Uso: python scripts/generar_mocks.py
+"""
+
+import json
+import shutil
+import sys
+import tempfile
+from dataclasses import asdict
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ))
+
+import pandas as pd  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
+
+from pizarra.agentes.analista import Analista  # noqa: E402
+from pizarra.agentes.informe import generar_informe  # noqa: E402
+from pizarra.agentes.llm import LLMFalso  # noqa: E402
+from pizarra.agentes.observador import Observador  # noqa: E402
+from pizarra.consultas import Consultas  # noqa: E402
+from pizarra.gold import modelo  # noqa: E402
+from pizarra.ingesta import pipeline  # noqa: E402
+from pizarra.ingesta.bronze import ruta_bronze  # noqa: E402
+from pizarra.ingesta.silver import partido_silver  # noqa: E402
+from pizarra.replay.fuente import ReplaySource  # noqa: E402
+
+FINAL = 3943043
+FIXTURES = RAIZ / "tests" / "fixtures"
+DESTINO = RAIZ / "app" / "src" / "mocks" / "datos"
+
+# Campo del replay -> columna de Silver.
+CAMPOS_EVENTO = {
+    "minuto": "minute",
+    "segundo": "second",
+    "tipo": "tipo",
+    "seleccion": "team",
+    "jugador": "player",
+    "x": "x",
+    "y": "y",
+    "fin_x": "fin_x",
+    "fin_y": "fin_y",
+    "xg": "shot_statsbomb_xg",
+}
+
+
+def guardar(nombre, contenido):
+    if not isinstance(contenido, str):
+        contenido = json.dumps(contenido, ensure_ascii=False, separators=(",", ":"))
+    (DESTINO / nombre).write_text(contenido + "\n", encoding="utf-8", newline="\n")
+
+
+def lista_partidos(consultas):
+    """Los 51 partidos con la forma de `Consultas.listar_partidos`.
+
+    En la base temporal solo se cargan los eventos de la final, así que los demás
+    partidos se toman de la lista del fixture.
+    """
+    crudos = json.loads(
+        (FIXTURES / "partidos_55_282.json").read_text(encoding="utf-8")
+    )
+    filas = []
+    for crudo in crudos:
+        [fila] = partido_silver(crudos, crudo["match_id"]).to_dict("records")
+        filas.append(
+            {
+                "id": fila["match_id"],
+                "fecha": str(fila["match_date"])[:10],
+                "fase": fila["competition_stage"],
+                "local_id": fila["home_team_id"],
+                "visitante_id": fila["away_team_id"],
+                "goles_local": fila["home_score"],
+                "goles_visitante": fila["away_score"],
+                "local": fila["home_team"],
+                "visitante": fila["away_team"],
+            }
+        )
+    filas.sort(key=lambda fila: (fila["fecha"], fila["id"]))
+    return {"datos": filas, "fuente": consultas.listar_partidos()["fuente"]}
+
+
+def replay(base):
+    """Mensajes del replay en el orden en que los emitiría la API."""
+    eventos = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")
+    observador = Observador()
+    mensajes, alertas = [], []
+    for evento in ReplaySource(eventos, velocidad=1, dormir=lambda _: None):
+        datos = {campo: evento.get(columna) for campo, columna in CAMPOS_EVENTO.items()}
+        datos["resultado"] = evento.get("shot_outcome") or evento.get("pass_outcome")
+        mensajes.append({"evento": "evento", "datos": datos})
+        for alerta in observador.procesar(evento):
+            alertas.append(alerta)
+            mensajes.append({"evento": "alerta", "datos": asdict(alerta)})
+    return mensajes, alertas
+
+
+def main():
+    DESTINO.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as base:
+        for tipo, identificador, fixture in (
+            ("partidos", "55_282", "partidos_55_282.json"),
+            ("eventos", FINAL, f"eventos_{FINAL}.json"),
+        ):
+            destino = ruta_bronze(base, tipo, identificador)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(FIXTURES / fixture, destino)
+        engine = create_engine("sqlite://")
+        modelo.crear_tablas(engine)
+        pipeline.transformar_partido(base, FINAL)
+        pipeline.cargar_silver(engine, base, FINAL)
+        pipeline.cargar_metricas_silver(engine, base, FINAL)
+        consultas = Consultas(engine)
+        analista = Analista(LLMFalso(), consultas)
+
+        guardar("partidos.json", lista_partidos(consultas))
+        guardar(
+            "metricas.json",
+            {
+                "partido": consultas.metricas_partido(FINAL),
+                "tramos": consultas.metricas_tramos(FINAL),
+            },
+        )
+        guardar(
+            "red-pases.json",
+            {
+                nombre: consultas.red_pases(FINAL, nombre)
+                for nombre in ("Spain", "England")
+            },
+        )
+        mensajes, alertas = replay(base)
+        guardar("replay.json", mensajes)
+        gol = next(alerta for alerta in alertas if alerta.tipo == "gol")
+        guardar(
+            "respuestas.json",
+            {
+                "explicar": asdict(analista.explicar(gol, FINAL)),
+                "pregunta": asdict(analista.responder("¿Cómo fue el partido?", FINAL)),
+            },
+        )
+        guardar("informe.json", {"markdown": generar_informe(FINAL, analista, consultas)})
+        engine.dispose()
+    print(f"Datos de ejemplo en {DESTINO.relative_to(RAIZ)}")
+
+
+if __name__ == "__main__":
+    main()

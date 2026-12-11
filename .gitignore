@@ -19,3 +19,4 @@ Thumbs.db
 app/node_modules/
 app/dist/
 app/capturas/
+app/.env*.local

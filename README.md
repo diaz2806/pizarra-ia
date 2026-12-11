@@ -31,6 +31,19 @@ el log al arrancar: `docker compose logs airflow | grep -i password`.
 | `tests/` | Tests y set de regresión | 2–7 |
 | `docs/adr/` | Decisiones de arquitectura | todo |
 
+## App
+
+La interfaz está en `app/` (React + Vite + TypeScript) y necesita Node 22:
+
+```bash
+cd app
+npm ci
+npm run dev        # http://localhost:5173
+```
+
+Sin más configuración usa datos de ejemplo. Los comandos, la conexión con la API y las
+capturas están en [`app/README.md`](app/README.md).
+
 ## Servidor MCP `pizarra-mcp`
 
 Expone Gold como herramientas de solo lectura: `listar_partidos`, `partido`,

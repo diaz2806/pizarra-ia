@@ -1,0 +1,22 @@
+/* Únicos colores de la interfaz (skill pizarra-ui). Los de cada selección están en
+   selecciones.ts. */
+:root {
+  --estadio: #0f1e2e;
+  --focos: #1a3350; /* resplandor del cielo, del prototipo */
+  --grada: #16293d;
+  --grada-alta: #1e3550;
+  --linea: #2a4057;
+  --cal: #f3f5f2;
+  --cal-tenue: #9fb0bf;
+  --cesped: #2e7d4f;
+  --cesped-claro: #358c59;
+  --amarilla: #f5c518;
+  --roja: #e5484d;
+
+  --cond: 'Barlow Condensed', sans-serif;
+  --texto: 'Barlow', sans-serif;
+
+  --radio-dato: 4px;
+  --radio-panel: 12px;
+  --separacion: 24px;
+}
