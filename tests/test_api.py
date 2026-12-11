@@ -223,11 +223,36 @@ def test_pregunta(crear):
     assert "¿Cuántos tiros?" in llm.peticiones[0]["mensajes"][0]["texto"]
 
 
-@pytest.mark.parametrize("texto", ["", "a" * (api.MAX_PREGUNTA + 1)])
+def test_dos_explicar_pasan_el_observador_una_sola_vez(crear, monkeypatch):
+    cliente = crear(llm=LLMFalso(["Gol de España."] * 2))
+    alerta = alerta_de_gol(cliente)  # antes de contar: el replay usa su Observador
+    creados = []
+
+    class Contado(api.Observador):
+        def __init__(self):
+            super().__init__()
+            creados.append(self)
+
+    monkeypatch.setattr(api, "Observador", Contado)
+
+    for _ in range(2):
+        assert cliente.post(f"{URL}/explicar", json=alerta).status_code == 200
+    assert len(creados) == 1
+
+
+@pytest.mark.parametrize("texto", ["", "   ", "  ab  ", "a" * (api.MAX_PREGUNTA + 1)])
 def test_pregunta_vacia_o_larguisima(cliente, texto):
     respuesta = cliente.post(f"{URL}/pregunta", json={"texto": texto})
 
     assert respuesta.status_code == 422
+
+
+def test_la_pregunta_llega_sin_espacios_de_sobra(crear):
+    llm = LLMFalso(["Sí."])
+
+    crear(llm=llm).post(f"{URL}/pregunta", json={"texto": "  ¿Qué?  "})
+
+    assert llm.peticiones[0]["mensajes"][0]["texto"].endswith(":\n¿Qué?")
 
 
 def test_informe_generado(cliente, tmp_path):
@@ -236,7 +261,42 @@ def test_informe_generado(cliente, tmp_path):
     assert respuesta.headers["content-type"] == "text/markdown; charset=utf-8"
     assert respuesta.text.startswith("# Informe: Spain - England")
     assert LLMFalso.TEXTO_SIN_GUION in respuesta.text
-    assert list(tmp_path.iterdir()) == []  # la API no guarda nada
+    [guardado] = tmp_path.iterdir()  # sin restos temporales
+    assert guardado.name == f"{FINAL}.md"
+    assert guardado.read_text(encoding="utf-8") == respuesta.text
+
+
+def test_el_segundo_informe_no_llama_al_analista(crear):
+    llm = LLMFalso()
+    cliente = crear(llm=llm)
+
+    primero = cliente.get(f"{URL}/informe")
+    llamadas = len(llm.peticiones)
+    segundo = cliente.get(f"{URL}/informe")
+
+    assert llamadas and len(llm.peticiones) == llamadas
+    assert segundo.text == primero.text
+    assert segundo.headers["content-type"] == primero.headers["content-type"]
+
+
+def test_regenerar_el_informe(cliente, tmp_path):
+    ruta = tmp_path / f"{FINAL}.md"
+    ruta.write_text("# Viejo\n", encoding="utf-8")
+
+    respuesta = cliente.get(f"{URL}/informe?regenerar=true")
+
+    assert respuesta.text.startswith("# Informe: Spain - England")
+    assert ruta.read_text(encoding="utf-8") == respuesta.text
+
+
+def test_si_no_se_puede_guardar_el_informe_se_sirve_igual(crear, tmp_path):
+    ocupado = tmp_path / "informes"
+    ocupado.write_text("no es una carpeta", encoding="utf-8")
+
+    respuesta = crear(informes=ocupado).get(f"{URL}/informe")
+
+    assert respuesta.status_code == 200
+    assert respuesta.text.startswith("# Informe: Spain - England")
 
 
 def test_informe_ya_escrito(cliente, tmp_path):
