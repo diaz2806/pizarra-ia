@@ -6,6 +6,7 @@ import Campo from '../../componentes/Campo/Campo'
 import Hueco from '../../componentes/Hueco/Hueco'
 import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
+import Vestuario from '../../componentes/Vestuario/Vestuario'
 import { useReplay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Partido.module.css'
@@ -51,13 +52,11 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           <h2>Quién mandó en cada tramo</h2>
           <Hueco texto="Aquí irá el dominio territorial por tramo, con las marcas de alerta." />
         </section>
-        <aside className={zona(estilos.vestuario!, 'Vestuario')}>
-          <h2>Vestuario</h2>
-          <Hueco
-            texto="Aquí irán las alertas, la explicación del Analista y la revisión del Crítico."
-            clase={estilos.feed}
-          />
-        </aside>
+        <Vestuario
+          partidoId={partido.datos.id}
+          replay={replay}
+          className={zona(estilos.vestuario!, 'Vestuario')}
+        />
         <section className={zona(estilos.caraACara!, 'Datos')}>
           <h2>Cara a cara</h2>
           <Hueco texto="Aquí irán xG, tiros, pases, acierto y dominio de las dos selecciones." />

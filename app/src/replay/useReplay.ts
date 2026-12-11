@@ -20,6 +20,13 @@ export interface Jugada extends EventoReplay {
   t: number
 }
 
+export interface AlertaDelReplay extends Alerta {
+  /** Segundos de juego en que salta, como en `Jugada`. */
+  t: number
+  /** Periodo del evento que la provoca: la alerta no lo trae y el minuto solo no lo dice. */
+  periodo: number
+}
+
 /** La máxima que admite la API. */
 const DESCARGA = 1000
 /** Cada cuánto se repinta, en milisegundos. */
@@ -34,7 +41,7 @@ function flujoVacio() {
   return {
     jugadas: [] as Jugada[],
     tiros: [] as Jugada[],
-    alertas: [] as (Alerta & { t: number })[],
+    alertas: [] as AlertaDelReplay[],
     desfase: 0,
     completo: false,
     cortado: false,
@@ -87,7 +94,8 @@ export function useReplay(id: number) {
           datos.jugadas.push(jugada)
           if (esTiro(jugada)) datos.tiros.push(jugada)
         },
-        alAlerta: (alerta) => datos.alertas.push({ ...alerta, t: ultimo()?.t ?? 0 }),
+        alAlerta: (alerta) =>
+          datos.alertas.push({ ...alerta, t: ultimo()?.t ?? 0, periodo: ultimo()?.periodo ?? 1 }),
         alCerrar(completo) {
           datos.completo = completo
           datos.cortado = !completo

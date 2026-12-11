@@ -19,8 +19,10 @@ Para las capturas hace falta una vez `npm exec --no -- playwright install chromi
 ## Rutas
 
 - `/`: cuadro de eliminatorias y grupos A–F.
-- `/partido/:id`: marcador, controles del replay (Espacio y ←/→) y el campo; huecos para
-  momentum, vestuario, cara a cara y pregunta.
+- `/partido/:id`: marcador, controles del replay (Espacio y ←/→), el campo y el vestuario
+  (alertas del Observador; «¿Por qué?» pide la explicación al Analista, de una en una, y
+  el Crítico la sella); huecos para momentum, cara a cara y pregunta. En los datos de
+  ejemplo, las alertas `cambio_sistema` salen «sin verificar» para ver el sello rojo.
 - `/camisetas`: muestra de `<Camiseta>` (los tres agentes, cuatro estados, a 64, 28 y 20 px).
 
 El replay (`src/replay/`) descarga el SSE a la máxima velocidad y marca el ritmo en el

@@ -14,6 +14,11 @@ import partidosJson from './datos/partidos.json'
 const FINAL = 3943043
 const partidos = partidosJson as unknown as Consulta<Partido[]>
 
+/** Milisegundos que tarda el Analista de mentira. */
+const ESPERA_EXPLICACION = 1200
+/** Las alertas de este tipo salen «sin verificar», como muestra del sello rojo. */
+const TIPO_RECHAZADO = 'cambio_sistema'
+
 type MensajeReplay =
   | { evento: 'evento'; datos: EventoReplay }
   | { evento: 'alerta'; datos: Alerta }
@@ -96,7 +101,23 @@ export const clienteMock: ClienteApi = {
     }
   },
 
-  explicar: async (id) => (await respuestas(id)).explicar,
+  async explicar(id, alerta) {
+    const { explicar } = await respuestas(id)
+    // El modelo real tarda: así se ve a la camiseta del Analista trabajando.
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
+    // Como `Analista.explicar`: la fuente es la propia alerta.
+    const fuente = { tabla: 'alerta del Observador', filtros: { tipo: alerta.tipo, minuto: alerta.minuto } }
+    // Un caso rechazado por el Crítico, para ver el sello rojo.
+    if (alerta.tipo === TIPO_RECHAZADO) {
+      return {
+        texto: 'Con el cambio de sistema, el PPDA de la selección bajó a 6,2.',
+        fuentes: [fuente],
+        veredicto: { ok: false, cifras_sin_respaldo: ['6,2'], cifras_respaldadas: [] },
+        verificada: false,
+      }
+    }
+    return { ...explicar, fuentes: [fuente] }
+  },
 
   preguntar: async (id) => (await respuestas(id)).pregunta,
 
