@@ -1,0 +1,122 @@
+.propuestas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.chip:hover {
+  background: var(--grada-alta);
+}
+
+.chip[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.registro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 380px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.registro:empty {
+  display: none;
+}
+
+.turno {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* La pregunta del usuario, a la derecha; la respuesta, con filete a la izquierda. */
+.tuya {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 12px;
+  background: var(--grada-alta);
+  border-radius: 12px 12px 2px 12px;
+  font-size: 14.5px;
+}
+
+.respuesta {
+  padding-left: 14px;
+  border-left: 2px solid var(--linea);
+}
+
+.quien {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cal-tenue);
+  font-size: 13px;
+}
+
+.texto {
+  max-width: 60ch;
+  margin-top: 6px;
+  font-size: 14.5px;
+}
+
+.fallo {
+  padding-left: 10px;
+  border-left: 2px solid var(--roja);
+  color: var(--cal-tenue);
+  font-size: 13px;
+}
+
+.formulario {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.formulario input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+}
+
+.formulario button {
+  padding: 8px 16px;
+  background: var(--amarilla);
+  border: 0;
+  border-radius: 8px;
+  color: var(--estadio);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.formulario button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .chip,
+  .formulario input,
+  .formulario button {
+    min-height: 44px;
+  }
+}

@@ -119,7 +119,13 @@ export const clienteMock: ClienteApi = {
     return { ...explicar, fuentes: [fuente] }
   },
 
-  preguntar: async (id) => (await respuestas(id)).pregunta,
+  async preguntar(id) {
+    const { pregunta } = await respuestas(id)
+    // Como el modelo real, tarda: así se ve a la camiseta del Analista trabajando.
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
+    const fuente = { tabla: 'gold.metrica_tramo', filtros: { partido_id: id } }
+    return { ...pregunta, fuentes: [fuente] }
+  },
 
   async informe(id) {
     soloLaFinal(id)

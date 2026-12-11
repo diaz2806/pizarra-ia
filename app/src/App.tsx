@@ -5,6 +5,7 @@ import { usaMocks } from './api'
 import Cabecera from './componentes/Cabecera/Cabecera'
 import Camisetas from './paginas/Camisetas/Camisetas'
 import Inicio from './paginas/Inicio/Inicio'
+import Informe from './paginas/Informe/Informe'
 import Partido from './paginas/Partido/Partido'
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Inicio />} />
         <Route path="/partido/:id" element={<Partido />} />
+        <Route path="/partido/:id/informe" element={<Informe />} />
         <Route path="/camisetas" element={<Camisetas />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
