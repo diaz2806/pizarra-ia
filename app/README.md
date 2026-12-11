@@ -19,6 +19,7 @@ Para las capturas hace falta una vez `npm exec --no -- playwright install chromi
 
 - `/`: cuadro de eliminatorias y grupos A–F.
 - `/partido/:id`: marcador y huecos para campo, momentum, vestuario, cara a cara y pregunta.
+- `/camisetas`: muestra de `<Camiseta>` (los tres agentes, cuatro estados, a 64, 28 y 20 px).
 
 ## Datos: ejemplo o API
 
