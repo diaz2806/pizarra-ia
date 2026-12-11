@@ -14,7 +14,13 @@ import json
 from dataclasses import asdict, dataclass
 
 from pizarra.agentes import critico
-from pizarra.consultas import DESCRIPCION_RESUMEN
+from pizarra.herramientas import (
+    ESQUEMAS,
+    HERRAMIENTAS,
+    MAX_EVENTOS,
+    ejecutar,
+    validar,
+)
 from pizarra.metricas.dominio import dominio_por_tramos
 from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
@@ -22,7 +28,6 @@ from pizarra.metricas.red_pases import red_de_pases
 
 MAX_LLAMADAS = 6
 MAX_REESCRITURAS = 2
-MAX_EVENTOS = 100  # filas de `eventos` por llamada: el contexto es finito
 SIN_RESPUESTA = "No se ha podido redactar una respuesta."
 
 # La definición de cada métrica es el docstring de la función que la calcula.
@@ -64,89 +69,6 @@ Glosario de métricas:
   escribas en la respuesta.
 
 """ + GLOSARIO
-
-_ENTERO = {"type": "integer"}
-_TEXTO = {"type": "string"}
-
-
-def _herramienta(nombre, descripcion, obligatorios=(), /, **parametros):
-    return {
-        "nombre": nombre,
-        "descripcion": descripcion,
-        "parametros": {
-            "type": "object",
-            "properties": parametros,
-            "required": list(obligatorios),
-        },
-    }
-
-
-HERRAMIENTAS = [
-    _herramienta(
-        "listar_partidos",
-        "Partidos por fecha, con id, selecciones y marcador. `fase`: `Group Stage`, "
-        "`Round of 16`, `Quarter-finals`, `Semi-finals` o `Final`.",
-        fase=_TEXTO,
-    ),
-    _herramienta(
-        "partido",
-        "Fecha, fase, selecciones y marcador de un partido.",
-        ["partido_id"],
-        partido_id=_ENTERO,
-    ),
-    _herramienta(
-        "resumen_partido",
-        DESCRIPCION_RESUMEN,
-        ["partido_id"],
-        partido_id=_ENTERO,
-        seleccion=_TEXTO,
-        periodo=_ENTERO,
-    ),
-    _herramienta(
-        "metricas_partido",
-        "Por selección: `ppda` (menor = más presión), `altura_recuperacion` (x media, "
-        "de 0 a 120) y `formacion_inicial`.",
-        ["partido_id"],
-        partido_id=_ENTERO,
-        seleccion=_TEXTO,
-    ),
-    _herramienta(
-        "metricas_tramos",
-        "Por tramo de 15 minutos y selección: pases completados, tiros, xG y field "
-        "tilt (% de los pases en el último tercio).",
-        ["partido_id"],
-        partido_id=_ENTERO,
-        seleccion=_TEXTO,
-    ),
-    _herramienta(
-        "eventos",
-        "Eventos en orden de juego, con los dos minutos incluidos. Filtra por minutos "
-        "o por `tipo` de StatsBomb (`Shot`, `Pass`, `Substitution`…). Un gol es un "
-        "`Shot` con resultado `Goal` o un `Own Goal For`; el periodo 5 es la tanda de "
-        f"penaltis. Máximo {MAX_EVENTOS} filas: si `fuente.truncado`, faltan.",
-        ["partido_id"],
-        partido_id=_ENTERO,
-        minuto_desde=_ENTERO,
-        minuto_hasta=_ENTERO,
-        tipo=_TEXTO,
-        limite=_ENTERO,
-    ),
-    _herramienta(
-        "buscar_jugador",
-        "Jugadores cuyo nombre o apodo contiene esas palabras.",
-        ["nombre"],
-        nombre=_TEXTO,
-    ),
-    _herramienta(
-        "red_pases",
-        "Red de pases de una selección: jugadores con posición media y parejas.",
-        ["partido_id", "seleccion"],
-        partido_id=_ENTERO,
-        seleccion=_TEXTO,
-    ),
-]
-_ESQUEMAS = {h["nombre"]: h["parametros"] for h in HERRAMIENTAS}
-
 
 @dataclass
 class Respuesta:
@@ -252,21 +174,19 @@ class Analista:
 
     def _atender(self, conversacion, llamada):
         """Responde a una llamada. Devuelve `False` si estaba mal formada."""
-        argumentos = _validar(llamada)
-        if argumentos is None:
-            conversacion.resultado(llamada, "Llamada no válida: no se ha ejecutado.")
+        try:
+            argumentos = validar(llamada.nombre, llamada.argumentos)
+        except ValueError as error:
+            motivo = f"Llamada no válida, no se ha ejecutado. {error}"
+            conversacion.resultado(llamada, _marcar({"error": motivo}))
             return False
         if not conversacion.quedan_herramientas():
             conversacion.resultado(llamada, "Límite de llamadas: no se ha ejecutado.")
             return True
 
         conversacion.llamadas += 1
-        if llamada.nombre == "eventos":
-            argumentos["limite"] = min(
-                argumentos.get("limite", MAX_EVENTOS), MAX_EVENTOS
-            )
         try:
-            hecho = getattr(self._consultas, llamada.nombre)(**argumentos)
+            hecho = ejecutar(self._consultas, llamada.nombre, argumentos)
         except (ValueError, OverflowError) as error:
             conversacion.resultado(llamada, _marcar({"error": str(error)}))
         else:
@@ -317,36 +237,9 @@ def _marcar(datos):
     return "<datos>\n" + contenido.replace("<", "\\u003c") + "\n</datos>"
 
 
-def _validar(llamada):
-    """Argumentos listos para `Consultas`, o `None` si la llamada no vale."""
-    esquema = _ESQUEMAS.get(llamada.nombre)
-    if esquema is None or llamada.argumentos is None:
-        return None
-    argumentos = {}
-    for nombre, valor in llamada.argumentos.items():
-        if nombre not in esquema["properties"]:
-            return None
-        if valor is None:  # un opcional que el modelo deja vacío
-            continue
-        if esquema["properties"][nombre] == _ENTERO:
-            # Los modelos locales mandan a veces los números como texto.
-            if isinstance(valor, str) and valor.strip().isdecimal():
-                valor = int(valor)
-            if not isinstance(valor, int):
-                return None
-        elif not isinstance(valor, str):
-            if not isinstance(valor, int):
-                return None
-            valor = str(valor)  # una selección pedida por id
-        argumentos[nombre] = valor
-    if any(nombre not in argumentos for nombre in esquema["required"]):
-        return None
-    return argumentos
-
-
 def _es_llamada_escrita(texto):
     """El modelo ha escrito la llamada como texto en vez de hacerla."""
     limpio = texto.strip().removeprefix("```json").strip("` \n")
     if "<tool_call>" in limpio:
         return True
-    return limpio.startswith("{") and any(f'"{n}"' in limpio for n in _ESQUEMAS)
+    return limpio.startswith("{") and any(f'"{n}"' in limpio for n in ESQUEMAS)

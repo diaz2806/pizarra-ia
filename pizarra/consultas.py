@@ -5,8 +5,9 @@ Las usan el servidor MCP y los agentes. Cada método devuelve
 pueda comprobar cada cifra. Solo hay `SELECT`, y todos los valores van como
 parámetros de SQLAlchemy.
 
-Las selecciones se piden por id o por su nombre en Gold (`Spain`); si no existe,
-se lanza `ValueError`. Si no hay filas, `datos` queda vacío (`None` en `partido`).
+Las selecciones se piden por id o por su nombre en Gold (`Spain`). Si no existe la
+selección o el `partido_id`, se lanza `ValueError`; si no hay filas, `datos` queda
+vacío. Lo que significa cada columna está en `pizarra.herramientas`.
 
 Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 """
@@ -18,19 +19,12 @@ from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 from pizarra.gold import metricas, modelo
 from pizarra.metricas.dominio import TRAMOS
 
+# El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
+from pizarra.metricas.formaciones import _presentar as presentar_formacion
+
 MAX_JUGADORES = 25
 ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
 TANDA_DE_PENALTIS = 5  # `periodo` que no forma parte del juego
-
-# La misma para el Analista y para el servidor MCP.
-DESCRIPCION_RESUMEN = (
-    "Totales de cada selección en un partido, ya calculados: goles, tiros, tiros a "
-    "puerta, xG, pases, pases completados, córners, faltas cometidas, tarjetas "
-    "amarillas y rojas (una doble amarilla cuenta en las dos), fueras de juego, "
-    "sustituciones y cambios de sistema (`cambios_de_sistema_partido` suma las dos "
-    "selecciones). `periodo` opcional: 1 y 2 son las partes, 3 y 4 la prórroga y 5 "
-    "la tanda de penaltis; sin él, todo el partido menos la tanda."
-)
 
 
 def _respuesta(datos, *tablas, **filtros):
@@ -87,6 +81,12 @@ class Consultas:
         with self._engine.connect() as conexion:
             return [dict(fila) for fila in conexion.execute(consulta).mappings()]
 
+    def _comprobar_partido(self, partido_id):
+        """Un id inventado debe dar un error, no unos datos vacíos."""
+        tabla = modelo.partido.c
+        if not self._filas(select(tabla.id).where(tabla.id == partido_id)):
+            raise ValueError(f"No existe el partido {partido_id}")
+
     def _seleccion_id(self, seleccion):
         """Id de la selección pedida por id o nombre; `None` si no se pide ninguna."""
         if seleccion is None:
@@ -116,16 +116,15 @@ class Consultas:
 
     def partido(self, partido_id):
         """Fecha, fase, selecciones y marcador de un partido."""
-        datos = self._filas(
+        self._comprobar_partido(partido_id)
+        [fila] = self._filas(
             _consulta_partidos().where(modelo.partido.c.id == partido_id)
         )
-        for fila in datos:
-            fila["fecha"] = fila["fecha"].isoformat()
-        return _respuesta(
-            datos[0] if datos else None, modelo.partido, id=partido_id
-        )
+        fila["fecha"] = fila["fecha"].isoformat()
+        return _respuesta(fila, modelo.partido, id=partido_id)
 
     def _metricas(self, tabla, partido_id, seleccion):
+        self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
         consulta = _con_seleccion(tabla).where(tabla.c.partido_id == partido_id)
         if seleccion_id is not None:
@@ -146,11 +145,12 @@ class Consultas:
         return respuesta
 
     def resumen_partido(self, partido_id, seleccion=None, periodo=None):
-        """Totales por selección, agregados en SQL (ver `DESCRIPCION_RESUMEN`).
+        """Totales por selección, agregados en SQL.
 
         Los goles incluyen los `Own Goal For`; un tiro a puerta es gol o parada.
         Una parte que no se ha jugado deja `datos` vacío, no a cero.
         """
+        self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
         evento = modelo.evento.c
         cambio = modelo.cambio_tactico.c
@@ -244,14 +244,142 @@ class Consultas:
             periodo=periodo,
         )
 
+    def cambios_tacticos(self, partido_id, seleccion=None):
+        """Un cambio por evento `Tactical Shift`."""
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        cambio = modelo.cambio_tactico.c
+        once = modelo.alineacion.c
+        # StatsBomb repite el evento en una fila por jugador: de ahí el `distinct`.
+        consulta = (
+            select(
+                cambio.evento_id,
+                cambio.periodo,
+                cambio.minuto,
+                cambio.segundo,
+                cambio.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                cambio.formacion,
+            )
+            .join_from(
+                modelo.cambio_tactico,
+                modelo.seleccion,
+                cambio.seleccion_id == modelo.seleccion.c.id,
+            )
+            .where(cambio.partido_id == partido_id)
+            .distinct()
+            .order_by(cambio.periodo, cambio.minuto, cambio.segundo)
+        )
+        if seleccion_id is not None:
+            consulta = consulta.where(cambio.seleccion_id == seleccion_id)
+        iniciales = select(once.seleccion_id, once.formacion).where(
+            once.partido_id == partido_id
+        )
+        # La formación vigente de cada selección, empezando por la del once.
+        vigente = {
+            fila["seleccion_id"]: fila["formacion"]
+            for fila in self._filas(iniciales)
+        }
+        datos = self._filas(consulta)
+        for fila in datos:
+            del fila["segundo"]  # solo sirve para ordenar
+            anterior = vigente.get(fila["seleccion_id"])
+            vigente[fila["seleccion_id"]] = fila["formacion"]
+            fila["cambia_dibujo"] = fila["formacion"] != anterior
+            fila["formacion"] = presentar_formacion(fila["formacion"])
+        return _respuesta(
+            datos,
+            modelo.cambio_tactico,
+            modelo.alineacion,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+        )
+
+    def alineaciones(self, partido_id, seleccion):
+        """Once inicial y suplentes que entraron.
+
+        En una `Substitution`, `jugador_id` es quien sale y `receptor_id` quien entra.
+        """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        if seleccion_id is None:
+            raise ValueError("alineaciones necesita una selección")
+        once = modelo.alineacion.c
+        evento = modelo.evento.c
+        jugador = modelo.jugador
+        titulares = self._filas(
+            select(
+                once.jugador_id,
+                once.dorsal,
+                jugador.c.nombre,
+                jugador.c.apodo,
+                once.posicion,
+                once.formacion,
+            )
+            .join_from(modelo.alineacion, jugador, once.jugador_id == jugador.c.id)
+            .where(once.partido_id == partido_id, once.seleccion_id == seleccion_id)
+            .order_by(once.dorsal, once.jugador_id)
+        )
+        formaciones = [fila.pop("formacion") for fila in titulares]
+
+        entra = jugador.alias("entra")
+        sale = jugador.alias("sale")
+        suplentes = (
+            select(
+                evento.receptor_id.label("jugador_id"),
+                entra.c.nombre,
+                entra.c.apodo,
+                evento.periodo,
+                evento.minuto,
+                sale.c.nombre.label("sustituye_a"),
+            )
+            .select_from(
+                # `outerjoin`: un cambio no desaparece aunque falte quién entra.
+                modelo.evento.outerjoin(
+                    entra, evento.receptor_id == entra.c.id
+                ).outerjoin(sale, evento.jugador_id == sale.c.id)
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.seleccion_id == seleccion_id,
+                evento.tipo == "Substitution",
+            )
+            .order_by(evento.periodo, evento.indice)
+        )
+        return _respuesta(
+            {
+                "formacion_inicial": (
+                    presentar_formacion(formaciones[0]) if formaciones else None
+                ),
+                "titulares": titulares,
+                "suplentes": self._filas(suplentes),
+            },
+            modelo.alineacion,
+            modelo.evento,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+        )
+
     def eventos(
-        self, partido_id, minuto_desde=0, minuto_hasta=130, tipo=None, limite=200
+        self,
+        partido_id,
+        minuto_desde=0,
+        minuto_hasta=130,
+        tipo=None,
+        limite=200,
+        seleccion=None,
+        jugador=None,
+        periodo=None,
+        subtipo=None,
     ):
         """Eventos en orden de juego, con los dos minutos incluidos.
 
         Devuelve como mucho `limite` filas; `fuente["truncado"]` avisa de que había
-        más, para que nadie cuente sobre una lista incompleta.
+        más, para que nadie cuente sobre una lista incompleta. `jugador` es el id de
+        quien hace la acción.
         """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
         # En SQLite un LIMIT negativo significa «sin límite».
         limite = max(int(limite), 0)
         evento = modelo.evento
@@ -279,8 +407,15 @@ class Consultas:
             .order_by(evento.c.periodo, evento.c.indice)
             .limit(limite + 1)  # una de más para saber si se ha recortado
         )
-        if tipo is not None:
-            consulta = consulta.where(evento.c.tipo == tipo)
+        for columna, valor in (
+            (evento.c.tipo, tipo),
+            (evento.c.subtipo, subtipo),
+            (evento.c.seleccion_id, seleccion_id),
+            (evento.c.jugador_id, jugador),
+            (evento.c.periodo, periodo),
+        ):
+            if valor is not None:
+                consulta = consulta.where(columna == valor)
         datos = self._filas(consulta)
         respuesta = _respuesta(
             datos[:limite],
@@ -289,6 +424,10 @@ class Consultas:
             minuto_desde=minuto_desde,
             minuto_hasta=minuto_hasta,
             tipo=tipo,
+            subtipo=subtipo,
+            seleccion_id=seleccion_id,
+            jugador_id=jugador,
+            periodo=periodo,
             limite=limite,
         )
         respuesta["fuente"]["truncado"] = len(datos) > limite
@@ -316,6 +455,7 @@ class Consultas:
 
     def red_pases(self, partido_id, seleccion):
         """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas)."""
+        self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
         if seleccion_id is None:
             raise ValueError("red_pases necesita una selección")

@@ -57,6 +57,8 @@ def consultas(engine):
             (FINAL, "Spain"),
             "gold.red_pases_nodo, gold.red_pases_arista",
         ),
+        ("cambios_tacticos", (FINAL,), "gold.cambio_tactico, gold.alineacion"),
+        ("alineaciones", (FINAL, "Spain"), "gold.alineacion, gold.evento"),
     ],
 )
 def test_cada_funcion_devuelve_datos_y_fuente(consultas, funcion, argumentos, tabla):
@@ -76,7 +78,49 @@ def test_partidos(consultas):
     assert (final["goles_local"], final["goles_visitante"]) == (2, 1)
     assert consultas.listar_partidos(fase="final")["datos"] == [final]
     assert consultas.listar_partidos(fase="Group Stage")["datos"] == []
-    assert consultas.partido(1)["datos"] is None
+
+
+@pytest.mark.parametrize(
+    "funcion, argumentos",
+    [
+        ("partido", ()),
+        ("resumen_partido", ()),
+        ("metricas_partido", ()),
+        ("metricas_tramos", ()),
+        ("eventos", ()),
+        ("red_pases", ("Spain",)),
+        ("cambios_tacticos", ()),
+        ("alineaciones", ("Spain",)),
+    ],
+)
+def test_un_partido_inexistente_es_un_error(consultas, funcion, argumentos):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        getattr(consultas, funcion)(123, *argumentos)
+
+
+def test_los_corners_de_espana_en_la_final(consultas):
+    respuesta = consultas.eventos(
+        FINAL, tipo="Pass", subtipo="Corner", seleccion="Spain"
+    )
+
+    assert len(respuesta["datos"]) == ESPERADAS["D20"]
+    assert {(f["seleccion"], f["subtipo"]) for f in respuesta["datos"]} == {
+        ("Spain", "Corner")
+    }
+    assert respuesta["fuente"]["filtros"]["subtipo"] == "Corner"
+    assert respuesta["fuente"]["filtros"]["seleccion_id"]
+
+
+def test_eventos_filtra_por_jugador_y_periodo(consultas):
+    [jugador] = consultas.buscar_jugador("Oyarzabal")["datos"]
+
+    respuesta = consultas.eventos(FINAL, jugador=jugador["id"], periodo=2)
+
+    assert respuesta["datos"]
+    assert {(f["jugador_id"], f["periodo"]) for f in respuesta["datos"]} == {
+        (jugador["id"], 2)
+    }
+    assert consultas.eventos(FINAL, jugador=jugador["id"], periodo=1)["datos"] == []
 
 
 def test_la_seleccion_se_pide_por_nombre_o_por_id(consultas):
@@ -162,6 +206,78 @@ def test_resumen_por_partes(consultas):
     assert consultas.resumen_partido(FINAL, periodo=3)["datos"] == []
 
 
+@pytest.fixture(scope="module")
+def crudo():
+    ruta = FIXTURES / f"eventos_{FINAL}.json"
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def _de_tipo(crudo, tipo, seleccion=None):
+    return [
+        e
+        for e in crudo
+        if e["type"]["name"] == tipo and seleccion in (None, e["team"]["name"])
+    ]
+
+
+def test_cambios_tacticos_de_la_final(consultas, crudo):
+    datos = consultas.cambios_tacticos(FINAL)["datos"]
+
+    assert [fila["evento_id"] for fila in datos] == [
+        e["id"] for e in _de_tipo(crudo, "Tactical Shift")
+    ]
+    assert [
+        (f["seleccion"], f["minuto"], f["formacion"], f["cambia_dibujo"])
+        for f in datos
+    ] == [
+        # StatsBomb registra cambios en los que el 4-2-3-1 no se mueve.
+        ("England", 69, "4-2-3-1", False),
+        ("England", 89, "4-1-2-1-2", True),
+        ("Spain", 89, "4-2-3-1", False),
+    ]
+    england = consultas.cambios_tacticos(FINAL, "England")["datos"]
+    assert england == [f for f in datos if f["seleccion"] == "England"]
+
+
+@pytest.mark.parametrize("seleccion", ["Spain", "England"])
+def test_alineaciones_de_la_final(consultas, crudo, seleccion):
+    datos = consultas.alineaciones(FINAL, seleccion)["datos"]
+    [inicial] = _de_tipo(crudo, "Starting XI", seleccion)
+
+    assert datos["formacion_inicial"] == "4-2-3-1"
+    assert len(datos["titulares"]) == 11
+    assert {
+        (f["jugador_id"], f["dorsal"], f["nombre"], f["posicion"])
+        for f in datos["titulares"]
+    } == {
+        (
+            t["player"]["id"],
+            t["jersey_number"],
+            t["player"]["name"],
+            t["position"]["name"],
+        )
+        for t in inicial["tactics"]["lineup"]
+    }
+    assert datos["suplentes"]
+    assert [
+        (f["jugador_id"], f["nombre"], f["minuto"], f["sustituye_a"])
+        for f in datos["suplentes"]
+    ] == [
+        (
+            e["substitution"]["replacement"]["id"],
+            e["substitution"]["replacement"]["name"],
+            e["minute"],
+            e["player"]["name"],
+        )
+        for e in _de_tipo(crudo, "Substitution", seleccion)
+    ]
+
+
+def test_alineaciones_necesita_una_seleccion(consultas):
+    with pytest.raises(ValueError):
+        consultas.alineaciones(FINAL, None)
+
+
 def test_tramos_en_orden_de_juego(consultas):
     datos = consultas.metricas_tramos(FINAL, "Spain")["datos"]
 
@@ -244,6 +360,8 @@ def test_solo_hace_select(engine, consultas):
         consultas.eventos(FINAL)
         consultas.buscar_jugador("Kane")
         consultas.red_pases(FINAL, "England")
+        consultas.cambios_tacticos(FINAL, "England")
+        consultas.alineaciones(FINAL, "Spain")
     finally:
         event.remove(engine, "before_cursor_execute", apuntar)
 

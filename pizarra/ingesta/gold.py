@@ -35,7 +35,7 @@ EVENTO = {
     "subtipo": "subtipo",
     "seleccion_id": "team_id",
     "jugador_id": "player_id",
-    "receptor_id": "pass_recipient_id",
+    "receptor_id": "receptor_id",
     "x": "x",
     "y": "y",
     "fin_x": "fin_x",
@@ -145,7 +145,14 @@ def cargar_partido(engine, partido_df, eventos_df, alineacion_df, cambio_tactico
     [visitante] = _filas(partido_df, {"id": "away_team_id", "nombre": "away_team"})
     selecciones = sorted([local, visitante], key=lambda fila: fila["id"])
 
+    # El destinatario de un pase o, en una sustitución, quien entra. Un partido
+    # puede no tener alguna de las dos columnas.
+    vacia = pd.Series(pd.NA, index=eventos_df.index, dtype="Int64")
+    receptor = eventos_df.get("pass_recipient_id", vacia).fillna(
+        eventos_df.get("substitution_replacement_id", vacia)
+    )
     eventos = eventos_df.assign(
+        receptor_id=receptor,
         subtipo=_detalle(eventos_df, "type"),
         resultado=resultado_eventos(eventos_df),
     )

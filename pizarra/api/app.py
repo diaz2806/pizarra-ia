@@ -6,15 +6,20 @@ Arranca con ``uvicorn pizarra.api.app:app --reload``; la documentación está en
 - ``PIZARRA_DATOS``: carpeta base de datos, con los eventos de Silver (``data``).
 - ``PIZARRA_LLM`` y compañía: el modelo (ver `pizarra.agentes.llm`).
 
+Los informes generados se guardan en ``informes/`` y las alertas de cada partido, en
+memoria: si cambian los datos, hay que pedir ``?regenerar=true`` y reiniciar.
+
 Los errores llegan al cliente como ``{"detail": ...}``, sin trazas ni rutas.
 """
 
 import json
 import logging
 import os
+import tempfile
 import time
 from contextlib import contextmanager
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
@@ -22,7 +27,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi import Path as ParametroRuta
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, StringConstraints
 
 from pizarra.agentes.analista import Analista
 from pizarra.agentes.informe import generar_informe
@@ -36,7 +41,9 @@ from pizarra.replay.fuente import ReplaySource
 RAIZ = Path(__file__).resolve().parents[2]
 ORIGEN_FRONTEND = "http://localhost:5173"  # el servidor de desarrollo de Vite
 VELOCIDAD_MAXIMA = 1000
-MAX_PREGUNTA = 500  # caracteres
+MIN_PREGUNTA = 3  # caracteres, sin contar los espacios de los extremos
+MAX_PREGUNTA = 500
+MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
 CAMPOS_EVENTO = {
@@ -72,7 +79,12 @@ class AlertaPedida(BaseModel):
 
 
 class Pregunta(BaseModel):
-    texto: str = Field(min_length=1, max_length=MAX_PREGUNTA)
+    texto: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=MIN_PREGUNTA, max_length=MAX_PREGUNTA
+        ),
+    ]
 
 
 def crear_app(
@@ -101,10 +113,11 @@ def crear_app(
         return Analista(recursos["llm"], gold())
 
     def partido_o_404(partido_id):
-        respuesta = gold().partido(partido_id)
-        if respuesta["datos"] is None:
-            raise HTTPException(404, "No existe el partido")
-        return respuesta
+        consultas = gold()  # fuera del `try`: sus errores no son un 404
+        try:
+            return consultas.partido(partido_id)
+        except ValueError:
+            raise HTTPException(404, "No existe el partido") from None
 
     def eventos_o_404(partido_id):
         base = datos or os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
@@ -113,6 +126,11 @@ def crear_app(
         except FileNotFoundError:
             raise HTTPException(404, "No hay eventos de este partido") from None
         return eventos.assign(resultado=resultado_eventos(eventos))
+
+    @lru_cache(maxsize=MAX_ALERTAS_EN_MEMORIA)
+    def alertas_de(partido_id):
+        # Si no hay eventos lanza el 404, y las excepciones no se guardan.
+        return tuple(_alertas(eventos_o_404(partido_id)))
 
     @app.middleware("http")
     async def ocultar_errores(peticion, siguiente):
@@ -187,7 +205,7 @@ def crear_app(
         alerta = next(
             (
                 alerta
-                for alerta in _alertas(eventos_o_404(partido_id))
+                for alerta in alertas_de(partido_id)
                 if all(getattr(alerta, campo) == valor for campo, valor in clave.items())
             ),
             None,
@@ -205,10 +223,13 @@ def crear_app(
             return asdict(analista().responder(pregunta.texto, partido_id))
 
     @app.get("/api/partidos/{partido_id}/informe", response_class=PlainTextResponse)
-    def informe(partido_id: PartidoId):
-        """Informe en Markdown: el de `informes/` o, si no está, uno recién generado."""
+    def informe(partido_id: PartidoId, regenerar: bool = False):
+        """Informe en Markdown: el de `informes/` o, si no está, uno nuevo que se guarda.
+
+        Con `regenerar=true` se vuelve a generar aunque ya exista.
+        """
         ruta = Path(informes) / f"{partido_id}.md"
-        if ruta.is_file():
+        if ruta.is_file() and not regenerar:
             texto = ruta.read_text(encoding="utf-8")
         else:
             partido_o_404(partido_id)
@@ -220,6 +241,7 @@ def crear_app(
                 raise HTTPException(404, "No hay datos para el informe de este partido")
             with _modelo_disponible():
                 texto = generar_informe(partido_id, analista(), gold())
+            _guardar(ruta, texto)
         return PlainTextResponse(texto, media_type="text/markdown")
 
     return app
@@ -235,6 +257,26 @@ def _modelo_disponible():
     except Exception:
         registro.exception("Ha fallado el Analista")
         raise HTTPException(502, "El Analista no está disponible") from None
+
+
+def _guardar(ruta, texto):
+    """Escribe el informe de una vez: nadie puede leerlo a medias.
+
+    Si no se puede, queda en el registro y el informe se sirve igualmente.
+    """
+    temporal = None
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=ruta.parent, suffix=".tmp", delete=False
+        ) as fichero:
+            temporal = Path(fichero.name)
+            fichero.write(texto)
+        temporal.replace(ruta)
+    except OSError:
+        registro.exception("No se ha podido guardar el informe")
+        if temporal:
+            temporal.unlink(missing_ok=True)
 
 
 def _no_esperar(segundos):

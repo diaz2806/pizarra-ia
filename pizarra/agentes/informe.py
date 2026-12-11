@@ -3,7 +3,12 @@
 Las tablas se construyen con código a partir de `pizarra.consultas`. La lectura
 táctica son cuatro párrafos del Analista, cada uno revisado por el Crítico por
 separado: el que no se verifica sale marcado.
+
+Ni el texto del modelo ni el de los datos pueden meter enlaces, imágenes o HTML: el
+único enlace del informe es el de la cita.
 """
+
+import re
 
 PREGUNTAS = (
     "Describe el planteamiento inicial de las dos selecciones y, si los hubo, sus "
@@ -20,6 +25,19 @@ CITA = (
 )
 SIN_DATO = "—"
 
+# El contenido de `<script>` y `<style>` no es texto: se va con la etiqueta.
+_BLOQUE_HTML = re.compile(r"<(script|style)\b.*?(</\1\s*>|$)", re.I | re.S)
+_ETIQUETA_HTML = re.compile(r"<!--.*?-->|</?[a-z!?][^<>]*>", re.I | re.S)
+_ENLACE = re.compile(r"!?\[([^\[\]]*)\]\([^()]*(?:\([^()]*\)[^()]*)*\)")
+# Lo que Markdown convierte en enlace sin sintaxis: URL, `www.` y correos.
+_DIRECCION = re.compile(
+    # Sin `\b`: para `\b`, el `_` de `_www.x_` es parte de la palabra y Markdown no.
+    r"(?:[a-z][a-z0-9+.-]*://|(?<![a-z0-9])(?:www\.|(?:mailto|javascript|data):(?=\S)))"
+    r"[^\s<>()\[\]|]*(?<![.,;!?])"  # la puntuación del final es de la frase
+    r"|[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
+    re.I,
+)
+
 
 def generar_informe(partido_id, analista, consultas):
     """Markdown con el informe de un partido.
@@ -30,8 +48,6 @@ def generar_informe(partido_id, analista, consultas):
     metricas = consultas.metricas_partido(partido_id)
     tramos = consultas.metricas_tramos(partido_id)
     datos = partido["datos"]
-    if datos is None:
-        raise ValueError(f"No existe el partido {partido_id} en Gold")
     if not metricas["datos"] or not tramos["datos"]:
         raise ValueError(f"Faltan las métricas del partido {partido_id} en Gold")
 
@@ -148,7 +164,7 @@ def _lectura(partido_id, analista):
     for pregunta in PREGUNTAS:
         respuesta = analista.responder(pregunta + FORMATO, partido_id)
         # En una sola línea: el texto del modelo no puede abrir secciones del informe.
-        lineas += [" ".join(respuesta.texto.split()).lstrip("# "), ""]
+        lineas += [_limpio(respuesta.texto).lstrip("# "), ""]
         if not respuesta.verificada:
             sin_respaldo = ", ".join(respuesta.veredicto.cifras_sin_respaldo)
             motivo = (
@@ -182,8 +198,25 @@ def _tabla(cabecera, filas):
 
 
 def _celda(valor):
-    """Texto de los datos en una línea y sin romper la tabla."""
-    return " ".join(str(valor).split()).replace("|", "\\|")
+    """Texto de los datos limpio, en una línea y sin romper la tabla."""
+    return _limpio(str(valor)).replace("|", "\\|")
+
+
+def _limpio(texto):
+    """Solo el texto, en una línea: sin HTML, enlaces, imágenes ni direcciones."""
+    texto = _ETIQUETA_HTML.sub("", _BLOQUE_HTML.sub("", texto))
+    anterior = None
+    while texto != anterior:  # una imagen dentro de un enlace pide dos pasadas
+        anterior, texto = texto, _ENLACE.sub(r"\1", texto)
+    anterior = None
+    while texto != anterior:  # quitar algo puede juntar lo que había a los lados
+        anterior = texto
+        # Sin corchetes no queda ninguna otra forma de enlace (por referencia,
+        # anidados…), y sin `<` pegado a una letra no se abre ninguna etiqueta a medias.
+        texto = re.sub(r"[\[\]]", "", texto)
+        texto = re.sub(r"<+(?=[a-z/!?])", "", texto, flags=re.I)
+        texto = _DIRECCION.sub("", texto)
+    return " ".join(texto.split())
 
 
 def _numero(valor, decimales):
