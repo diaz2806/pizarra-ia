@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
 from sqlalchemy import create_engine, text
@@ -105,6 +106,35 @@ def test_sin_alertas_o_sin_momentos():
         "precision": 0,
         "cobertura": None,
     }
+
+
+def test_el_borrador_propone_los_tipos_que_no_hay_en_la_final():
+    def evento(minuto, tipo, **datos):
+        base = {"period": 1, "minute": minuto, "second": 0, "index": minuto}
+        return {**base, "tipo": tipo, "team": "Spain", "player": "Jugador", **datos}
+
+    eventos = pd.DataFrame(
+        [
+            evento(10, "Own Goal For"),
+            evento(20, "Foul Committed", foul_committed_card="Second Yellow"),
+            evento(30, "Bad Behaviour", bad_behaviour_card="Red Card"),
+            evento(
+                40,
+                "Shot",
+                shot_type="Penalty",
+                shot_outcome="Goal",
+                shot_statsbomb_xg=0.78,
+            ),
+            evento(50, "Foul Committed", foul_committed_card="Yellow Card"),
+        ]
+    )
+    assert [(m["minuto"], m["tipo"]) for m in momentos_borrador(eventos)] == [
+        (10, "gol"),
+        (20, "expulsion"),
+        (30, "expulsion"),
+        (40, "penalti"),
+        (40, "gol"),
+    ]
 
 
 def test_momentos_clave_de_la_final(json_eventos):

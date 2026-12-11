@@ -73,11 +73,120 @@ def test_rachas_de_tiros_de_la_final(alertas):
 
 def test_cambios_de_sistema_de_la_final(alertas):
     cambios = de_tipo(alertas, "cambio_sistema")
-    assert sorted((a.minuto, a.seleccion) for a in cambios) == [
-        (69, "England"),
-        (89, "England"),
-        (89, "Spain"),
+    # Los `Tactical Shift` del 69' (England) y del 89' (Spain) repiten el 4-2-3-1.
+    [cambio] = cambios
+    assert (cambio.minuto, cambio.segundo, cambio.seleccion) == (89, 20, "England")
+    assert cambio.datos["formacion_anterior"] == "4-2-3-1"
+    assert cambio.datos["formacion"] == "4-1-2-1-2"
+
+
+def test_la_final_no_tiene_penaltis_expulsiones_ni_ocasiones(alertas):
+    # Ningún tiro sin gol de la final llega a 0,3 de xG.
+    assert {a.tipo for a in alertas} <= {
+        "gol",
+        "racha_tiros",
+        "cambio_sistema",
+        "cambio_dominio",
+    }
+
+
+def test_un_autogol_es_gol_de_la_seleccion_que_lo_suma():
+    [alerta] = observar([jugada(10, tipo="Own Goal For", team="England")])
+    assert (alerta.tipo, alerta.seleccion) == ("gol", "England")
+    assert alerta.datos["autogol"] is True
+
+
+def test_el_autogol_no_se_cuenta_dos_veces():
+    eventos = [
+        jugada(10, tipo="Own Goal Against", team="Spain"),
+        jugada(10, tipo="Own Goal For", team="England"),
     ]
+    assert [a.seleccion for a in observar(eventos)] == ["England"]
+
+
+@pytest.mark.parametrize(
+    "tipo, columna",
+    [
+        ("Foul Committed", "foul_committed_card"),
+        ("Bad Behaviour", "bad_behaviour_card"),
+    ],
+)
+@pytest.mark.parametrize("tarjeta", ["Red Card", "Second Yellow"])
+def test_expulsion(tipo, columna, tarjeta):
+    evento = jugada(30, tipo=tipo, player="Jugador", **{columna: tarjeta})
+    [alerta] = observar([evento])
+    assert (alerta.tipo, alerta.seleccion) == ("expulsion", "Spain")
+    assert alerta.datos["jugador"] == "Jugador"
+    assert alerta.datos["tarjeta"] == tarjeta
+
+
+@pytest.mark.parametrize("tarjeta", ["Yellow Card", None])
+def test_una_falta_sin_roja_no_es_expulsion(tarjeta):
+    evento = jugada(30, tipo="Foul Committed", foul_committed_card=tarjeta)
+    assert observar([evento]) == []
+
+
+@pytest.mark.parametrize(
+    "resultado, xg, tipos",
+    [
+        ("Goal", 0.78, ["gol", "penalti"]),
+        ("Saved", 0.78, ["penalti", "ocasion"]),
+        ("Off T", 0.2, ["penalti"]),
+    ],
+)
+def test_penalti(resultado, xg, tipos):
+    tiro = jugada(
+        30,
+        tipo="Shot",
+        shot_type="Penalty",
+        shot_outcome=resultado,
+        shot_statsbomb_xg=xg,
+    )
+    alertas = observar([tiro])
+    assert [a.tipo for a in alertas] == tipos
+    [penalti] = de_tipo(alertas, "penalti")
+    assert penalti.datos["resultado"] == resultado
+
+
+@pytest.mark.parametrize(
+    "resultado, xg, tipos",
+    [
+        ("Saved", 0.3, ["ocasion"]),
+        ("Saved", 0.29, []),
+        ("Goal", 0.9, ["gol"]),
+    ],
+)
+def test_ocasion(resultado, xg, tipos):
+    tiro = jugada(30, tipo="Shot", shot_outcome=resultado, shot_statsbomb_xg=xg)
+    assert [a.tipo for a in observar([tiro])] == tipos
+
+
+def tactica(minuto, formacion, tipo="Tactical Shift", team="Spain"):
+    return jugada(minuto, tipo=tipo, team=team, tactics_formation=formacion)
+
+
+def test_un_cambio_tactico_sin_cambio_de_dibujo_no_avisa():
+    eventos = [tactica(0, 4231, tipo="Starting XI"), tactica(60, 4231)]
+    assert observar(eventos) == []
+
+
+def test_cada_cambio_de_dibujo_se_compara_con_el_anterior():
+    eventos = [
+        tactica(0, 4231, tipo="Starting XI"),
+        tactica(0, 433, tipo="Starting XI", team="England"),
+        tactica(50, 433),
+        tactica(60, 433),
+        tactica(70, 4231),
+        tactica(80, 433, team="England"),
+    ]
+    alertas = observar(eventos)
+    assert [(a.minuto, a.seleccion) for a in alertas] == [(50, "Spain"), (70, "Spain")]
+    assert alertas[1].datos["formacion_anterior"] == "4-3-3"
+    assert alertas[1].datos["formacion"] == "4-2-3-1"
+
+
+def test_sin_formacion_anterior_no_se_afirma_un_cambio():
+    assert observar([tactica(60, 433)]) == []
 
 
 def test_las_alertas_de_dominio_de_la_final_cumplen_la_regla(alertas):
