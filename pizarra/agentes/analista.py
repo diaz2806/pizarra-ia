@@ -11,7 +11,12 @@ que el modelo no defina las métricas de memoria.
 
 import inspect
 import json
+import os
+import time
+import uuid
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 
 from pizarra.agentes import critico
 from pizarra.herramientas import (
@@ -26,8 +31,11 @@ from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
 from pizarra.metricas.red_pases import red_de_pases
 
-MAX_LLAMADAS = 6
+MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
 MAX_REESCRITURAS = 2
+MAX_LLAMADAS_TOTAL = 12  # por respuesta
+MAX_CARACTERES_HERRAMIENTA = 12000  # `PIZARRA_MAX_CARACTERES_HERRAMIENTA`
+CARPETA_LOGS = Path("logs") / "analista"  # `PIZARRA_LOGS` cambia la carpeta `logs`
 SIN_RESPUESTA = "No se ha podido redactar una respuesta."
 
 # La definición de cada métrica es el docstring de la función que la calcula.
@@ -76,12 +84,18 @@ class Respuesta:
     fuentes: list  # `fuente` de cada consulta usada, sin repetir
     veredicto: critico.Veredicto
     verificada: bool
+    trace_id: str = ""
+    modelo: str = ""
 
 
 class Analista:
-    def __init__(self, llm, consultas):
+    def __init__(self, llm, consultas, carpeta_logs=None):
         self._llm = llm
         self._consultas = consultas
+        if carpeta_logs is None:
+            raiz = os.environ.get("PIZARRA_LOGS")
+            carpeta_logs = Path(raiz) / "analista" if raiz else CARPETA_LOGS
+        self._carpeta_logs = Path(carpeta_logs)
 
     def explicar(self, alerta, partido_id=None):
         """Explica una `Alerta` del Observador.
@@ -111,12 +125,14 @@ class Analista:
         )
 
     def _analizar(self, peticion, hechos):
+        inicio = time.perf_counter()
         conversacion = _Conversacion(peticion, hechos)
         for reescrituras in range(MAX_REESCRITURAS + 1):
             texto = self._redactar(conversacion)
             veredicto = critico.verificar(texto, conversacion.hechos)
             if (texto and veredicto.ok) or reescrituras == MAX_REESCRITURAS:
                 break
+            conversacion.nueva_pasada()
             conversacion.pedir(
                 "El revisor no encuentra en los datos estas cifras: "
                 f"{', '.join(veredicto.cifras_sin_respaldo) or '(texto vacío)'}. "
@@ -127,12 +143,46 @@ class Analista:
         for hecho in conversacion.hechos:
             if hecho["fuente"] not in fuentes:
                 fuentes.append(hecho["fuente"])
-        return Respuesta(
+        respuesta = Respuesta(
             texto or SIN_RESPUESTA,
             fuentes,
             veredicto,
             bool(texto) and veredicto.ok,
+            trace_id=uuid.uuid4().hex,
+            modelo=self._llm.modelo,
         )
+        self._registrar(respuesta, conversacion, reescrituras, inicio)
+        return respuesta
+
+    def _registrar(self, respuesta, conversacion, reescrituras, inicio):
+        """Una línea JSONL por turno en `logs/analista/AAAA-MM-DD.jsonl`.
+
+        No lleva el prompt de sistema, ni el de la petición ni claves. Un fallo al
+        escribir no impide responder.
+        """
+        ahora = datetime.now(timezone.utc)
+        linea = {
+            "trace_id": respuesta.trace_id,
+            "fecha": ahora.isoformat(timespec="seconds"),
+            "modelo": respuesta.modelo,
+            "herramientas": conversacion.registro,
+            "tokens_entrada": conversacion.tokens("tokens_entrada"),
+            "tokens_salida": conversacion.tokens("tokens_salida"),
+            "latencia_s": round(time.perf_counter() - inicio, 3),
+            "veredicto": {
+                "ok": respuesta.veredicto.ok,
+                "cifras_sin_respaldo": list(respuesta.veredicto.cifras_sin_respaldo),
+            },
+            "verificada": respuesta.verificada,
+            "reescrituras": reescrituras,
+        }
+        try:
+            self._carpeta_logs.mkdir(parents=True, exist_ok=True)
+            fichero = self._carpeta_logs / f"{ahora:%Y-%m-%d}.jsonl"
+            with fichero.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(linea, ensure_ascii=False, default=str) + "\n")
+        except OSError:
+            pass
 
     def _redactar(self, conversacion):
         """Turnos del modelo hasta que escribe un texto; "" si no lo consigue.
@@ -146,6 +196,7 @@ class Analista:
             respuesta = self._llm.conversar(
                 SISTEMA, conversacion.mensajes, HERRAMIENTAS, disponibles
             )
+            conversacion.respuestas.append(respuesta)
             escrita = _es_llamada_escrita(respuesta.texto)
             if not respuesta.llamadas and respuesta.texto and not escrita:
                 conversacion.anotar(respuesta)
@@ -185,28 +236,58 @@ class Analista:
             return True
 
         conversacion.llamadas += 1
+        conversacion.llamadas_pasada += 1
+        anotacion = {"nombre": llamada.nombre, "argumentos": argumentos}
+        conversacion.registro.append(anotacion)
         try:
             hecho = ejecutar(self._consultas, llamada.nombre, argumentos)
         except (ValueError, OverflowError) as error:
+            anotacion.update(filas=0, error=str(error))
             conversacion.resultado(llamada, _marcar({"error": str(error)}))
         else:
+            hecho = _recortar(hecho, _max_caracteres())
+            anotacion.update(
+                filas=_filas(hecho["datos"]),
+                recortado=bool(hecho["fuente"].get("recortado")),
+            )
             conversacion.hechos.append(hecho)
             conversacion.resultado(llamada, _marcar(hecho))
         return True
 
 
 class _Conversacion:
-    """Estado de una petición: mensajes, hechos reunidos y llamadas gastadas."""
+    """Estado de una petición: mensajes, hechos reunidos y llamadas gastadas.
+
+    Las llamadas y los fallos de formato cuentan por pasada (cada reescritura empieza
+    con su presupuesto), con un tope total por respuesta.
+    """
 
     def __init__(self, peticion, hechos):
         self.mensajes = []
         self.hechos = hechos
-        self.llamadas = 0
-        self.fallos_formato = 0
+        self.llamadas = 0  # total
+        self.llamadas_pasada = 0
+        self.fallos_formato = 0  # de la pasada
+        self.registro = []  # herramientas llamadas, para el log
+        self.respuestas = []  # del modelo, para contar tokens
         self.pedir(peticion)
 
+    def nueva_pasada(self):
+        self.llamadas_pasada = 0
+        self.fallos_formato = 0
+
     def quedan_herramientas(self):
-        return self.llamadas < MAX_LLAMADAS and self.fallos_formato < 2
+        return (
+            self.llamadas_pasada < MAX_LLAMADAS
+            and self.llamadas < MAX_LLAMADAS_TOTAL
+            and self.fallos_formato < 2
+        )
+
+    def tokens(self, campo):
+        """Suma de `campo` en los turnos del modelo; `None` si nunca lo dio."""
+        valores = [getattr(r, campo) for r in self.respuestas]
+        valores = [v for v in valores if v is not None]
+        return sum(valores) if valores else None
 
     def pedir(self, texto):
         self.mensajes.append({"rol": "usuario", "texto": texto})
@@ -235,6 +316,52 @@ def _marcar(datos):
     """
     contenido = json.dumps(datos, ensure_ascii=False, default=str)
     return "<datos>\n" + contenido.replace("<", "\\u003c") + "\n</datos>"
+
+
+def _max_caracteres():
+    try:
+        return int(os.environ["PIZARRA_MAX_CARACTERES_HERRAMIENTA"])
+    except (KeyError, ValueError):
+        return MAX_CARACTERES_HERRAMIENTA
+
+
+def _filas(datos):
+    """Filas devueltas: las de la lista, o las de las listas de un diccionario."""
+    if isinstance(datos, list):
+        return len(datos)
+    if isinstance(datos, dict):
+        return sum(len(v) for v in datos.values() if isinstance(v, list))
+    return 0
+
+
+def _recortar(hecho, limite):
+    """`hecho` con menos filas si su JSON pasa de `limite` caracteres.
+
+    Quita filas del final de la lista más larga y marca `fuente.recortado`, para que
+    el modelo sepa que faltan. Lo que se recorta es lo que ve también el Crítico.
+    """
+    def tamano(datos):
+        return len(_marcar({**hecho, "datos": datos}))
+
+    datos = hecho["datos"]
+    if tamano(datos) <= limite:
+        return hecho
+    if isinstance(datos, list):
+        datos = list(datos)
+    elif isinstance(datos, dict):
+        datos = {k: list(v) if isinstance(v, list) else v for k, v in datos.items()}
+    else:
+        return hecho
+    while tamano(datos) > limite:
+        filas = datos if isinstance(datos, list) else max(
+            (v for v in datos.values() if isinstance(v, list)),
+            key=len,
+            default=[],
+        )
+        if not filas:
+            break
+        del filas[len(filas) - max(1, len(filas) // 10) :]
+    return {**hecho, "datos": datos, "fuente": {**hecho["fuente"], "recortado": True}}
 
 
 def _es_llamada_escrita(texto):

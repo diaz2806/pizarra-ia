@@ -95,20 +95,21 @@ def test_nunca_supera_el_maximo_de_llamadas(consultas, por_turno):
         pide(*(llamada(identificador=f"{t}-{i}") for i in range(por_turno)))
         for t in range(-(-MAX_LLAMADAS // por_turno))
     ]
-    # Después insiste en pedir herramientas y también al reescribir.
+    # Tras agotar la pasada insiste (no se ejecuta); la reescritura tiene su propio
+    # presupuesto y puede volver a consultar.
     llm = LLMFalso(
         turnos + [pide(llamada()), "Hubo 99 tiros.", pide(llamada()), "Sin cifras."]
     )
 
     respuesta = Analista(llm, Contador()).responder("¿Qué pasó?", FINAL)
 
-    assert len(ejecutadas) == MAX_LLAMADAS
+    assert len(ejecutadas) == MAX_LLAMADAS + 1
     assert respuesta.texto == "Sin cifras."
     assert not llm.peticiones[len(turnos)]["usar_herramientas"]
 
 
 def test_si_no_deja_de_pedir_herramientas_no_hay_respuesta(consultas):
-    llm = LLMFalso([pide(llamada())] * 12)
+    llm = LLMFalso([pide(llamada())] * 30)
 
     respuesta = Analista(llm, consultas).responder("¿Qué pasó?", FINAL)
 
@@ -345,3 +346,154 @@ def test_adaptador_de_anthropic():
         "tool_result",
         "text",
     ]
+
+
+def lineas_log(carpeta):
+    [fichero] = list(carpeta.glob("*.jsonl"))
+    return [json.loads(linea) for linea in fichero.read_text("utf-8").splitlines()]
+
+
+def test_registra_un_turno_en_jsonl(consultas, tmp_path):
+    llm = LLMFalso(
+        [
+            RespuestaLLM(llamadas=[llamada()], tokens_entrada=10, tokens_salida=2),
+            RespuestaLLM("El PPDA de España fue 5,7.", tokens_entrada=30, tokens_salida=8),
+        ]
+    )
+
+    respuesta = Analista(llm, consultas, tmp_path).responder("¿Presión?", FINAL)
+
+    [linea] = lineas_log(tmp_path)
+    assert respuesta.trace_id and respuesta.modelo == "falso"
+    assert linea["trace_id"] == respuesta.trace_id
+    assert linea["modelo"] == "falso"
+    [herramienta] = linea["herramientas"]
+    assert herramienta["nombre"] == "metricas_partido"
+    assert herramienta["argumentos"] == {"partido_id": FINAL}
+    assert herramienta["filas"] > 0
+    assert (linea["tokens_entrada"], linea["tokens_salida"]) == (40, 10)
+    assert linea["latencia_s"] >= 0
+    assert linea["veredicto"]["ok"] and linea["reescrituras"] == 0
+    assert "Eres el analista" not in json.dumps(linea)
+
+
+def test_el_log_cuenta_reescrituras_y_sin_tokens(consultas, tmp_path):
+    llm = LLMFalso(["Hubo 99 tiros.", "Hubo 98 tiros.", "Hubo 97 tiros."])
+
+    Analista(llm, consultas, tmp_path).responder("¿Tiros?", FINAL)
+    Analista(LLMFalso(["Sin cifras."]), consultas, tmp_path).responder("?", FINAL)
+
+    primera, segunda = lineas_log(tmp_path)
+    assert primera["reescrituras"] == 2 and not primera["veredicto"]["ok"]
+    assert primera["veredicto"]["cifras_sin_respaldo"] == ["97"]
+    assert primera["tokens_entrada"] is None
+    assert primera["trace_id"] != segunda["trace_id"]
+
+
+def test_recorta_resultados_grandes_y_lo_marca(consultas, tmp_path, monkeypatch):
+    monkeypatch.setenv("PIZARRA_MAX_CARACTERES_HERRAMIENTA", "1500")
+    llm = LLMFalso([pide(llamada("eventos", partido_id=FINAL)), "Sin cifras."])
+
+    respuesta = Analista(llm, consultas, tmp_path).responder("¿Qué pasó?", FINAL)
+
+    [resultado] = resultados(llm)
+    assert len(resultado) <= 1500
+    assert '"recortado": true' in resultado
+    assert respuesta.fuentes[0]["recortado"] is True
+    [linea] = lineas_log(tmp_path)
+    assert linea["herramientas"][0]["recortado"] is True
+
+
+def test_sin_recorte_no_marca_recortado(consultas, tmp_path):
+    llm = LLMFalso([pide(llamada()), "Sin cifras."])
+
+    respuesta = Analista(llm, consultas, tmp_path).responder("?", FINAL)
+
+    assert "recortado" not in respuesta.fuentes[0]
+
+
+def test_cada_reescritura_puede_volver_a_consultar(consultas, tmp_path):
+    ejecutadas = []
+
+    class Contador:
+        def metricas_partido(self, **argumentos):
+            ejecutadas.append(argumentos)
+            return consultas.metricas_partido(**argumentos)
+
+    llm = LLMFalso(
+        [pide(llamada()), "Hubo 99 tiros.", pide(llamada()), "El PPDA fue 5,7."]
+    )
+
+    respuesta = Analista(llm, Contador(), tmp_path).responder("?", FINAL)
+
+    assert len(ejecutadas) == 2
+    assert respuesta.verificada
+
+
+def test_tope_total_de_llamadas_por_respuesta(consultas, tmp_path):
+    ejecutadas = []
+
+    class Contador:
+        def metricas_partido(self, **argumentos):
+            ejecutadas.append(argumentos)
+            return consultas.metricas_partido(**argumentos)
+
+    guion = []
+    for _ in range(3):  # tres pasadas que gastan todo su presupuesto
+        guion += [pide(llamada(identificador=str(i))) for i in range(MAX_LLAMADAS)]
+        guion += ["Hubo 99 tiros."]
+    llm = LLMFalso(guion)
+
+    Analista(llm, Contador(), tmp_path).responder("?", FINAL)
+
+    assert len(ejecutadas) == 12
+
+
+def _cliente_openai(enviado, uso=None):
+    def create(**peticion):
+        enviado.update(peticion)
+        mensaje = SimpleNamespace(content="Hola.", tool_calls=None)
+        respuesta = SimpleNamespace(choices=[SimpleNamespace(message=mensaje)])
+        if uso:
+            respuesta.usage = uso
+        return respuesta
+
+    return SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+
+
+def test_parametros_del_adaptador_openai(monkeypatch):
+    monkeypatch.setenv("PIZARRA_LLM_TEMPERATURA", "0.5")
+    monkeypatch.setenv("PIZARRA_LLM_TIMEOUT", "30")
+    monkeypatch.setenv("PIZARRA_LLM_MAX_TOKENS", "500")
+    monkeypatch.setenv("PIZARRA_OLLAMA_NUM_CTX", "4096")
+    enviado = {}
+    uso = SimpleNamespace(prompt_tokens=7, completion_tokens=3)
+
+    respuesta = LLMCompatibleOpenAI(
+        modelo="m", cliente=_cliente_openai(enviado, uso)
+    ).conversar("s", [{"rol": "usuario", "texto": "x"}], [HERRAMIENTA])
+
+    assert enviado["temperature"] == 0.5 and enviado["timeout"] == 30
+    assert enviado["max_tokens"] == 500
+    assert enviado["extra_body"] == {"options": {"num_ctx": 4096}}
+    assert (respuesta.tokens_entrada, respuesta.tokens_salida) == (7, 3)
+
+
+def test_parametros_por_defecto(monkeypatch):
+    for variable in (
+        "PIZARRA_LLM_TEMPERATURA",
+        "PIZARRA_LLM_TIMEOUT",
+        "PIZARRA_LLM_MAX_TOKENS",
+        "PIZARRA_OLLAMA_NUM_CTX",
+    ):
+        monkeypatch.delenv(variable, raising=False)
+    enviado = {}
+
+    LLMCompatibleOpenAI(modelo="m", cliente=_cliente_openai(enviado)).conversar(
+        "s", [{"rol": "usuario", "texto": "x"}], [HERRAMIENTA]
+    )
+
+    assert enviado["temperature"] == 0.2 and enviado["timeout"] == 120
+    assert enviado["extra_body"] == {"options": {"num_ctx": 8192}}
