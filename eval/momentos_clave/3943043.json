@@ -1,15 +1,13 @@
 {
   "partido_id": 3943043,
   "borrador": true,
-  "nota": "BORRADOR generado con pizarra.evaluacion.momentos_borrador (goles, tiros con xG >= 0,2 y Tactical Shift). Pendiente de completar a mano; al terminar, poner borrador a false. Datos: StatsBomb Open Data.",
+  "nota": "BORRADOR generado con pizarra.evaluacion.momentos_borrador (goles, penaltis, expulsiones, tiros con xG >= 0,2 y cambios de formación). Pendiente de completar a mano; al terminar, poner borrador a false. Datos: StatsBomb Open Data.",
   "momentos": [
     {"minuto": 46, "segundo": 9, "tipo": "gol", "seleccion": "Spain", "descripcion": "Gol de Nicholas Williams Arthuer"},
     {"minuto": 48, "segundo": 19, "tipo": "ocasion", "seleccion": "Spain", "descripcion": "Tiro de Daniel Olmo Carvajal (xG 0.25)"},
     {"minuto": 54, "segundo": 58, "tipo": "ocasion", "seleccion": "Spain", "descripcion": "Tiro de Álvaro Borja Morata Martín (xG 0.24)"},
-    {"minuto": 69, "segundo": 58, "tipo": "cambio_sistema", "seleccion": "England", "descripcion": "England cambia de sistema"},
     {"minuto": 72, "segundo": 8, "tipo": "gol", "seleccion": "England", "descripcion": "Gol de Cole Palmer"},
     {"minuto": 85, "segundo": 56, "tipo": "gol", "seleccion": "Spain", "descripcion": "Gol de Mikel Oyarzabal Ugarte"},
-    {"minuto": 89, "segundo": 20, "tipo": "cambio_sistema", "seleccion": "England", "descripcion": "England cambia de sistema"},
-    {"minuto": 89, "segundo": 54, "tipo": "cambio_sistema", "seleccion": "Spain", "descripcion": "Spain cambia de sistema"}
+    {"minuto": 89, "segundo": 20, "tipo": "cambio_sistema", "seleccion": "England", "descripcion": "England cambia de sistema"}
   ]
 }

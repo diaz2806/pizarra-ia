@@ -156,6 +156,36 @@ def test_el_error_de_una_consulta_llega_al_modelo(consultas):
     assert respuesta.fuentes == []
 
 
+@pytest.mark.parametrize(
+    "mala, motivo",
+    [
+        (
+            llamada("partido", partido_id=FINAL, equipo="Spain"),
+            "Sobra el argumento `equipo`",
+        ),
+        (llamada("partido", partido_id="la final"), "`partido_id` debe ser un número"),
+        (llamada("partido", partido_id=True), "`partido_id` debe ser un número"),
+        (llamada("partido", partido_id=123), "No existe el partido 123"),
+    ],
+)
+def test_el_modelo_sabe_que_ha_fallado(consultas, mala, motivo):
+    llm = LLMFalso([pide(mala), "No tengo ese dato."])
+
+    respuesta = Analista(llm, consultas).responder("¿Qué pasó?", FINAL)
+
+    assert motivo in resultados(llm)[0]
+    assert respuesta.fuentes == []
+
+
+def test_los_enum_no_distinguen_mayusculas(consultas):
+    tiros = llamada("eventos", partido_id=FINAL, tipo="shot")
+    llm = LLMFalso([pide(tiros), "Sin cifras."])
+
+    respuesta = Analista(llm, consultas).responder("¿Qué tiros hubo?", FINAL)
+
+    assert respuesta.fuentes[0]["filtros"]["tipo"] == "Shot"
+
+
 def test_eventos_tiene_tope_de_filas(consultas):
     llm = LLMFalso(
         [pide(llamada("eventos", partido_id=FINAL, limite=5000)), "Sin cifras."]

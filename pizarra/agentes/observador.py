@@ -3,12 +3,21 @@
 Las ventanas de tiempo se miden en tiempo de juego: el descanso no cuenta y el
 descuento de una parte no se solapa con los primeros minutos de la siguiente.
 La tanda de penaltis (`period` 5) no forma parte del juego y se ignora.
+
+El porqué de cada regla y umbral está en `docs/adr/0003-reglas-del-observador.md`.
 """
 
 from collections import deque
 from dataclasses import dataclass
 
 from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO
+from pizarra.metricas.formaciones import _presentar as presentar_formacion
+
+# `ocasion`: xG mínimo de un tiro que no es gol.
+XG_OCASION = 0.3
+
+# `expulsion`: tarjetas que echan a un jugador.
+TARJETAS_EXPULSION = ("Red Card", "Second Yellow")
 
 # `racha_tiros`: tiros seguidos de una selección y segundos en que deben caber.
 TIROS_RACHA = 3
@@ -46,6 +55,7 @@ class Observador:
         self._tiros = deque(maxlen=TIROS_RACHA)  # (reloj, selección, id)
         self._pases = deque()  # (reloj, selección) de las dos últimas ventanas
         self._aviso_dominio = {}  # selección -> reloj de su última alerta
+        self._formaciones = {}  # selección -> última formación conocida
 
     def procesar(self, evento):
         """Devuelve las alertas que provoca `evento` (normalmente ninguna).
@@ -60,17 +70,15 @@ class Observador:
         alertas = []
         if evento["tipo"] == "Shot":
             alertas += self._gol(evento)
+            alertas += self._penalti(evento)
+            alertas += self._ocasion(evento)
             alertas += self._racha_tiros(evento)
-        elif evento["tipo"] == "Tactical Shift":
-            alertas.append(
-                _alerta(
-                    evento,
-                    "cambio_sistema",
-                    evento["team"],
-                    f"{evento['team']} cambia de sistema",
-                    {"evento_id": evento["id"]},
-                )
-            )
+        elif evento["tipo"] == "Own Goal For":
+            alertas += self._autogol(evento)
+        elif evento["tipo"] in ("Foul Committed", "Bad Behaviour"):
+            alertas += self._expulsion(evento)
+        elif evento["tipo"] in ("Starting XI", "Tactical Shift"):
+            alertas += self._cambio_sistema(evento)
         # `get`: un flujo sin ningún pase fallado no trae `pass_outcome`.
         elif (
             evento["tipo"] == "Pass"
@@ -102,6 +110,110 @@ class Observador:
                     "evento_id": evento["id"],
                     "jugador": evento.get("player"),
                     "xg": evento.get("shot_statsbomb_xg"),
+                },
+            )
+        ]
+
+    def _autogol(self, evento):
+        # `Own Goal For` es de la selección que suma el gol y no trae tiro ni xG.
+        return [
+            _alerta(
+                evento,
+                "gol",
+                evento["team"],
+                f"Gol de {evento['team']} en propia puerta del rival",
+                {
+                    "evento_id": evento["id"],
+                    "jugador": evento.get("player"),
+                    "xg": None,
+                    "autogol": True,
+                },
+            )
+        ]
+
+    def _penalti(self, evento):
+        if evento.get("shot_type") != "Penalty":
+            return []
+        return [
+            _alerta(
+                evento,
+                "penalti",
+                evento["team"],
+                f"Penalti de {evento['team']}",
+                {
+                    "evento_id": evento["id"],
+                    "jugador": evento.get("player"),
+                    "xg": evento.get("shot_statsbomb_xg"),
+                    "resultado": evento.get("shot_outcome"),
+                },
+            )
+        ]
+
+    def _ocasion(self, evento):
+        xg = evento.get("shot_statsbomb_xg")
+        if evento.get("shot_outcome") == "Goal" or xg is None or xg < XG_OCASION:
+            return []
+        return [
+            _alerta(
+                evento,
+                "ocasion",
+                evento["team"],
+                f"Ocasión de {evento['team']} (xG {xg:.2f})",
+                {
+                    "evento_id": evento["id"],
+                    "jugador": evento.get("player"),
+                    "xg": xg,
+                    "resultado": evento.get("shot_outcome"),
+                },
+            )
+        ]
+
+    def _expulsion(self, evento):
+        tarjeta = tarjeta_de_expulsion(evento)
+        if tarjeta is None:
+            return []
+        return [
+            _alerta(
+                evento,
+                "expulsion",
+                evento["team"],
+                f"Expulsión en {evento['team']}",
+                {
+                    "evento_id": evento["id"],
+                    "jugador": evento.get("player"),
+                    "tarjeta": tarjeta,
+                },
+            )
+        ]
+
+    def _cambio_sistema(self, evento):
+        """Avisa si la formación de un `Tactical Shift` difiere de la anterior.
+
+        El `Starting XI` solo la anota. Sin formación anterior no hay cambio que
+        afirmar.
+        """
+        formacion = evento.get("tactics_formation")
+        if formacion is None:
+            return []
+        seleccion = evento["team"]
+        anterior = self._formaciones.get(seleccion)
+        self._formaciones[seleccion] = formacion
+        if (
+            evento["tipo"] != "Tactical Shift"
+            or anterior is None
+            or anterior == formacion
+        ):
+            return []
+        return [
+            _alerta(
+                evento,
+                "cambio_sistema",
+                seleccion,
+                f"{seleccion} cambia de sistema",
+                {
+                    "evento_id": evento["id"],
+                    "formacion": presentar_formacion(formacion),
+                    "formacion_anterior": presentar_formacion(anterior),
                 },
             )
         ]
@@ -170,6 +282,16 @@ class Observador:
                 )
             )
         return alertas
+
+
+def tarjeta_de_expulsion(evento):
+    """La roja o segunda amarilla de `evento`, o `None` si no expulsa a nadie."""
+    for columna in ("foul_committed_card", "bad_behaviour_card"):
+        # `get`: sin ninguna tarjeta de ese origen, la columna no existe.
+        tarjeta = evento.get(columna)
+        if tarjeta in TARJETAS_EXPULSION:
+            return tarjeta
+    return None
 
 
 def _alerta(evento, tipo, seleccion, descripcion, datos):

@@ -51,7 +51,7 @@ def test_una_respuesta_buena(consultas):
 
 def test_una_respuesta_mala(consultas):
     # 9 está en los datos (los tiros de Inglaterra), pero no es lo que se pregunta.
-    caso = evaluar(consultas, "D01", pide(), "España hizo 9 tiros.")
+    caso = evaluar(consultas, "D01", pide(), "Inglaterra hizo 9 tiros.")
 
     assert caso["resultado"] == "fallo"
     assert caso["motivos"] == ["no aparece 16"]
