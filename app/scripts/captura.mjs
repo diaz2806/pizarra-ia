@@ -141,13 +141,25 @@ try {
   navegador = await chromium.launch()
   for (const [pantalla, viewport] of Object.entries(PANTALLAS)) {
     const pagina = await navegador.newPage({ viewport })
-    pagina.on('pageerror', (error) => fallos.push(`${pantalla}: ${error.message}`))
+    const consola = [] // errores de la ruta actual
+    const anotar = (texto) => {
+      consola.push(texto)
+      fallos.push(`${pantalla}: ${texto}`)
+    }
+    pagina.on('pageerror', (error) => anotar(error.message))
     pagina.on('console', (mensaje) => {
-      if (mensaje.type() === 'error') fallos.push(`${pantalla}: ${mensaje.text()}`)
+      if (mensaje.type() === 'error') anotar(mensaje.text())
     })
     for (const [nombre, ruta] of Object.entries(RUTAS)) {
+      consola.length = 0
       await pagina.goto(base + ruta, { waitUntil: 'networkidle' })
-      await pagina.locator('h1').first().waitFor({ state: 'attached' })
+      try {
+        await pagina.locator('h1').first().waitFor({ state: 'attached' })
+      } catch (error) {
+        console.error(`No aparece el h1 en ${ruta} (${pantalla}). Errores de consola:`)
+        console.error(consola.join('\n') || '(ninguno)')
+        throw error
+      }
       await pagina.evaluate(() => document.fonts.ready)
       // La primera es lo que se ve al entrar; la segunda, la página entera.
       await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}.png` })
