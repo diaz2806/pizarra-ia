@@ -78,7 +78,49 @@ def test_partidos(consultas):
     assert (final["goles_local"], final["goles_visitante"]) == (2, 1)
     assert consultas.listar_partidos(fase="final")["datos"] == [final]
     assert consultas.listar_partidos(fase="Group Stage")["datos"] == []
-    assert consultas.partido(1)["datos"] is None
+
+
+@pytest.mark.parametrize(
+    "funcion, argumentos",
+    [
+        ("partido", ()),
+        ("resumen_partido", ()),
+        ("metricas_partido", ()),
+        ("metricas_tramos", ()),
+        ("eventos", ()),
+        ("red_pases", ("Spain",)),
+        ("cambios_tacticos", ()),
+        ("alineaciones", ("Spain",)),
+    ],
+)
+def test_un_partido_inexistente_es_un_error(consultas, funcion, argumentos):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        getattr(consultas, funcion)(123, *argumentos)
+
+
+def test_los_corners_de_espana_en_la_final(consultas):
+    respuesta = consultas.eventos(
+        FINAL, tipo="Pass", subtipo="Corner", seleccion="Spain"
+    )
+
+    assert len(respuesta["datos"]) == ESPERADAS["D20"]
+    assert {(f["seleccion"], f["subtipo"]) for f in respuesta["datos"]} == {
+        ("Spain", "Corner")
+    }
+    assert respuesta["fuente"]["filtros"]["subtipo"] == "Corner"
+    assert respuesta["fuente"]["filtros"]["seleccion_id"]
+
+
+def test_eventos_filtra_por_jugador_y_periodo(consultas):
+    [jugador] = consultas.buscar_jugador("Oyarzabal")["datos"]
+
+    respuesta = consultas.eventos(FINAL, jugador=jugador["id"], periodo=2)
+
+    assert respuesta["datos"]
+    assert {(f["jugador_id"], f["periodo"]) for f in respuesta["datos"]} == {
+        (jugador["id"], 2)
+    }
+    assert consultas.eventos(FINAL, jugador=jugador["id"], periodo=1)["datos"] == []
 
 
 def test_la_seleccion_se_pide_por_nombre_o_por_id(consultas):
