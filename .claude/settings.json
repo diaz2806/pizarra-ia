@@ -1,6 +1,7 @@
 {
   "permissions": {
     "allow": [
+      "Bash(python -m pytest *)",
       "Bash(pytest *)",
       "Bash(git status *)",
       "Bash(git diff *)",
@@ -19,7 +20,17 @@
       "Read(./.env)",
       "Read(./.env.*)",
       "Edit(./.claude/settings.json)",
-      "Bash(git push --force *)"
+      "Bash(git push --force *)",
+      "Edit(./data/**)",
+      "Write(./data/**)",
+      "Edit(./docs/adr/0001-*)",
+      "Edit(./docs/adr/0002-*)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git push origin main *)",
+      "Bash(git push origin pre-deploy *)",
+      "Bash(git push origin main)",
+      "Bash(git push origin pre-deploy)"
     ]
   }
 }
