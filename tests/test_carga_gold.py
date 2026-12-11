@@ -118,7 +118,8 @@ def test_valores_de_los_eventos(engine, crudo, final):
             "name"
         )
         assert fila.jugador_id == original.get("player", {}).get("id")
-        assert fila.receptor_id == detalle.get("recipient", {}).get("id")
+        receptor = detalle.get("recipient", detalle.get("replacement", {}))
+        assert fila.receptor_id == receptor.get("id")
         assert fila.xg == detalle.get("statsbomb_xg")
         assert (fila.indice, fila.segundo) == (original["index"], original["second"])
 

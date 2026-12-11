@@ -29,6 +29,8 @@ LLAMADAS = {
     "eventos": {"partido_id": FINAL, "tipo": "Shot"},
     "buscar_jugador": {"nombre": "Oyarzabal"},
     "red_pases": {"partido_id": FINAL, "seleccion": "Spain"},
+    "cambios_tacticos": {"partido_id": FINAL},
+    "alineaciones": {"partido_id": FINAL, "seleccion": "England"},
 }
 
 
@@ -78,10 +80,13 @@ def test_registra_las_herramientas_esperadas(servidor):
     assert all(h.description for h in herramientas)
 
 
-def test_el_resumen_tiene_la_misma_descripcion_que_en_el_analista(servidor):
+@pytest.mark.parametrize(
+    "nombre", ["resumen_partido", "cambios_tacticos", "alineaciones"]
+)
+def test_misma_descripcion_que_en_el_analista(servidor, nombre):
     herramientas = _con_cliente(servidor, lambda c: c.list_tools()).tools
-    [en_mcp] = [h for h in herramientas if h.name == "resumen_partido"]
-    [en_analista] = [h for h in HERRAMIENTAS if h["nombre"] == "resumen_partido"]
+    [en_mcp] = [h for h in herramientas if h.name == nombre]
+    [en_analista] = [h for h in HERRAMIENTAS if h["nombre"] == nombre]
 
     assert en_mcp.description == en_analista["descripcion"]
 
@@ -113,7 +118,14 @@ def test_los_argumentos_llegan_a_la_consulta(servidor):
 
 @pytest.mark.parametrize(
     "nombre",
-    ["resumen_partido", "metricas_partido", "metricas_tramos", "red_pases"],
+    [
+        "resumen_partido",
+        "metricas_partido",
+        "metricas_tramos",
+        "red_pases",
+        "cambios_tacticos",
+        "alineaciones",
+    ],
 )
 def test_una_seleccion_desconocida_es_un_error_que_se_explica(servidor, nombre):
     argumentos = {"partido_id": FINAL, "seleccion": "Narnia"}

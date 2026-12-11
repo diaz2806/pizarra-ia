@@ -18,6 +18,9 @@ from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 from pizarra.gold import metricas, modelo
 from pizarra.metricas.dominio import TRAMOS
 
+# El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
+from pizarra.metricas.formaciones import _presentar as presentar_formacion
+
 MAX_JUGADORES = 25
 ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
 TANDA_DE_PENALTIS = 5  # `periodo` que no forma parte del juego
@@ -30,6 +33,17 @@ DESCRIPCION_RESUMEN = (
     "sustituciones y cambios de sistema (`cambios_de_sistema_partido` suma las dos "
     "selecciones). `periodo` opcional: 1 y 2 son las partes, 3 y 4 la prórroga y 5 "
     "la tanda de penaltis; sin él, todo el partido menos la tanda."
+)
+DESCRIPCION_CAMBIOS = (
+    "Cambios tácticos de un partido en orden de juego (de las dos selecciones, o de "
+    "`seleccion`): minuto, periodo, selección, `formacion` que queda tras el cambio y "
+    "`cambia_dibujo` (falso si la formación es la misma que antes). `evento_id` es el "
+    "que trae la alerta `cambio_sistema`."
+)
+DESCRIPCION_ALINEACIONES = (
+    "Alineación de una selección en un partido: `formacion_inicial`, `titulares` "
+    "(dorsal, nombre, apodo y posición) y `suplentes` que entraron, con su minuto y "
+    "a quién sustituyen (`sustituye_a`)."
 )
 
 
@@ -242,6 +256,120 @@ class Consultas:
             partido_id=partido_id,
             seleccion_id=seleccion_id,
             periodo=periodo,
+        )
+
+    def cambios_tacticos(self, partido_id, seleccion=None):
+        """Un cambio por evento `Tactical Shift` (ver `DESCRIPCION_CAMBIOS`)."""
+        seleccion_id = self._seleccion_id(seleccion)
+        cambio = modelo.cambio_tactico.c
+        once = modelo.alineacion.c
+        # StatsBomb repite el evento en una fila por jugador: de ahí el `distinct`.
+        consulta = (
+            select(
+                cambio.evento_id,
+                cambio.periodo,
+                cambio.minuto,
+                cambio.segundo,
+                cambio.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                cambio.formacion,
+            )
+            .join_from(
+                modelo.cambio_tactico,
+                modelo.seleccion,
+                cambio.seleccion_id == modelo.seleccion.c.id,
+            )
+            .where(cambio.partido_id == partido_id)
+            .distinct()
+            .order_by(cambio.periodo, cambio.minuto, cambio.segundo)
+        )
+        if seleccion_id is not None:
+            consulta = consulta.where(cambio.seleccion_id == seleccion_id)
+        iniciales = select(once.seleccion_id, once.formacion).where(
+            once.partido_id == partido_id
+        )
+        # La formación vigente de cada selección, empezando por la del once.
+        vigente = {
+            fila["seleccion_id"]: fila["formacion"]
+            for fila in self._filas(iniciales)
+        }
+        datos = self._filas(consulta)
+        for fila in datos:
+            del fila["segundo"]  # solo sirve para ordenar
+            anterior = vigente.get(fila["seleccion_id"])
+            vigente[fila["seleccion_id"]] = fila["formacion"]
+            fila["cambia_dibujo"] = fila["formacion"] != anterior
+            fila["formacion"] = presentar_formacion(fila["formacion"])
+        return _respuesta(
+            datos,
+            modelo.cambio_tactico,
+            modelo.alineacion,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+        )
+
+    def alineaciones(self, partido_id, seleccion):
+        """Once inicial y suplentes que entraron (ver `DESCRIPCION_ALINEACIONES`).
+
+        En una `Substitution`, `jugador_id` es quien sale y `receptor_id` quien entra.
+        """
+        seleccion_id = self._seleccion_id(seleccion)
+        if seleccion_id is None:
+            raise ValueError("alineaciones necesita una selección")
+        once = modelo.alineacion.c
+        evento = modelo.evento.c
+        jugador = modelo.jugador
+        titulares = self._filas(
+            select(
+                once.jugador_id,
+                once.dorsal,
+                jugador.c.nombre,
+                jugador.c.apodo,
+                once.posicion,
+                once.formacion,
+            )
+            .join_from(modelo.alineacion, jugador, once.jugador_id == jugador.c.id)
+            .where(once.partido_id == partido_id, once.seleccion_id == seleccion_id)
+            .order_by(once.dorsal, once.jugador_id)
+        )
+        formaciones = [fila.pop("formacion") for fila in titulares]
+
+        entra = jugador.alias("entra")
+        sale = jugador.alias("sale")
+        suplentes = (
+            select(
+                evento.receptor_id.label("jugador_id"),
+                entra.c.nombre,
+                entra.c.apodo,
+                evento.periodo,
+                evento.minuto,
+                sale.c.nombre.label("sustituye_a"),
+            )
+            .select_from(
+                # `outerjoin`: un cambio no desaparece aunque falte quién entra.
+                modelo.evento.outerjoin(
+                    entra, evento.receptor_id == entra.c.id
+                ).outerjoin(sale, evento.jugador_id == sale.c.id)
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.seleccion_id == seleccion_id,
+                evento.tipo == "Substitution",
+            )
+            .order_by(evento.periodo, evento.indice)
+        )
+        return _respuesta(
+            {
+                "formacion_inicial": (
+                    presentar_formacion(formaciones[0]) if formaciones else None
+                ),
+                "titulares": titulares,
+                "suplentes": self._filas(suplentes),
+            },
+            modelo.alineacion,
+            modelo.evento,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
         )
 
     def eventos(
