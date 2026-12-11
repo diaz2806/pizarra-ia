@@ -10,9 +10,11 @@ from mcp import Client
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 
-from pizarra.agentes.analista import HERRAMIENTAS
+from pizarra.agentes.analista import Analista
+from pizarra.agentes.llm import LLMFalso
 from pizarra.consultas import Consultas
 from pizarra.gold import modelo
+from pizarra.herramientas import MAX_EVENTOS, TIPOS_EVENTO
 from pizarra.ingesta import pipeline
 from pizarra.ingesta.bronze import ruta_bronze
 from pizarra.mcp import servidor as modulo
@@ -80,15 +82,41 @@ def test_registra_las_herramientas_esperadas(servidor):
     assert all(h.description for h in herramientas)
 
 
-@pytest.mark.parametrize(
-    "nombre", ["resumen_partido", "cambios_tacticos", "alineaciones"]
-)
-def test_misma_descripcion_que_en_el_analista(servidor, nombre):
-    herramientas = _con_cliente(servidor, lambda c: c.list_tools()).tools
-    [en_mcp] = [h for h in herramientas if h.name == nombre]
-    [en_analista] = [h for h in HERRAMIENTAS if h["nombre"] == nombre]
+def test_mismo_catalogo_que_el_analista(servidor):
+    llm = LLMFalso(["No lo sé."])
+    Analista(llm, None).responder("¿Qué pasó?", FINAL)
+    en_analista = llm.peticiones[0]["herramientas"]
 
-    assert en_mcp.description == en_analista["descripcion"]
+    en_mcp = _con_cliente(servidor, lambda c: c.list_tools()).tools
+
+    assert [(h.name, h.description, h.input_schema) for h in en_mcp] == [
+        (h["nombre"], h["descripcion"], h["parametros"]) for h in en_analista
+    ]
+
+
+def test_cada_parametro_esta_descrito(servidor):
+    for herramienta in _con_cliente(servidor, lambda c: c.list_tools()).tools:
+        esquema = herramienta.input_schema
+        assert esquema["additionalProperties"] is False
+        for nombre, parametro in esquema["properties"].items():
+            assert parametro["description"], (herramienta.name, nombre)
+            if nombre in ("partido_id", "limite"):
+                assert parametro["minimum"] == 1
+            if nombre in ("fase", "tipo"):
+                assert parametro["enum"]
+
+
+def test_el_enum_cubre_los_tipos_de_gold(servidor):
+    ruta = FIXTURES / f"eventos_{FINAL}.json"
+    crudo = json.loads(ruta.read_text(encoding="utf-8"))
+
+    assert {e["type"]["name"].removesuffix("*") for e in crudo} <= set(TIPOS_EVENTO)
+
+
+def test_todas_las_herramientas_son_de_solo_lectura(servidor):
+    for herramienta in _con_cliente(servidor, lambda c: c.list_tools()).tools:
+        assert herramienta.annotations.read_only_hint is True
+        assert herramienta.annotations.open_world_hint is False
 
 
 @pytest.mark.parametrize("nombre", LLAMADAS)
@@ -134,6 +162,56 @@ def test_una_seleccion_desconocida_es_un_error_que_se_explica(servidor, nombre):
 
     assert resultado.is_error
     assert "No existe la selección 'Narnia'" in resultado.content[0].text
+
+
+def _error(servidor, nombre, argumentos):
+    resultado = _con_cliente(servidor, lambda c: c.call_tool(nombre, argumentos))
+    assert resultado.is_error
+    return resultado.content[0].text
+
+
+@pytest.mark.parametrize(
+    "nombre, argumentos, mensaje",
+    [
+        ("partido", {"partido_id": FINAL, "equipo": "Spain"}, "Sobra el argumento"),
+        ("partido", {"partido_id": "la final"}, "`partido_id` debe ser un número"),
+        ("partido", {"partido_id": True}, "`partido_id` debe ser un número"),
+        ("partido", {}, "Falta el argumento `partido_id`"),
+        ("partido", {"partido_id": 123}, "No existe el partido 123"),
+        ("eventos", {"partido_id": 123}, "No existe el partido 123"),
+        ("eventos", {"partido_id": FINAL, "seleccion": "Narnia"}, "No existe la sel"),
+        ("eventos", {"partido_id": FINAL, "limite": 0}, "`limite` debe ser 1 o más"),
+        ("listar_partidos", {"fase": "Cuartos"}, "`fase` no admite 'Cuartos'"),
+        ("buscar_jugador", {"nombre": True}, "`nombre` debe ser un texto"),
+        ("borrar_tabla", {}, "No existe la herramienta `borrar_tabla`"),
+    ],
+)
+def test_los_errores_se_explican(servidor, nombre, argumentos, mensaje):
+    assert mensaje in _error(servidor, nombre, argumentos)
+
+
+def test_una_llamada_sin_argumentos_vale_si_no_hay_obligatorios(servidor):
+    resultado = _con_cliente(servidor, lambda c: c.call_tool("listar_partidos"))
+
+    assert not resultado.is_error
+
+
+def test_un_fallo_inesperado_no_filtra_su_texto():
+    class Rota:
+        def partido(self, partido_id):
+            raise RuntimeError("detalle interno de la conexion")
+
+    texto = _error(modulo.crear_servidor(Rota()), "partido", {"partido_id": FINAL})
+
+    assert "detalle interno" not in texto
+
+
+@pytest.mark.parametrize("limite", [{}, {"limite": 5000}])
+def test_eventos_tiene_el_mismo_tope_que_el_analista(servidor, limite):
+    respuesta = _llamar(servidor, "eventos", {"partido_id": FINAL, **limite})
+
+    assert respuesta["fuente"]["filtros"]["limite"] == MAX_EVENTOS
+    assert len(respuesta["datos"]) == MAX_EVENTOS
 
 
 def test_sin_url_no_arranca(monkeypatch):

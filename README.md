@@ -135,6 +135,10 @@ uvicorn pizarra.api.app:app --reload
 Los endpoints están documentados en http://localhost:8000/docs. El replay lee los eventos de
 Silver de `PIZARRA_DATOS` (por defecto, `data/`). No tiene autenticación: es solo para local.
 
+El informe se genera la primera vez, se guarda en `informes/` y después se sirve desde ahí;
+`GET /api/partidos/{id}/informe?regenerar=true` lo rehace. Las alertas que usa `explicar` se
+guardan en memoria: si vuelves a cargar los datos, reinicia la API.
+
 ## Evaluación
 
 Hace al Analista las 45 preguntas de `eval/regresion/preguntas.yaml` (30 de dato y 15

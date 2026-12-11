@@ -61,8 +61,10 @@ def main(argumentos=None):
     if not url:
         raise SystemExit(f"Define la variable de entorno {VARIABLE_URL}")
     consultas = Consultas(url)
-    if consultas.partido(partido_id)["datos"] is None:
-        raise SystemExit(f"No existe el partido {partido_id} en Gold")
+    try:
+        consultas.partido(partido_id)
+    except ValueError as error:
+        raise SystemExit(f"{error} en Gold") from None
     llm = crear_llm()
     preguntas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
 
