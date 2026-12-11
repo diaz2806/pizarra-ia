@@ -1,33 +1,98 @@
 """Crítico: comprueba que cada cifra de un texto está en los hechos. Sin LLM.
 
 Los hechos son respuestas de `pizarra.consultas` (`datos` y `fuente`). Solo se miran
-los números: no se comprueba a quién o a qué los atribuye el texto, ni las cifras
-escritas con letras, ni se hacen sumas o recuentos sobre los datos.
+los números y de qué selección son: no se comprueba a qué los atribuye el texto, ni
+las cifras escritas con letras, ni se hacen sumas o recuentos sobre los datos.
 
 Una cifra está respaldada si algún valor de `datos`, redondeado a sus decimales,
 la da (5,675 respalda 5,7 y 6). Las formaciones (`4-2-3-1`) se comparan enteras.
+«1.000» se lee como mil (o como decimal, si el valor de los datos los tiene), el
+descuento «90+3'» pide un `minuto` 93 y el año de «Euro 2024» no es una cifra.
+
+Atribución, frase a frase: si la frase nombra una sola selección y la cifra solo está
+en datos de otra, no está respaldada. Quedan fuera los marcadores («2-1») y los
+momentos («46'», «minuto 46»), que son de las dos. Un dato del que no se sabe la
+selección vale para cualquiera.
 """
 
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import NamedTuple
 
 # El guion y los tipográficos que un LLM puede escribir en su lugar.
 GUION = "[-‐‑‒–—−]"
+APOSTROFO = "['’′]"
 
-# Una formación, o un número con decimales (coma o punto), `%` o `'` de minuto.
+# Una formación, un minuto del descuento, o un número con decimales (coma o punto),
+# `%` o `'` de minuto.
 CIFRA = re.compile(
     rf"(?P<formacion>(?<![\d.,])(?<!\d{GUION})\d(?:{GUION}\d){{2,4}}"
     rf"(?!{GUION}?\d|[.,]\d))"
-    r"|(?P<numero>\d+(?:[.,]\d+)?)(?:\s?%|['’′])?"
+    rf"|(?<![\d.,])(?P<descuento>(?:45|90|105|120){APOSTROFO}?\s?\+\s?\d{{1,2}})"
+    rf"(?![.,]?\d){APOSTROFO}?"
+    rf"|(?P<numero>\d+(?:[.,]\d+)?)(?:\s?%|{APOSTROFO})?"
 )
+
+# El nombre del torneo: su año no es un dato.
+TORNEO = re.compile(r"\bEuro(?:copa)?(?:\s+de)?\s+2024(?![.,]?\d)", re.IGNORECASE)
+MILES = re.compile(r"[1-9]\d{0,2}\.\d{3}")
+# «2-1» o «2 a 1», pero no «de 4 a 16».
+MARCADOR = re.compile(
+    rf"(?<![\d.,])(?<!\d{GUION})"
+    rf"(?:\d{{1,2}}\s?{GUION}\s?\d{{1,2}}|(?<!\bde )\d{{1,2}}\sa\s\d{{1,2}})"
+    rf"(?!{GUION}?\d|[.,]\d)"
+)
+FIN_DE_FRASE = re.compile(r"[.!?]+(?=\s|$)|\n")
+
+# Cómo puede nombrar un texto a cada selección (nombre en Gold -> patrón).
+SELECCIONES = {
+    "Albania": r"albania|alban[eé]s(?:es|as?)?",
+    "Austria": r"austria|austr[ií]ac[oa]s?",
+    "Belgium": r"b[eé]lgica|belgas?|belgium",
+    "Croatia": r"croacia|croatas?|croatia",
+    "Czech Republic": r"rep[uú]blica checa|chequia|chec[oa]s?|czech republic",
+    "Denmark": r"dinamarca|dan[eé]s(?:es|as?)?|denmark",
+    "England": r"inglaterra|ingl[eé]s(?:es|as?)?|england",
+    "France": r"francia|franc[eé]s(?:es|as?)?|france",
+    "Georgia": r"georgia|georgian[oa]s?",
+    "Germany": r"alemania|alem[aá]n(?:es|as?)?|germany",
+    "Hungary": r"hungr[ií]a|h[uú]ngar[oa]s?|hungary",
+    "Italy": r"italia|italian[oa]s?|italy",
+    "Netherlands": (
+        r"pa[ií]ses bajos|holanda|(?:neerland|holand)[eé]s(?:es|as?)?|netherlands"
+    ),
+    "Poland": r"polonia|polac[oa]s?|poland",
+    "Portugal": r"portugal|portugu[eé]s(?:es|as?)?",
+    "Romania": r"ruman[ií]a|ruman[oa]s?|romania",
+    "Scotland": r"escocia|escoc[eé]s(?:es|as?)?|scotland",
+    "Serbia": r"serbia|serbi[oa]s?",
+    "Slovakia": r"eslovaquia|eslovac[oa]s?|slovakia",
+    "Slovenia": r"eslovenia|esloven[oa]s?|slovenia",
+    "Spain": r"españa|español(?:es|as?)?|spain",
+    "Switzerland": r"suiz[oa]s?|switzerland",
+    "Turkey": r"turqu[ií]a|turc[oa]s?|turkey",
+    "Ukraine": r"ucrania|ucranian[oa]s?|ukraine",
+}
 
 # Claves cuyo texto contiene cifras. El resto del texto de los datos no respalda nada.
 TEXTOS_CON_CIFRAS = {"tramo", "fecha", "fase"}
 
-# De un evento (filas con `indice`) no se citan, y son tantos valores distintos que
-# respaldarían casi cualquier cifra inventada.
-SOLO_TECNICAS_EN_EVENTOS = {"segundo", "x", "y", "fin_x", "fin_y", "fin_z"}
+# Claves cuyo valor no es de una selección, aunque esté en una fila suya.
+DE_LAS_DOS = TEXTOS_CON_CIFRAS | {"periodo", "cambios_de_sistema_partido"}
+
+# No se citan nunca, y son tantos valores distintos (eventos y posiciones medias de la
+# red de pases) que respaldarían casi cualquier cifra inventada.
+COORDENADAS = {"x", "y", "fin_x", "fin_y", "fin_z"}
+
+
+class Dato(NamedTuple):
+    """Un valor de los hechos que puede respaldar una cifra."""
+
+    valor: object  # `Decimal`, o `str` en las formaciones
+    fuente: dict
+    seleccion: str | None  # nombre en Gold; `None` si no se sabe o es de las dos
+    clave: str | None
 
 
 @dataclass
@@ -41,57 +106,158 @@ class Veredicto:
 
 def verificar(texto, hechos):
     """Revisa las cifras de `texto` contra `hechos`, la lista de respuestas usadas."""
-    numeros, formaciones = [], []  # (valor, fuente)
+    nombres = _nombres_de_selecciones(hechos)
+    numeros, formaciones = [], []  # de `Dato`
     for hecho in hechos:
-        for clave, valor in _valores(hecho["datos"]):
+        fuente = hecho["fuente"]
+        pedida = nombres.get(fuente["filtros"].get("seleccion_id"))
+        for clave, valor, seleccion in _valores(hecho["datos"], nombres, pedida):
             if isinstance(valor, (int, float)):
-                numeros.append((Decimal(str(valor)), hecho["fuente"]))
+                decimal = Decimal(str(valor))
+                if decimal.is_finite():  # un NaN no respalda nada
+                    numeros.append(Dato(decimal, fuente, seleccion, clave))
             elif clave in ("formacion_inicial", "formacion"):
-                formaciones.append((valor, hecho["fuente"]))
+                formaciones.append(Dato(valor, fuente, seleccion, clave))
             elif clave in TEXTOS_CON_CIFRAS:
                 numeros.extend(
-                    (Decimal(n), hecho["fuente"]) for n in re.findall(r"\d+", valor)
+                    Dato(Decimal(n), fuente, None, clave)
+                    for n in re.findall(r"\d+", valor)
                 )
 
+    torneos = [m.span() for m in TORNEO.finditer(texto)]
+    marcadores = [m.span() for m in MARCADOR.finditer(texto)]
     sin_respaldo, respaldadas = [], []
     for encontrada in CIFRA.finditer(texto):
+        if _dentro(encontrada, torneos):
+            continue
         cifra = encontrada.group()
+        de_las_dos = False
         if encontrada["formacion"]:
             escrita = re.sub(GUION, "-", cifra)
-            fuente = next((f for valor, f in formaciones if valor == escrita), None)
+            candidatos = [(0, d) for d in formaciones if d.valor == escrita]
+        elif encontrada["descuento"]:
+            minuto = sum(map(int, re.findall(r"\d+", encontrada["descuento"])))
+            candidatos = [
+                (0, d) for d in numeros if d.clave == "minuto" and d.valor == minuto
+            ]
+            de_las_dos = True
         else:
-            fuente = _fuente_de(encontrada["numero"], numeros)
-        if fuente is None:
+            candidatos = _candidatos(encontrada["numero"], numeros)
+            de_las_dos = _dentro(encontrada, marcadores) or (
+                _es_momento(texto, encontrada)
+                and any(d.clave == "minuto" for _, d in candidatos)
+            )
+
+        nombrada = None if de_las_dos else _unica_seleccion(texto, encontrada, nombres)
+        if nombrada is not None:
+            candidatos = [
+                par for par in candidatos if par[1].seleccion in (None, nombrada)
+            ]
+        if not candidatos:
             sin_respaldo.append(cifra)
         else:
-            respaldadas.append({"cifra": cifra, "fuente": fuente})
+            _, dato = min(candidatos, key=lambda par: par[0])
+            respaldadas.append({"cifra": cifra, "fuente": dato.fuente})
     return Veredicto(not sin_respaldo, sin_respaldo, respaldadas)
 
 
-def _valores(datos, clave=None):
-    """Pares (clave, valor) de las hojas de `datos`, sin identificadores."""
+def _nombres_de_selecciones(hechos):
+    """Id -> nombre de las selecciones que aparecen en los datos."""
+    nombres = {}
+
+    def recorrer(datos):
+        if isinstance(datos, dict):
+            for ident, nombre in (
+                ("seleccion_id", "seleccion"),
+                ("local_id", "local"),
+                ("visitante_id", "visitante"),
+            ):
+                if ident in datos and isinstance(datos.get(nombre), str):
+                    nombres[datos[ident]] = datos[nombre]
+            datos = list(datos.values())
+        if isinstance(datos, list):
+            for elemento in datos:
+                recorrer(elemento)
+
+    for hecho in hechos:
+        recorrer(hecho["datos"])
+    return nombres
+
+
+def _valores(datos, nombres, seleccion, clave=None):
+    """Ternas (clave, valor, selección) de las hojas de `datos`, sin identificadores."""
     if isinstance(datos, dict):
+        if "seleccion_id" in datos:
+            seleccion = nombres.get(datos["seleccion_id"])
+        if isinstance(datos.get("seleccion"), str):
+            seleccion = datos["seleccion"]
         for nombre, valor in datos.items():
             if nombre in ("id", "indice") or nombre.endswith("_id"):
                 continue
-            if "indice" in datos and nombre in SOLO_TECNICAS_EN_EVENTOS:
+            if nombre in COORDENADAS or (nombre == "segundo" and "indice" in datos):
                 continue
-            yield from _valores(valor, nombre)
+            propia = seleccion
+            if nombre in ("goles_local", "goles_visitante"):
+                propia = datos.get(nombre.removeprefix("goles_"))
+            elif nombre in DE_LAS_DOS:
+                propia = None
+            yield from _valores(valor, nombres, propia, nombre)
     elif isinstance(datos, list):
         for elemento in datos:
-            yield from _valores(elemento, clave)
+            yield from _valores(elemento, nombres, seleccion, clave)
     elif datos is not None and not isinstance(datos, bool):
-        yield clave, datos
+        yield clave, datos, seleccion
 
 
-def _fuente_de(numero, numeros):
-    """Fuente del valor más cercano a `numero` dentro del redondeo, o `None`."""
-    cifra = Decimal(numero.replace(",", "."))
+def _candidatos(numero, numeros):
+    """Pares (distancia, dato) de los valores que dan `numero` al redondear."""
+    cercanos = _cercanos(Decimal(numero.replace(",", ".")), numeros)
+    if MILES.fullmatch(numero):
+        # «1.000» es mil; como decimal solo vale contra un valor que los tenga (5.675).
+        cercanos = [par for par in cercanos if par[1].valor % 1]
+        cercanos += _cercanos(Decimal(numero.replace(".", "")), numeros)
+    return cercanos
+
+
+def _cercanos(cifra, numeros):
     # Media unidad del último decimal escrito: 0,05 para «5,7».
     margen = Decimal(5).scaleb(cifra.as_tuple().exponent - 1)
-    cercanos = [
-        (abs(valor - cifra), fuente)
-        for valor, fuente in numeros
-        if abs(valor - cifra) <= margen
+    return [
+        (abs(dato.valor - cifra), dato)
+        for dato in numeros
+        if abs(dato.valor - cifra) <= margen
     ]
-    return min(cercanos, key=lambda par: par[0])[1] if cercanos else None
+
+
+def _dentro(encontrada, intervalos):
+    return any(inicio <= encontrada.start() < fin for inicio, fin in intervalos)
+
+
+def _es_momento(texto, encontrada):
+    """La cifra está escrita como un minuto: «46'», «minuto 46» o «46 minutos»."""
+    antes, despues = texto[: encontrada.start()], texto[encontrada.end() :]
+    return bool(
+        re.search(rf"{APOSTROFO}$", encontrada.group())
+        or re.search(r"\b(?:minuto|min\.)\s*$", antes, re.IGNORECASE)
+        or re.match(r"\s*minutos?\b", despues, re.IGNORECASE)
+    )
+
+
+def _unica_seleccion(texto, encontrada, nombres):
+    """La selección que nombra la frase de la cifra, si nombra solo una."""
+    inicio, fin = 0, len(texto)
+    for corte in FIN_DE_FRASE.finditer(texto):
+        if corte.end() <= encontrada.start():
+            inicio = corte.end()
+        elif corte.start() >= encontrada.end():
+            fin = corte.start()
+            break
+    frase = texto[inicio:fin]
+    # Los nombres que traen los datos y no están en la tabla se buscan tal cual.
+    patrones = {nombre: re.escape(nombre) for nombre in nombres.values()} | SELECCIONES
+    nombradas = [
+        nombre
+        for nombre, patron in patrones.items()
+        if re.search(rf"\b(?:{patron})\b", frase, re.IGNORECASE)
+    ]
+    return nombradas[0] if len(nombradas) == 1 else None

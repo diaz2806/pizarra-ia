@@ -149,3 +149,176 @@ def test_con_las_consultas_de_la_final(consultas):
         "119",
         "3000",
     ]
+
+
+RED_PASES = hecho(
+    {
+        "nodos": [{"jugador_id": 5, "x": 37.2, "y": 12.0, "pases": 64}],
+        "aristas": [{"de_id": 5, "a_id": 6, "pases": 9}],
+    },
+    "gold.red_pases_nodo, gold.red_pases_arista",
+)
+
+
+def test_las_posiciones_medias_de_la_red_de_pases_no_respaldan():
+    veredicto = verificar("España tiró 37 veces y marcó 12.", [RED_PASES])
+
+    assert veredicto.cifras_sin_respaldo == ["37", "12"]
+    assert verificar("Dio 64 pases, 9 al mismo compañero.", [RED_PASES]).ok
+
+
+TOTALES = hecho(
+    [
+        {
+            "seleccion_id": 772,
+            "seleccion": "Spain",
+            "tiros": 16,
+            "cambios_de_sistema_partido": 3,
+            "goles": 2,
+        },
+        {
+            "seleccion_id": 768,
+            "seleccion": "England",
+            "tiros": 9,
+            "cambios_de_sistema_partido": 3,
+            "goles": 1,
+        },
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "España hizo 16 tiros.",
+        "Inglaterra hizo 9 tiros.",
+        "Los ingleses hicieron 9 tiros.",
+        # Dos selecciones o ninguna: no se sabe de quién es la cifra.
+        "Inglaterra sufrió ante España, que hizo 16 tiros.",
+        "Inglaterra sufrió los 16 tiros españoles.",
+        "Hubo 16 tiros.",
+        # Cada frase por separado.
+        "España hizo 16 tiros. Inglaterra, 9.",
+        # El marcador y los totales del partido son de las dos.
+        "España ganó 2-1.",
+        "Ganó España 2 a 1.",
+        "Inglaterra cayó por un marcador de 2-1.",
+        "Inglaterra vivió un partido con 3 cambios de sistema.",
+    ],
+)
+def test_atribucion_correcta(texto):
+    veredicto = verificar(texto, [TOTALES])
+
+    assert veredicto.ok, veredicto.cifras_sin_respaldo
+
+
+@pytest.mark.parametrize(
+    ("texto", "cifra"),
+    [
+        ("Inglaterra hizo 16 tiros.", "16"),
+        ("España hizo 9 tiros.", "9"),
+        ("Los ingleses hicieron 16 tiros.", "16"),
+        ("Inglaterra pasó de 9 a 16 tiros.", "16"),
+        ("España dominó.\nInglaterra hizo 16 tiros", "16"),
+    ],
+)
+def test_atribucion_cruzada(texto, cifra):
+    assert verificar(texto, [TOTALES]).cifras_sin_respaldo == [cifra]
+
+
+def test_atribucion_con_los_goles_del_partido_y_las_formaciones():
+    partido = hecho(
+        {
+            "local_id": 772,
+            "visitante_id": 768,
+            "local": "Spain",
+            "visitante": "England",
+            "goles_local": 2,
+            "goles_visitante": 1,
+        }
+    )
+    # La selección de una alineación solo está en los filtros de su fuente.
+    once = hecho({"formacion_inicial": "4-3-3"})
+    once["fuente"]["filtros"]["seleccion_id"] = 772
+
+    assert verificar("España marcó 2 goles.", [partido]).ok
+    assert not verificar("Inglaterra marcó 2 goles.", [partido]).ok
+    assert verificar("España salió con un 4-3-3.", [partido, once]).ok
+    assert not verificar("Inglaterra salió con un 4-3-3.", [partido, once]).ok
+
+
+def test_los_momentos_no_se_atribuyen():
+    gol = hecho([{"indice": 1, "seleccion": "Spain", "minuto": 46}])
+
+    assert verificar("Inglaterra encajó en el 46'.", [gol]).ok
+    assert verificar("Inglaterra encajó en el minuto 46.", [gol]).ok
+    assert not verificar("Inglaterra hizo 46 tiros.", [gol]).ok
+
+
+@pytest.mark.parametrize(
+    "torneo", ["Euro 2024", "Eurocopa 2024", "Eurocopa de 2024", "EURO 2024"]
+)
+def test_el_anio_del_torneo_no_es_una_cifra(torneo):
+    veredicto = verificar(f"Fue la final de la {torneo}.", [])
+
+    assert veredicto.ok
+    assert veredicto.cifras_respaldadas == []
+
+
+def test_un_2024_suelto_sigue_necesitando_respaldo():
+    veredicto = verificar("Dio 2024 pases en la Euro.", [])
+
+    assert veredicto.cifras_sin_respaldo == ["2024"]
+
+
+@pytest.mark.parametrize("minuto", ["90+3'", "90'+3'", "90 + 3", "90+3"])
+def test_el_descuento_se_respalda_con_su_minuto(minuto):
+    veredicto = verificar(f"Marcó en el {minuto}.", [hecho([{"minuto": 93}])])
+
+    assert veredicto.ok, veredicto.cifras_sin_respaldo
+    assert [c["cifra"] for c in veredicto.cifras_respaldadas] == [minuto]
+
+
+@pytest.mark.parametrize(
+    "datos",
+    [[{"minuto": 90}, {"minuto": 3}], [{"minuto": 94}], [{"pases": 93}]],
+)
+def test_el_descuento_sin_su_minuto_no_vale(datos):
+    veredicto = verificar("Marcó en el 90+3'.", [hecho(datos)])
+
+    assert veredicto.cifras_sin_respaldo == ["90+3'"]
+
+
+def test_los_miles_con_punto():
+    assert verificar("Dieron 1.000 pases.", [hecho([{"pases": 1000}])]).ok
+    # Mil no es uno, ni se redondea más que cualquier otro entero.
+    for pases in (1, 1001):
+        veredicto = verificar("Dieron 1.000 pases.", [hecho([{"pases": pases}])])
+        assert veredicto.cifras_sin_respaldo == ["1.000"]
+    # Tres decimales copiados de los datos siguen valiendo.
+    assert verificar("PPDA de 5.675.", [METRICAS]).ok
+
+
+@pytest.mark.parametrize("valor", [float("nan"), float("inf")])
+def test_un_valor_no_finito_se_ignora(valor):
+    hechos = [hecho([{"ppda": valor, "tiros": 6}])]
+
+    assert verificar("Hizo 6 tiros.", hechos).ok
+    assert verificar("PPDA de 1.000.", hechos).cifras_sin_respaldo == ["1.000"]
+
+
+def test_una_formacion_que_no_esta_en_los_cambios_no_vale(consultas):
+    cambios = consultas.cambios_tacticos(FINAL, "England")
+
+    veredicto = verificar("Pasó a un 3-5-2.", [cambios])
+
+    assert veredicto.cifras_sin_respaldo == ["3-5-2"]
+
+
+def test_atribucion_con_las_consultas_de_la_final(consultas):
+    resumen = consultas.resumen_partido(FINAL)
+    tiros = {fila["seleccion"]: fila["tiros"] for fila in resumen["datos"]}
+    assert tiros["Spain"] != tiros["England"]
+
+    assert verificar(f"España hizo {tiros['Spain']} tiros.", [resumen]).ok
+    assert not verificar(f"Inglaterra hizo {tiros['Spain']} tiros.", [resumen]).ok
