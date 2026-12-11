@@ -42,7 +42,10 @@ def _poner(fila, clave, valor):
 def _aplanar(evento):
     fila = {}
     for clave, valor in evento.items():
-        if clave == "tactics":  # va en `alineacion` y `cambio_tactico`
+        if clave == "tactics":
+            # Los jugadores van en `alineacion` y `cambio_tactico`; aquí solo queda
+            # la formación, que el Observador necesita en el flujo de eventos.
+            fila["tactics_formation"] = valor["formation"]
             continue
         if isinstance(valor, dict) and "name" not in valor:
             # Detalle propio del tipo (`pass`, `shot`, `duel`…).
@@ -73,6 +76,8 @@ def eventos_silver(json_eventos):
     for columna in eventos.columns:
         if columna.endswith("_id") and pd.api.types.is_float_dtype(eventos[columna]):
             eventos[columna] = eventos[columna].astype("Int64")
+    if "tactics_formation" in eventos:
+        eventos["tactics_formation"] = eventos["tactics_formation"].astype("Int64")
 
     return ESQUEMA_EVENTOS.validate(eventos)
 

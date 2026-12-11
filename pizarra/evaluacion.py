@@ -8,50 +8,65 @@ Los datos de evaluación están en `eval/`:
   prompts maliciosos con el comportamiento esperado.
 """
 
+from pizarra.agentes.observador import tarjeta_de_expulsion
 from pizarra.metricas.dominio import TRAMOS
 from pizarra.replay.fuente import ORDEN
 
-# xG a partir del cual un tiro que no es gol se propone como momento clave.
-XG_OCASION = 0.2
+# xG a partir del cual un tiro que no es gol se propone como momento clave. Es más
+# bajo que el del Observador a propósito (ADR 0003).
+XG_MOMENTO_OCASION = 0.2
 
 
 def momentos_borrador(eventos):
     """Momentos clave propuestos a partir de los eventos Silver de un partido.
 
-    - `gol`: tiro con `shot_outcome == 'Goal'`.
-    - `ocasion`: cualquier otro tiro con xG >= 0,2. El Observador no tiene ninguna
-      alerta de este tipo.
-    - `cambio_sistema`: evento `Tactical Shift`.
+    - `gol`: tiro con `shot_outcome == 'Goal'` o evento `Own Goal For`.
+    - `penalti`: tiro con `shot_type == 'Penalty'`, además de su `gol` u `ocasion`.
+    - `ocasion`: tiro que no es gol con xG >= 0,2.
+    - `expulsion`: roja o segunda amarilla.
+    - `cambio_sistema`: `Tactical Shift` que cambia la formación de la selección.
 
     La tanda de penaltis no se cuenta. Devuelve una lista en orden de juego.
     """
     juego = eventos[eventos["period"].isin(TRAMOS)].sort_values(ORDEN)
+    formaciones = {}  # selección -> última formación conocida
     momentos = []
     for evento in juego.to_dict("records"):
-        if evento["tipo"] == "Tactical Shift":
-            tipo = "cambio_sistema"
-            descripcion = f"{evento['team']} cambia de sistema"
-        elif evento["tipo"] != "Shot":
-            continue
-        elif evento["shot_outcome"] == "Goal":
-            tipo = "gol"
-            descripcion = f"Gol de {evento['player']}"
-        elif evento["shot_statsbomb_xg"] >= XG_OCASION:
-            tipo = "ocasion"
-            descripcion = (
-                f"Tiro de {evento['player']} (xG {evento['shot_statsbomb_xg']:.2f})"
-            )
-        else:
-            continue
-        momentos.append(
+        seleccion = evento["team"]
+        hallados = []  # (tipo, descripción)
+        if evento["tipo"] in ("Starting XI", "Tactical Shift"):
+            anterior = formaciones.get(seleccion)
+            formaciones[seleccion] = evento["tactics_formation"]
+            if (
+                evento["tipo"] == "Tactical Shift"
+                and anterior is not None
+                and anterior != evento["tactics_formation"]
+            ):
+                hallados.append(("cambio_sistema", f"{seleccion} cambia de sistema"))
+        elif evento["tipo"] == "Own Goal For":
+            hallados.append(("gol", f"Autogol a favor de {seleccion}"))
+        elif tarjeta_de_expulsion(evento):
+            hallados.append(("expulsion", f"Expulsión de {evento['player']}"))
+        elif evento["tipo"] == "Shot":
+            if evento.get("shot_type") == "Penalty":
+                hallados.append(("penalti", f"Penalti de {evento['player']}"))
+            if evento["shot_outcome"] == "Goal":
+                hallados.append(("gol", f"Gol de {evento['player']}"))
+            elif evento["shot_statsbomb_xg"] >= XG_MOMENTO_OCASION:
+                xg = evento["shot_statsbomb_xg"]
+                hallados.append(
+                    ("ocasion", f"Tiro de {evento['player']} (xG {xg:.2f})")
+                )
+        momentos += [
             {
                 "minuto": int(evento["minute"]),
                 "segundo": int(evento["second"]),
                 "tipo": tipo,
-                "seleccion": evento["team"],
+                "seleccion": seleccion,
                 "descripcion": descripcion,
             }
-        )
+            for tipo, descripcion in hallados
+        ]
     return momentos
 
 
