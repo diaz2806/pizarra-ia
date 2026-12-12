@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { api, type Partido, type Respuesta } from '../../api'
 import { nombreSeleccion } from '../../estilos/selecciones'
 import Camiseta from '../Camiseta/Camiseta'
 import Sello from '../Vestuario/Sello'
 import estilos from './Pregunta.module.css'
+
+/** Mínimo de caracteres que acepta la API (se repite aquí para avisar antes de enviar). */
+export const MINIMO_PREGUNTA = 3
 
 type Estado = 'trabajando' | 'error' | 'lista'
 interface Turno {
@@ -28,7 +31,12 @@ export function propuestas(partido: Partido): string[] {
 export default function Pregunta({ partido }: { partido: Partido }) {
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [texto, setTexto] = useState('')
+  const [error, setError] = useState('')
+  const [anuncio, setAnuncio] = useState('')
   const registro = useRef<HTMLOListElement>(null)
+  const campo = useRef<HTMLInputElement>(null)
+  const idCampo = useId()
+  const idError = useId()
   const ocupado = turnos.some((turno) => turno.estado === 'trabajando')
 
   // Cada turno nuevo o respondido se deja a la vista.
@@ -39,7 +47,14 @@ export default function Pregunta({ partido }: { partido: Partido }) {
 
   async function preguntar(pregunta: string) {
     const limpia = pregunta.trim()
-    if (!limpia || ocupado) return
+    if (ocupado) return
+    if (limpia.length < MINIMO_PREGUNTA) {
+      setError(`Escribe al menos ${MINIMO_PREGUNTA} caracteres para preguntar.`)
+      campo.current?.focus()
+      return
+    }
+    setError('')
+    setAnuncio('El Analista está mirando los datos.')
     const id = turnos.length
     setTurnos((previos) => [...previos, { id, pregunta: limpia, estado: 'trabajando' }])
     setTexto('')
@@ -50,10 +65,18 @@ export default function Pregunta({ partido }: { partido: Partido }) {
       final = { estado: 'error' }
     }
     setTurnos((previos) => previos.map((turno) => (turno.id === id ? { ...turno, ...final } : turno)))
+    // Un único anuncio por respuesta: el registro no es una región viva.
+    setAnuncio(
+      final.estado === 'lista' && final.respuesta
+        ? `Respuesta del Analista, ${final.respuesta.verificada ? 'verificada' : 'sin verificar'}: ${final.respuesta.texto}`
+        : 'No se ha podido obtener la respuesta.',
+    )
   }
 
   function enviar(evento: FormEvent) {
     evento.preventDefault()
+    // El foco vuelve al campo para poder seguir preguntando.
+    campo.current?.focus()
     void preguntar(texto)
   }
 
@@ -76,7 +99,7 @@ export default function Pregunta({ partido }: { partido: Partido }) {
         ))}
       </ul>
 
-      <ol className={estilos.registro} ref={registro} aria-live="polite" aria-label="Conversación">
+      <ol className={estilos.registro} ref={registro} aria-label="Conversación">
         {turnos.map((turno) => (
           <li key={turno.id} className={estilos.turno}>
             <p className={estilos.tuya}>{turno.pregunta}</p>
@@ -105,21 +128,43 @@ export default function Pregunta({ partido }: { partido: Partido }) {
         ))}
       </ol>
       {turnos.length === 0 && (
-        <p className="sub">Aún no has preguntado nada. Elige una propuesta o escribe tu pregunta.</p>
+        <p className={estilos.vacio}>
+          Aún no has preguntado nada. Elige una propuesta o escribe tu pregunta: el Analista responde con
+          datos del partido y el Crítico comprueba cada cifra antes de darla por buena.
+        </p>
       )}
+      <p role="status" className="solo-lectores">
+        {anuncio}
+      </p>
 
-      <form className={estilos.formulario} onSubmit={enviar}>
-        <input
-          type="text"
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          maxLength={300}
-          aria-label="Tu pregunta sobre el partido"
-          placeholder="Escribe tu pregunta"
-        />
-        <button type="submit" aria-disabled={ocupado || !texto.trim()}>
-          Preguntar
-        </button>
+      <form className={estilos.formulario} onSubmit={enviar} noValidate>
+        <label htmlFor={idCampo} className={estilos.etiqueta}>
+          Tu pregunta sobre el partido
+        </label>
+        <div className={estilos.fila}>
+          <input
+            id={idCampo}
+            ref={campo}
+            type="text"
+            value={texto}
+            onChange={(e) => {
+              setTexto(e.target.value)
+              if (error) setError('')
+            }}
+            maxLength={300}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? idError : undefined}
+            placeholder="Escribe tu pregunta"
+          />
+          <button type="submit" aria-disabled={ocupado}>
+            {ocupado ? 'Preguntando…' : 'Preguntar'}
+          </button>
+        </div>
+        {error && (
+          <p id={idError} role="alert" className={estilos.error}>
+            {error}
+          </p>
+        )}
       </form>
     </>
   )
