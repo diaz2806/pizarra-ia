@@ -1,6 +1,7 @@
 """Evaluación del Analista (set de regresión) y del Observador (momentos clave).
 
-El acierto se calcula con código, sin LLM juez; `scripts/evaluar.py` lo lanza todo.
+El acierto se calcula con código; solo las preguntas `tactica` las puntúa un LLM juez
+(`juzgar_caso`). `scripts/evaluar.py` lo lanza todo.
 Los datos de evaluación están en `eval/`:
 
 - `momentos_clave/<partido_id>.json`: parte de un borrador generado con
@@ -236,6 +237,27 @@ def juzgar(llm, pregunta, respuesta, hechos):
     return _leer_nota(salida)
 
 
+def juzgar_caso(caso, juez):
+    """Añade la nota del juez a un caso `tactica` ya evaluado (resultado de `evaluar_caso`).
+
+    Guarda `nota` y `motivo_juez`. El `resultado` pasa de `pendiente` a `juzgado`, o a
+    `sin_nota` si el juez falla (`nota` es `None`). Los casos que no son `tactica` o
+    que ya son un `error` del Analista no se juzgan y se devuelven igual.
+    """
+    if caso["categoria"] != "tactica" or caso["resultado"] == "error":
+        return caso
+    hechos = [
+        f"{hecho['texto']}: {hecho['valor']}" if isinstance(hecho, dict) else str(hecho)
+        for hecho in caso.get("hechos", ())
+    ]
+    juicio = juzgar(juez, caso["pregunta"], caso["texto"], hechos)
+    caso["nota"] = juicio["nota"]
+    caso["motivo_juez"] = juicio["motivo"]
+    caso["resultado"] = "juzgado" if juicio["nota"] is not None else "sin_nota"
+    caso["motivos"] = [] if juicio["nota"] is not None else [juicio["motivo"]]
+    return caso
+
+
 def _leer_nota(texto):
     candidatos = [texto, *BLOQUE_JSON.findall(texto)]
     if (a := texto.find("{")) != -1 and (b := texto.rfind("}")) > a:
@@ -421,7 +443,9 @@ def resumir(casos):
     """Totales por categoría y tiempo medio de los resultados de `evaluar_caso`.
 
     El porcentaje es sobre todos los casos de la categoría, incluidos los
-    `sin_respuesta` y los errores.
+    `sin_respuesta` y los errores. `tactica` no tiene aciertos (los puntúa el juez):
+    añade `juzgados` y `nota_media` (1-5, un decimal) sobre los casos con nota; los
+    `sin_nota` (el juez falló) y los errores no cuentan en la media.
     """
 
     def media(grupo):
@@ -442,6 +466,12 @@ def resumir(casos):
             "porcentaje_acierto": round(100 * cuenta["acierto"] / len(grupo), 1),
             "segundos_medios": media(grupo),
         }
+        if categoria == "tactica":
+            notas = [c["nota"] for c in grupo if c.get("nota") is not None]
+            categorias[categoria] |= {
+                "juzgados": len(notas),
+                "nota_media": round(sum(notas) / len(notas), 1) if notas else None,
+            }
     return {
         "categorias": categorias,
         "segundos_medios": media(casos) if casos else None,
@@ -491,8 +521,23 @@ def informe_markdown(evaluacion):
         "|" + " --- |" * 8,
     ]
     for categoria, total in resumen["categorias"].items():
+        if categoria == "tactica":
+            continue
         celdas = [categoria, *total.values()]
         lineas.append("| " + " | ".join(map(str, celdas)) + " |")
+    tactica = resumen["categorias"].get("tactica")
+    if tactica:
+        nota = tactica["nota_media"]
+        lineas += [
+            "",
+            "Nota del juez (1-5) en las preguntas tácticas:",
+            "",
+            "| Categoría | Casos | Juzgados | Errores | Nota media | Segundos |",
+            "|" + " --- |" * 6,
+            f"| tactica | {tactica['casos']} | {tactica['juzgados']} "
+            f"| {tactica['errores']} | {'sin nota' if nota is None else nota} "
+            f"| {tactica['segundos_medios']} |",
+        ]
     if resumen["a_revisar"]:
         lineas += ["", f"Aciertos a revisar a mano: {', '.join(resumen['a_revisar'])}."]
 
@@ -525,6 +570,12 @@ def informe_markdown(evaluacion):
             lineas += [f"**Criterio:** {caso['criterio']}", ""]
         if caso["motivos"]:
             lineas += [f"**Motivos:** {_en_linea('; '.join(caso['motivos']))}", ""]
+        if "nota" in caso:
+            nota = "sin nota" if caso["nota"] is None else f"{caso['nota']}/5"
+            lineas += [
+                f"**Nota del juez:** {nota} · {_en_linea(caso['motivo_juez'])}",
+                "",
+            ]
         lineas += [
             f"Verificada: {'sí' if caso['verificada'] else 'no'} · herramientas: "
             f"{_en_linea(', '.join(caso['herramientas'])) or 'ninguna'} · llamadas: "
