@@ -80,7 +80,7 @@
 
 .error {
   flex-basis: 100%;
-  color: var(--roja);
+  color: var(--roja-texto);
   font-size: 14px;
   text-align: center;
 }
