@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { api, type Consulta, type Partido as DatosPartido } from '../../api'
@@ -17,6 +17,12 @@ import estilos from './Partido.module.css'
 // En móvil se ve una cada vez; en pantallas mayores, todas.
 const PESTANAS = ['Directo', 'Vestuario', 'Datos', 'Pregunta'] as const
 type Pestana = (typeof PESTANAS)[number]
+const PANELES: Record<Pestana, string> = {
+  Directo: 'panel-campo panel-momentum',
+  Vestuario: 'panel-vestuario',
+  Datos: 'panel-datos',
+  Pregunta: 'panel-pregunta',
+}
 
 export default function Partido() {
   const id = Number(useParams().id)
@@ -65,8 +71,35 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
     <Hueco texto="Cargando las métricas…" />
   )
 
-  const zona = (nombre: string, de: Pestana) =>
-    `panel ${nombre} ${pestana === de ? '' : estilos.oculta}`
+  const zona = (nombre: string, de: Pestana, panel = true) =>
+    `${panel ? 'panel ' : ''}${nombre} ${pestana === de ? '' : estilos.oculta}`
+  // Cada panel enlaza con su pestaña; Directo tiene dos (campo y momentum).
+  const panelDe = (id: string, de: Pestana) => ({
+    id: `panel-${id}`,
+    role: 'tabpanel' as const,
+    'aria-labelledby': `pestana-${de}`,
+  })
+
+  const botones = useRef<Record<string, HTMLButtonElement | null>>({})
+  // Flechas, Inicio y Fin: la pestaña activa es la única en el orden de tabulación.
+  const alTeclear = (evento: KeyboardEvent, i: number) => {
+    const ultimo = PESTANAS.length - 1
+    const destino =
+      evento.key === 'ArrowRight'
+        ? (i + 1) % PESTANAS.length
+        : evento.key === 'ArrowLeft'
+          ? (i + ultimo) % PESTANAS.length
+          : evento.key === 'Home'
+            ? 0
+            : evento.key === 'End'
+              ? ultimo
+              : -1
+    if (destino < 0) return
+    evento.preventDefault()
+    const nombre = PESTANAS[destino]!
+    setPestana(nombre)
+    botones.current[nombre]?.focus()
+  }
 
   return (
     <>
@@ -74,10 +107,13 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
       <Controles replay={replay} />
 
       <main className={estilos.rejilla}>
-        <section className={zona(estilos.campo!, 'Directo')}>
+        <section className={zona(estilos.campo!, 'Directo')} {...panelDe('campo', 'Directo')}>
           <Campo partido={partido.datos} replay={replay} />
         </section>
-        <section className={zona(estilos.momentum!, 'Directo')}>
+        <section
+          className={zona(estilos.momentum!, 'Directo')}
+          {...panelDe('momentum', 'Directo')}
+        >
           {metricas ? (
             <Momentum partido={partido.datos} tramos={metricas.tramos} replay={replay} />
           ) : (
@@ -87,12 +123,13 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
             </>
           )}
         </section>
-        <Vestuario
-          partidoId={partido.datos.id}
-          replay={replay}
-          className={zona(estilos.vestuario!, 'Vestuario')}
-        />
-        <section className={zona(estilos.caraACara!, 'Datos')}>
+        <div
+          className={zona(estilos.vestuario!, 'Vestuario', false)}
+          {...panelDe('vestuario', 'Vestuario')}
+        >
+          <Vestuario partidoId={partido.datos.id} replay={replay} className="panel" />
+        </div>
+        <section className={zona(estilos.caraACara!, 'Datos')} {...panelDe('datos', 'Datos')}>
           {metricas ? (
             <CaraACara partido={partido.datos} metricas={metricas} />
           ) : (
@@ -105,23 +142,34 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
             Leer el informe del partido
           </Link>
         </section>
-        <section className={zona(estilos.pregunta!, 'Pregunta')}>
+        <section
+          className={zona(estilos.pregunta!, 'Pregunta')}
+          {...panelDe('pregunta', 'Pregunta')}
+        >
           <Pregunta partido={partido.datos} />
         </section>
       </main>
 
-      <nav className={estilos.pestanas} aria-label="Secciones">
-        {PESTANAS.map((nombre) => (
+      <div className={estilos.pestanas} role="tablist" aria-label="Secciones">
+        {PESTANAS.map((nombre, i) => (
           <button
             key={nombre}
+            ref={(el) => {
+              botones.current[nombre] = el
+            }}
+            id={`pestana-${nombre}`}
             type="button"
-            aria-current={pestana === nombre ? 'true' : undefined}
+            role="tab"
+            aria-selected={pestana === nombre}
+            aria-controls={PANELES[nombre]}
+            tabIndex={pestana === nombre ? 0 : -1}
             onClick={() => setPestana(nombre)}
+            onKeyDown={(evento) => alTeclear(evento, i)}
           >
             {nombre}
           </button>
         ))}
-      </nav>
+      </div>
     </>
   )
 }
