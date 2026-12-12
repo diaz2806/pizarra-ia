@@ -11,7 +11,8 @@
   --cesped: #2e7d4f;
   --cesped-claro: #358c59;
   --amarilla: #f5c518;
-  --roja: #e5484d;
+  --roja: #e5484d; /* bordes y rellenos; no para texto */
+  --roja-texto: #ff8a8e; /* la roja, aclarada para texto (≥ 4,5:1 sobre las gradas) */
   --zorro: #f07a2b; /* solo la marca TacticFox */
   --arbitro: #15181c; /* camiseta del Crítico, del prototipo */
 
