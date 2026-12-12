@@ -15,9 +15,14 @@
   text-decoration: none;
 }
 
-.marca svg {
-  width: 26px;
-  height: 26px;
+.logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.fox {
+  color: var(--zorro);
 }
 
 @media (max-width: 480px) {

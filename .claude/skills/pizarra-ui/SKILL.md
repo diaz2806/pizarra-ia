@@ -13,6 +13,25 @@ The Athletic, Opta Analyst), no un panel de administración ni una pizarra que l
 La referencia visual aprobada es `docs/diseno/prototipo-partido.html`. Ábrela antes de empezar y,
 si algo de esta skill y el prototipo no coinciden, manda el prototipo y avisa en el PR.
 
+## Marca: TacticFox
+
+La app se llama **TacticFox** (el repo y el paquete siguen siendo `pizarra-ia` y `pizarra`).
+
+- **Logo:** la ilustración del zorro con prismáticos que eligió Alberto
+  (`docs/diseno/marca/tacticfox-original.jpg`). No se redibuja, no se simplifica y no se le
+  añade texto: es la imagen tal cual en todos los tamaños.
+  - `app/public/tacticfox-logo.jpg` (768 px): splash.
+  - `app/public/tacticfox-logo-128.png`: cabecera, a 32 px con esquinas de 8 px.
+  - `app/public/favicon-32.png` y `apple-touch-icon.png`: favicon e icono de móvil.
+- **Nombre:** «Tactic» en `--cal` y «Fox» en `--zorro`, en Barlow Condensed 700. La imagen no
+  lleva el nombre; el nombre siempre lo escribe la app al lado o debajo.
+- **Splash** (`app/src/componentes/Splash/`): al entrar, el logo en grande con el nombre y el
+  lema «El partido, explicado con datos»; se desvanece solo a los ~2 s, o antes al pulsar.
+  Una vez por sesión, y nunca en las capturas automáticas (`navigator.webdriver`).
+- **`--zorro: #F07A2B`** es el color de la marca y se usa solo en el nombre. En la interfaz el
+  énfasis sigue siendo `--amarilla` (aviso del Observador).
+- El zorro es la marca de la app, no un personaje: los agentes siguen siendo las camisetas.
+
 ## Para quién y para qué
 
 - Público: aficionado que entiende de fútbol y quiere saber **por qué** pasó algo, no solo qué pasó.
@@ -37,6 +56,7 @@ Defínelos una vez en `app/src/estilos/tokens.css` y no escribas colores sueltos
 | `--cesped` | `#2E7D4F` / `--cesped-claro` `#358C59` | campo (franjas de corte) y estado «verificado» |
 | `--amarilla` | `#F5C518` | **único color de énfasis**: alertas, gol, elemento activo |
 | `--roja` | `#E5484D` | «sin verificar», errores |
+| `--zorro` | `#F07A2B` | solo la marca (logotipo y mascota) |
 
 - Los colores de tarjeta tienen significado futbolero: **amarilla = aviso del Observador**,
   **roja = el Crítico no lo valida**, **césped = verificado**. No los uses para decorar.

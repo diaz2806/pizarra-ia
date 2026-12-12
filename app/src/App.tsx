@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { usaMocks } from './api'
 import Cabecera from './componentes/Cabecera/Cabecera'
+import Splash from './componentes/Splash/Splash'
 import Camisetas from './paginas/Camisetas/Camisetas'
 import Inicio from './paginas/Inicio/Inicio'
 import Informe from './paginas/Informe/Informe'
@@ -14,6 +15,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <Splash />
       <Cabecera />
       <Routes>
         <Route path="/" element={<Inicio />} />

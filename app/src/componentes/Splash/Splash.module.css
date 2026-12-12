@@ -1,0 +1,61 @@
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--estadio);
+  cursor: pointer;
+  transition: opacity 450ms ease;
+}
+
+.saliendo {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.logo {
+  width: min(56vmin, 380px);
+  height: auto;
+  border-radius: 28px;
+  animation: entrada 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.nombre {
+  margin-top: 14px;
+  font: 700 clamp(40px, 8vmin, 64px) / 1 var(--cond);
+  color: var(--cal);
+  animation: entrada 600ms 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.nombre span {
+  color: var(--zorro);
+}
+
+.lema {
+  font-size: 16px;
+  color: var(--cal-tenue);
+  animation: entrada 600ms 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes entrada {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    transition: none;
+  }
+
+  .logo,
+  .nombre,
+  .lema {
+    animation: none;
+  }
+}
