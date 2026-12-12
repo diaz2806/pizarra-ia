@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { api, type Partido } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
+import Hueco from '../../componentes/Hueco/Hueco'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
@@ -84,13 +85,35 @@ function FilaGrupo({ partido }: { partido: Partido }) {
 }
 
 export default function Inicio() {
-  const { datos: consulta, error } = useConsulta(() => api.partidos(), 'partidos')
+  const { datos: consulta, error, reintentar } = useConsulta(() => api.partidos(), 'partidos')
 
   if (error)
-    return <main className="aviso">No se han podido cargar los partidos. {error}. Recarga la página.</main>
-  if (!consulta) return <main className="aviso">Cargando los partidos…</main>
+    return (
+      <main>
+        <h1 className="solo-lectores">Elige un partido</h1>
+        <Hueco
+          estado="error"
+          texto={`No se han podido cargar los partidos. ${error}.`}
+          alReintentar={reintentar}
+        />
+      </main>
+    )
+  if (!consulta)
+    return (
+      <main>
+        <h1 className="solo-lectores">Elige un partido</h1>
+        <Hueco texto="Cargando los partidos…" />
+      </main>
+    )
 
   const partidos = consulta.datos
+  if (partidos.length === 0)
+    return (
+      <main>
+        <h1 className="solo-lectores">Elige un partido</h1>
+        <Hueco estado="vacio" texto="Todavía no hay partidos cargados." />
+      </main>
+    )
   const cuadro = montarCuadro(partidos)
   const grupos = partidos.filter((partido) => partido.fase === 'Group Stage')
 

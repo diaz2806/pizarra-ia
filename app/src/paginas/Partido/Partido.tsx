@@ -20,16 +20,28 @@ type Pestana = (typeof PESTANAS)[number]
 
 export default function Partido() {
   const id = Number(useParams().id)
-  const { datos: partido, error } = useConsulta(() => api.partido(id), id)
+  const { datos: partido, error, reintentar } = useConsulta(() => api.partido(id), id)
 
   if (error)
     return (
-      <main className="aviso">
-        <p>No se ha podido cargar el partido. {error}.</p>
-        <Link to="/">Elegir otro partido</Link>
+      <main>
+        <h1 className="solo-lectores">Partido</h1>
+        <Hueco
+          estado="error"
+          texto={`No se ha podido cargar el partido. ${error}.`}
+          alReintentar={reintentar}
+        >
+          <Link to="/">Elegir otro partido</Link>
+        </Hueco>
       </main>
     )
-  if (!partido) return <main className="aviso">Cargando el partido…</main>
+  if (!partido)
+    return (
+      <main>
+        <h1 className="solo-lectores">Partido</h1>
+        <Hueco texto="Cargando el partido…" />
+      </main>
+    )
 
   // La clave reinicia el replay al cambiar de partido.
   return <Centro key={id} partido={partido} />
@@ -38,9 +50,19 @@ export default function Partido() {
 function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
   const [pestana, setPestana] = useState<Pestana>('Directo')
   const replay = useReplay(partido.datos.id)
-  const { datos: metricas, error: errorMetricas } = useConsulta(
-    () => api.metricas(partido.datos.id),
-    partido.datos.id,
+  const {
+    datos: metricas,
+    error: errorMetricas,
+    reintentar,
+  } = useConsulta(() => api.metricas(partido.datos.id), partido.datos.id)
+  const huecoMetricas = errorMetricas ? (
+    <Hueco
+      estado="error"
+      texto={`No se han podido cargar las métricas. ${errorMetricas}.`}
+      alReintentar={reintentar}
+    />
+  ) : (
+    <Hueco texto="Cargando las métricas…" />
   )
 
   const zona = (nombre: string, de: Pestana) =>
@@ -61,7 +83,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           ) : (
             <>
               <h2>Quién mandó en cada tramo</h2>
-              <Hueco texto={errorMetricas ? 'No se han podido cargar las métricas. Recarga la página.' : 'Cargando las métricas…'} />
+              {huecoMetricas}
             </>
           )}
         </section>
@@ -76,7 +98,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           ) : (
             <>
               <h2>Cara a cara</h2>
-              <Hueco texto={errorMetricas ? 'No se han podido cargar las métricas. Recarga la página.' : 'Cargando las métricas…'} />
+              {huecoMetricas}
             </>
           )}
           <Link to={`/partido/${partido.datos.id}/informe`} className={estilos.informe}>
