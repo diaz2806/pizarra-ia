@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pizarra import observabilidad
 from pizarra.agentes import critico
 from pizarra.herramientas import (
     ESQUEMAS,
@@ -240,7 +241,11 @@ class Analista:
         anotacion = {"nombre": llamada.nombre, "argumentos": argumentos}
         conversacion.registro.append(anotacion)
         try:
-            hecho = ejecutar(self._consultas, llamada.nombre, argumentos)
+            with observabilidad.trazar(
+                f"herramienta.{llamada.nombre}", "tool", argumentos
+            ) as traza:
+                hecho = ejecutar(self._consultas, llamada.nombre, argumentos)
+                traza.actualizar(output=_filas(hecho["datos"]))
         except (ValueError, OverflowError) as error:
             anotacion.update(filas=0, error=str(error))
             conversacion.resultado(llamada, _marcar({"error": str(error)}))

@@ -23,11 +23,14 @@ Las herramientas son ``{"nombre": str, "descripcion": str, "parametros": JSON Sc
 Los SDK se importan al usarlos: los tests no los necesitan.
 """
 
+import functools
 import json
 import os
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+
+from pizarra import observabilidad
 
 URL_OLLAMA = "http://localhost:11434/v1"
 MODELO_OLLAMA = "qwen3:4b-instruct-2507-q4_K_M"
@@ -83,8 +86,54 @@ class RespuestaLLM:
     tokens_salida: int | None = None
 
 
+def _con_traza(conversar):
+    """Envuelve `conversar` para anotar una traza de Langfuse (no-op si está apagado)."""
+
+    @functools.wraps(conversar)
+    def envuelto(self, sistema, mensajes, herramientas, usar_herramientas=True):
+        if not observabilidad.activa():
+            return conversar(self, sistema, mensajes, herramientas, usar_herramientas)
+        entrada = {"sistema": sistema, "mensajes": _resumir(mensajes)}
+        with observabilidad.trazar(
+            f"llm.{type(self).__name__}",
+            "generation",
+            entrada,
+            modelo=self.modelo,
+            temperatura=temperatura(),
+            usar_herramientas=usar_herramientas,
+        ) as traza:
+            respuesta = conversar(self, sistema, mensajes, herramientas, usar_herramientas)
+            traza.actualizar(
+                output={
+                    "texto": respuesta.texto,
+                    "llamadas": [l.nombre for l in respuesta.llamadas],
+                },
+                model=self.modelo,
+                usage_details={
+                    "input": respuesta.tokens_entrada,
+                    "output": respuesta.tokens_salida,
+                },
+            )
+            return respuesta
+
+    return envuelto
+
+
+def _resumir(mensajes):
+    """Los mensajes sin el contenido crudo del proveedor."""
+    return [
+        {k: v for k, v in m.items() if k not in ("crudo", "llamadas")}
+        for m in mensajes
+    ]
+
+
 class LLM(ABC):
     modelo = "desconocido"
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if "conversar" in cls.__dict__:
+            cls.conversar = _con_traza(cls.__dict__["conversar"])
 
     @abstractmethod
     def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
