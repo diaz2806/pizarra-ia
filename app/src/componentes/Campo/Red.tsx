@@ -64,7 +64,7 @@ export default function Red({
             <title>
               {nodo.jugador}: {nodo.pases} pases
             </title>
-            <circle cx={x} cy={y} r={3.2} fill={color} stroke="var(--estadio)" strokeWidth={0.4} />
+            <circle cx={x} cy={y} r={3.6} fill={color} stroke="var(--estadio)" strokeWidth={0.5} />
             <text className={estilos.dorsal} x={x} y={y} fill={textoSobre(color)}>
               {nodo.dorsal}
             </text>
