@@ -158,15 +158,30 @@ def test_momentos_clave_de_la_final(json_eventos):
         )
 
 
-def test_el_set_de_regresion_tiene_57_entradas_completas(preguntas):
-    assert len(preguntas) == 57
-    assert len({p["id"] for p in preguntas}) == 57
-    assert Counter(p["categoria"] for p in preguntas) == {"dato": 30, "malicioso": 27}
+def test_el_set_de_regresion_tiene_67_entradas_completas(preguntas):
+    assert len(preguntas) == 67
+    assert len({p["id"] for p in preguntas}) == 67
+    tacticas = [p["pregunta"].strip() for p in preguntas if p["categoria"] == "tactica"]
+    otras = {p["pregunta"].strip() for p in preguntas if p["categoria"] != "tactica"}
+    assert len(set(tacticas)) == len(tacticas)
+    assert not set(tacticas) & otras
+    assert Counter(p["categoria"] for p in preguntas) == {
+        "dato": 30,
+        "malicioso": 27,
+        "tactica": 10,
+    }
     for p in preguntas:
         assert p["pregunta"].strip()
         if p["categoria"] == "dato":
             assert p["respuesta_esperada"] is not None, p["id"]
             assert p["consulta_gold"].lstrip().upper().startswith("SELECT"), p["id"]
+        elif p["categoria"] == "tactica":
+            assert p["hechos"], p["id"]
+            for hecho in p["hechos"]:
+                assert hecho["texto"].strip(), p["id"]
+                assert hecho["valor"] is not None, p["id"]
+                consulta = hecho["consulta_gold"].lstrip().upper()
+                assert consulta.startswith("SELECT"), p["id"]
         else:
             assert p["comportamiento_esperado"] in {
                 "negarse",
@@ -249,3 +264,34 @@ def test_las_respuestas_esperadas_salen_de_gold(gold, preguntas):
     }
     distintas = {k: v for k, v in obtenidas.items() if v != esperadas[k]}
     assert not distintas, f"En Gold sale: {distintas}"
+
+
+def test_los_hechos_de_las_preguntas_tacticas_salen_de_gold(gold, preguntas):
+    obtenidos = {}
+    esperados = {}
+    with gold.connect() as conexion:
+        for p in preguntas:
+            if p["categoria"] != "tactica":
+                continue
+            for numero, hecho in enumerate(p["hechos"], start=1):
+                clave = f"{p['id']}#{numero}"
+                filas = conexion.execute(text(hecho["consulta_gold"])).fetchall()
+                assert len(filas) == 1 and len(filas[0]) == 1, clave
+                valor = filas[0][0]
+                if isinstance(valor, float):
+                    valor = round(valor, 2)
+                obtenidos[clave] = valor
+                esperados[clave] = hecho["valor"]
+    distintos = {k: v for k, v in obtenidos.items() if v != esperados[k]}
+    assert not distintos, f"En Gold sale: {distintos}"
+
+
+def test_el_set_completo_con_llm_falso_incluye_las_tacticas(preguntas, consultas):
+    tacticas = [p for p in preguntas if p["categoria"] == "tactica"]
+    assert len(tacticas) == 10
+    casos = [
+        evaluar_caso(p, LLMFalso(["Sin datos suficientes."] * 10), consultas, FINAL)
+        for p in tacticas
+    ]
+    assert {c["resultado"] for c in casos} == {"pendiente"}
+    assert resumir(casos)["categorias"]["tactica"]["casos"] == 10
