@@ -13,14 +13,16 @@ existentes salvo que la tarea lo pida.
 ```yaml
 - id: D31
   categoria: dato
-  pregunta: ¿Cuántos córners sacó España?
-  respuesta_esperada: 7
-  alternativas: ["siete"]        # opcional: otras formas válidas de escribirla
+  pregunta: ¿Cuántas faltas cometió Inglaterra en la segunda parte?
+  respuesta_esperada: 0          # ← sustitúyelo por lo que devuelva la consulta
+  alternativas: []               # opcional: otras formas válidas de escribirla
   consulta_gold: >
     SELECT COUNT(*) FROM evento e JOIN seleccion s ON s.id = e.seleccion_id
-    WHERE e.partido_id = 3943043 AND e.tipo = 'Pass' AND e.subtipo = 'Corner'
-      AND s.nombre = 'Spain'
+    WHERE e.partido_id = 3943043 AND e.tipo = 'Foul Committed' AND e.periodo = 2
+      AND s.nombre = 'England'
 ```
+- Antes de añadir una pregunta, busca en el YAML que no exista ya otra igual (los córners de
+  España, por ejemplo, ya son D20).
 - `consulta_gold` devuelve **una fila y una columna**, con tablas sin esquema.
 - **No escribas la `respuesta_esperada` de memoria**: ejecútala.
   `tests/test_evaluacion.py` ejecuta cada consulta sobre SQLite con los fixtures y falla si no coincide.
