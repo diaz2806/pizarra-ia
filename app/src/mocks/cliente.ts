@@ -20,6 +20,7 @@ const ESPERA_EXPLICACION = 1200
 const TIPO_RECHAZADO = 'cambio_sistema'
 
 const FALLA_UNA_VEZ = 'pizarra:falla-una-vez'
+const CARGA_LENTA = 'pizarra:carga-lenta'
 
 type MensajeReplay =
   | { evento: 'evento'; datos: EventoReplay }
@@ -134,6 +135,8 @@ export const clienteMock: ClienteApi = {
     // Para comprobar «Reintentar»: mientras exista esta marca, el informe falla.
     // La prueba (captura.mjs) la quita al ver el error; así el reintento acierta.
     if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'informe') throw new Error('Fallo de prueba')
+    // Para fotografiar el estado de carga: con esta marca el informe no llega nunca.
+    if (sessionStorage.getItem(CARGA_LENTA) === 'informe') await new Promise<never>(() => {})
     return (await import('./datos/informe.json')).default.markdown
   },
 }

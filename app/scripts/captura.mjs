@@ -206,7 +206,7 @@ async function comprobarContrastes() {
   for (const [, nombre, valor] of css.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) t[nombre] = hexARgb(valor)
   const fondos = ['estadio', 'grada', 'grada-alta']
   const pares = []
-  for (const texto of ['cal', 'cal-tenue', 'amarilla', 'roja']) {
+  for (const texto of ['cal', 'cal-tenue', 'amarilla', 'roja-texto']) {
     for (const fondo of fondos) pares.push([`--${texto} sobre --${fondo}`, t[texto], t[fondo]])
   }
   pares.push(['--estadio sobre --amarilla', t.estadio, t.amarilla])
@@ -338,6 +338,16 @@ try {
       }
     }
     if (pantalla === 'escritorio') {
+      // Estado de carga: con la marca, el informe de ejemplo no llega y se ve el esqueleto.
+      await pagina.evaluate(() => sessionStorage.setItem('pizarra:carga-lenta', 'informe'))
+      await pagina.goto(base + RUTAS.informe, { waitUntil: 'domcontentloaded' })
+      try {
+        await pagina.getByRole('status').first().waitFor({ timeout: 5000 })
+        await pagina.screenshot({ path: `${destino}informe-carga-${pantalla}.png` })
+      } catch {
+        fallos.push('El informe no muestra el estado de carga')
+      }
+      await pagina.evaluate(() => sessionStorage.removeItem('pizarra:carga-lenta'))
       // Reintentar vuelve a pedir los datos: el informe de ejemplo falla una vez.
       await pagina.addInitScript(() => sessionStorage.setItem('pizarra:falla-una-vez', 'informe'))
       await pagina.goto(base + RUTAS.informe, { waitUntil: 'networkidle' })
