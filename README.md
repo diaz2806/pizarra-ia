@@ -6,18 +6,83 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 
 > Capstone Project del curso «Desarrollador 10x con IA» (IIA). En construcción.
 
-## Arrancar el entorno (bloque 0)
+<!-- CAPTURAS: el cierre visual añadirá aquí las capturas de la app. No editar a mano. -->
 
-```bash
-cp .env.example .env          # y cambia las contraseñas
-docker compose up -d          # PostgreSQL + Airflow
-python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-jupyter lab notebooks/00_exploracion.ipynb
+## Qué es
+
+Un partido genera unos 3.400 eventos. Las estadísticas habituales no explican el porqué y un
+chatbot genérico inventa cifras que no se pueden comprobar. Pizarra IA calcula las métricas
+en código y usa agentes solo para interpretarlas, con un Crítico que marca toda cifra sin
+respaldo en los datos.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    SB[StatsBomb Open Data<br/>Euro 2024] --> B[Bronze<br/>JSON crudo en data/bronze]
+    B --> S[Silver<br/>aplanado y validado con Pandera]
+    S --> G[(Gold<br/>PostgreSQL, esquema gold<br/>+ métricas)]
+    AF{{Airflow<br/>DAG pizarra_ingesta}} -. orquesta .-> B
+    G --> C[pizarra/consultas.py<br/>solo lectura]
+    C --> H[pizarra/herramientas.py<br/>catálogo único]
+    H --> MCP[Servidor MCP<br/>pizarra-mcp]
+    H --> AN[Analista<br/>LLM con herramientas]
+    S --> OB[Observador<br/>reglas, sin LLM]
+    OB --> AN
+    AN --> CR[Crítico<br/>comprueba cada cifra]
+    CR --> API[API FastAPI<br/>replay por SSE]
+    API --> APP[App React<br/>pizarra 2D, informes, chat]
 ```
 
-Airflow queda en http://localhost:8080 (o en el puerto que pongas en `AIRFLOW_PORT`). El usuario es `admin` y la contraseña la imprime en
-el log al arrancar: `docker compose logs airflow | grep -i password`.
+- **Pipeline Medallón** (`dags/pizarra_ingesta.py`): Bronze → Silver → Gold. Las métricas se
+  calculan en el DAG y se guardan en Gold.
+- **Métricas en Python puro** (`pizarra/metricas/`), cada una con su test. Un LLM nunca
+  calcula una cifra: solo interpreta las que devuelve el código.
+- **Agentes**: el Observador (reglas) genera alertas; el Analista (LLM) las explica y responde
+  preguntas con las herramientas sobre Gold; el Crítico comprueba cada cifra contra Gold.
+- Las decisiones de arquitectura están en [`docs/adr/`](docs/adr/).
+
+## Arrancar paso a paso
+
+Requisitos: Docker, Python 3.11+ y, para la app, Node 22.
+
+1. Variables de entorno (cambia las contraseñas):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Base de datos y Airflow:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   Airflow queda en http://localhost:8080 (o en el puerto de `AIRFLOW_PORT`). El usuario es
+   `admin` y la contraseña la imprime en el log al arrancar:
+   `docker compose logs airflow | grep -i password`.
+
+3. Entorno de Python:
+
+   ```bash
+   python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+4. Cargar los datos: en Airflow, activa y lanza el DAG `pizarra_ingesta` (no tiene
+   programación; se ejecuta a mano). Comprueba que no hay errores de importación con
+   `docker compose exec airflow airflow dags list-import-errors`.
+
+5. Define la conexión de solo lectura (ver [Servidor MCP](#servidor-mcp-pizarra-mcp)) y elige
+   el modelo (ver [Analista](#analista)):
+
+   ```bash
+   export PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra"
+   ```
+
+6. Arranca la API (ver [API](#api)) y la app (ver [App](#app)).
+
+Para explorar los datos sin el pipeline: `jupyter lab notebooks/00_exploracion.ipynb`.
 
 ## Estructura
 
@@ -139,6 +204,15 @@ El informe se genera la primera vez, se guarda en `informes/` y después se sirv
 `GET /api/partidos/{id}/informe?regenerar=true` lo rehace. Las alertas que usa `explicar` se
 guardan en memoria: si vuelves a cargar los datos, reinicia la API.
 
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+No necesitan red ni base de datos real: usan los datos de `tests/fixtures/` y SQLite en
+memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
+
 ## Evaluación
 
 Hace al Analista las 45 preguntas de `eval/regresion/preguntas.yaml` (30 de dato y 15
@@ -165,7 +239,22 @@ El acierto se calcula con reglas, no con otro modelo: conviene leer las respuest
 todo las que el informe marca «a revisar a mano». Con `PIZARRA_LLM=falso` se prueba el
 recorrido sin ningún modelo.
 
-## Datos
+## Datos y atribución
 
-Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según
-sus condiciones: es obligatorio citar a StatsBomb como fuente.
+Datos de eventos y 360 de la Euro 2024 (competición 55, temporada 282, 51 partidos) de
+[StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según sus condiciones:
+es obligatorio citar a StatsBomb como fuente. Los datos en crudo (`data/`) no se versionan:
+se regeneran con el pipeline.
+
+## Límites conocidos
+
+- Las alertas, las preguntas de regresión y los momentos clave están hechos a mano solo para
+  la final (partido 3943043); el resto de partidos no tiene evaluación.
+- El Crítico comprueba cifras contra Gold, no la interpretación táctica: conviene leer lo
+  que marca como «a revisar a mano».
+- El acierto de la evaluación se calcula con reglas, no con otro modelo.
+- Con el modelo local pequeño (Ollama) las lecturas son más pobres que con `anthropic`.
+- `alineaciones` necesita partidos cargados con la versión actual del pipeline.
+- La API no tiene autenticación (solo local) y guarda las alertas en memoria: tras recargar
+  datos hay que reiniciarla.
+- Sin datos de la API, la app usa datos de ejemplo.
