@@ -327,14 +327,23 @@ PROVEEDORES = {
 }
 
 
-def crear_llm(proveedor=None):
-    """El `LLM` de `proveedor` o, si no se indica, el de ``PIZARRA_LLM``."""
+def crear_llm(proveedor=None, modelo=None):
+    """El `LLM` de `proveedor` o, si no se indica, el de ``PIZARRA_LLM``.
+
+    Con `modelo` usa ese modelo en lugar del de ``PIZARRA_LLM_MODELO``.
+    """
     proveedor = proveedor or os.environ.get("PIZARRA_LLM") or "openai"
     if proveedor not in PROVEEDORES:
         raise ValueError(
             f"PIZARRA_LLM={proveedor!r} no existe; usa {', '.join(PROVEEDORES)}"
         )
-    return PROVEEDORES[proveedor]()
+    if modelo is None:
+        return PROVEEDORES[proveedor]()
+    if proveedor == "falso":
+        llm = LLMFalso()
+        llm.modelo = modelo
+        return llm
+    return PROVEEDORES[proveedor](modelo=modelo)
 
 
 def _argumentos(texto):
