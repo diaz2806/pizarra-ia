@@ -60,7 +60,7 @@ async function replay(pagina, capturar) {
 // alerta que el Crítico rechaza (el mock rechaza los cambios de sistema).
 async function vestuario(pagina, capturar) {
   // En móvil el vestuario es una pestaña.
-  const pestana = pagina.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: 'Vestuario' })
+  const pestana = pagina.getByRole('tablist', { name: 'Secciones' }).getByRole('tab', { name: 'Vestuario' })
   if (await pestana.isVisible()) await pestana.click()
 
   const feed = pagina.locator('ol[aria-live="polite"]')
@@ -96,7 +96,7 @@ async function vestuario(pagina, capturar) {
 }
 
 const abrirPestana = async (pagina, nombre) => {
-  const pestana = pagina.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: nombre })
+  const pestana = pagina.getByRole('tablist', { name: 'Secciones' }).getByRole('tab', { name: nombre })
   if (await pestana.isVisible()) await pestana.click()
 }
 

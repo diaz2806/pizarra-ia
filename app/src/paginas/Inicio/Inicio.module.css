@@ -113,7 +113,7 @@
 
 .fila {
   display: grid;
-  grid-template-columns: 52px 1fr 40px 1fr;
+  grid-template-columns: 52px minmax(0, 1fr) 40px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-height: 36px;
