@@ -71,9 +71,18 @@
   stroke-width: 0.35;
 }
 
+/* El viewBox mide 120: a 390 px de pantalla 1 unidad ≈ 3 px, así que 3.8 ≈ 11 px. */
 .sentido {
   fill: var(--cal);
-  font-size: 2.6px;
+  font-size: 3.8px;
+}
+
+/* Contorno oscuro bajo los tiros: el color de la selección se distingue del césped. */
+.halo {
+  fill: none;
+  stroke: var(--estadio);
+  stroke-opacity: 0.8;
+  stroke-width: 1.4;
 }
 
 .pase {
@@ -130,7 +139,7 @@
 }
 
 .dorsal {
-  font: 700 3.6px var(--cond);
+  font: 700 4.2px var(--cond);
   text-anchor: middle;
   dominant-baseline: central;
 }
@@ -157,6 +166,16 @@
   border-radius: 50%;
 }
 
+/* Sin movimiento: las marcas aparecen ya dibujadas (base.css también lo fuerza). */
+@media (prefers-reduced-motion: reduce) {
+  .pase,
+  .fallado,
+  .anillo,
+  .destello {
+    animation: none;
+  }
+}
+
 @media (max-width: 768px) {
   .opciones {
     width: 100%;
@@ -168,6 +187,6 @@
   }
 
   .leyenda {
-    font-size: 12px;
+    font-size: 13px;
   }
 }

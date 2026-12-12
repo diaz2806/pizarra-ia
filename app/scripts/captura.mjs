@@ -337,6 +337,22 @@ try {
         })
       }
     }
+    if (pantalla === 'escritorio') {
+      // Reintentar vuelve a pedir los datos: el informe de ejemplo falla una vez.
+      await pagina.addInitScript(() => sessionStorage.setItem('pizarra:falla-una-vez', 'informe'))
+      await pagina.goto(base + RUTAS.informe, { waitUntil: 'networkidle' })
+      const reintentar = pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' })
+      await reintentar.waitFor()
+      await pagina.screenshot({ path: `${destino}informe-error-${pantalla}.png` })
+      await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+      await reintentar.click()
+      try {
+        await pagina.getByRole('link', { name: 'Volver al partido' }).waitFor({ timeout: 5000 })
+        await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
+      } catch {
+        fallos.push('Reintentar no vuelve a pedir el informe')
+      }
+    }
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
       await entero(pagina)

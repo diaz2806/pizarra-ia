@@ -147,6 +147,16 @@
   padding-left: 10px;
 }
 
+.vacio {
+  max-width: 60ch;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--linea);
+  border-radius: 8px;
+  color: var(--cal-tenue);
+  font-size: 13.5px;
+}
+
 .var {
   display: flex;
   flex-wrap: wrap;

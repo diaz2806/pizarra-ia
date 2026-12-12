@@ -85,8 +85,39 @@
 
 .formulario {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   margin-top: 14px;
+}
+
+.etiqueta {
+  color: var(--cal-tenue);
+  font-size: 13px;
+}
+
+.fila {
+  display: flex;
+  gap: 8px;
+}
+
+.vacio {
+  max-width: 60ch;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--linea);
+  border-radius: 8px;
+  color: var(--cal-tenue);
+  font-size: 13.5px;
+}
+
+.error {
+  padding-left: 10px;
+  border-left: 2px solid var(--roja);
+  font-size: 13px;
+}
+
+.formulario input[aria-invalid='true'] {
+  border-color: var(--roja);
 }
 
 .formulario input {

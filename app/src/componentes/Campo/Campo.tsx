@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { api, type Partido } from '../../api'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
+import { minutoDeJuego } from '../../replay/juego'
 import type { Replay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import ChipFuente from '../ChipFuente/ChipFuente'
@@ -35,6 +36,15 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
     : replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
   const ultimoGol = replay.goles[replay.goles.length - 1]
 
+  // Resumen para lectores de pantalla: minuto, marcador y capa activa.
+  const golesDe = (seleccion: string) =>
+    replay.goles.filter((gol) => gol.seleccion === seleccion).length
+  const estado =
+    replay.estado !== 'sin-empezar' && replay.reloj
+      ? `minuto ${minutoDeJuego(replay.reloj)}, marcador ${nombreSeleccion(local)} ${golesDe(local)}, ${nombreSeleccion(visitante)} ${golesDe(visitante)}`
+      : 'el partido aún no ha empezado'
+  const resumen = `El campo, capa ${capa}: ${estado}.`
+
   return (
     <>
       <div className={estilos.cabecera}>
@@ -54,7 +64,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
       </div>
 
       <div className={estilos.marco}>
-        <svg viewBox="0 0 120 80" role="group" aria-label={`El campo: ${capa}`}>
+        <svg viewBox="0 0 120 80" role="group" aria-label={resumen}>
           <Cesped />
           <text className={estilos.sentido} x={117} y={77} textAnchor="end">
             {sigla(local)} ataca →
@@ -115,6 +125,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
               Gol
             </span>
             <span>Tamaño = xG</span>
+            {capa === 'Tiros' && <span>Círculo vacío = tiro sin gol</span>}
             {capa === 'Jugadas' && (
               <>
                 <span>Flecha amarilla: tiro o pase previo</span>

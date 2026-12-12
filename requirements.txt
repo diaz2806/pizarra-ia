@@ -3,6 +3,7 @@ statsbombpy
 mplsoccer
 pandas
 pandera
+scikit-learn
 sqlalchemy
 psycopg[binary]
 jupyterlab

@@ -115,7 +115,7 @@ export default function Momentum({
               }}
             >
               <title>{`${minuto} · ${alerta.descripcion}`}</title>
-              <rect x={x - 12} y="0" width="24" height={CENTRO + MEDIA + 28} fill="transparent" />
+              <rect x={x - 16} y="0" width="32" height={CENTRO + MEDIA + 28} fill="transparent" />
               <line x1={x} x2={x} y1={CENTRO - MEDIA - 2} y2={CENTRO + MEDIA + 4} stroke="var(--amarilla)" strokeWidth="1.5" />
               <rect x={x - 4} y="0" width="8" height="12" rx="1.5" fill="var(--amarilla)" />
             </g>
