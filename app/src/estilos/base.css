@@ -10,7 +10,7 @@ body {
   background: radial-gradient(1200px 500px at 50% -200px, var(--focos) 0%, var(--estadio) 60%)
     no-repeat var(--estadio);
   color: var(--cal);
-  font: 400 15px/1.5 var(--texto);
+  font: 400 var(--texto-base)/1.5 var(--texto);
   font-variant-numeric: tabular-nums;
 }
 
@@ -25,8 +25,8 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--amarilla);
-  outline-offset: 2px;
+  outline: var(--foco-ancho) solid var(--foco);
+  outline-offset: var(--foco-separacion);
 }
 
 .app {
@@ -52,16 +52,16 @@ h3 {
 }
 
 h1 {
-  font-size: 28px;
+  font-size: var(--texto-xl);
 }
 
 h2 {
-  font-size: 20px;
+  font-size: var(--texto-lg);
 }
 
 .sub {
   color: var(--cal-tenue);
-  font-size: 14px;
+  font-size: var(--texto-sm);
 }
 
 h2 > .sub {
@@ -77,7 +77,7 @@ h2 > .sub {
 .pie {
   margin-top: 28px;
   color: var(--cal-tenue);
-  font-size: 12px;
+  font-size: var(--texto-xs);
   text-align: center;
 }
 

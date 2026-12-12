@@ -17,6 +17,26 @@
   --cond: 'Barlow Condensed', sans-serif;
   --texto: 'Barlow', sans-serif;
 
+  /* Escala tipográfica: los font-size sueltos de los componentes se irán acercando a ella. */
+  --texto-xs: 12px;
+  --texto-sm: 14px;
+  --texto-base: 15px; /* cuerpo del documento */
+  --texto-md: 16px;
+  --texto-lg: 20px;
+  --texto-xl: 28px;
+
+  /* Escala de espaciado */
+  --espacio-xs: 4px;
+  --espacio-sm: 8px;
+  --espacio-md: 12px;
+  --espacio-lg: 16px;
+  --espacio-xl: 24px;
+
+  /* Foco visible: amarilla sobre estadio/grada supera 4,5:1 (≈11:1) */
+  --foco: var(--amarilla);
+  --foco-ancho: 2px;
+  --foco-separacion: 2px;
+
   --radio-dato: 4px;
   --radio-panel: 12px;
   --separacion: 24px;
