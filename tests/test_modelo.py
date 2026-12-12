@@ -59,7 +59,15 @@ def engine():
 
 
 # Sus columnas y su carga se prueban en `test_metricas_gold.py`.
-TABLAS_METRICAS = {"metrica_tramo", "metrica_partido", "red_pases_nodo", "red_pases_arista"}
+TABLAS_METRICAS = {
+    "metrica_tramo",
+    "metrica_partido",
+    "red_pases_nodo",
+    "red_pases_arista",
+    "xt_jugador",
+    "xt_seleccion",
+    "estilo_seleccion",
+}
 
 
 def test_crea_solo_las_tablas_del_modelo(engine):
