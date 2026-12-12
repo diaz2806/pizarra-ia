@@ -1,13 +1,16 @@
-"""Escribe el informe de un partido en `informes/<partido_id>.md`.
+"""Escribe el informe de un partido en `informes/<partido_id>.md` o el de una
+selección en `informes/seleccion-<nombre>.md`.
 
 Lee Gold de la base de datos de ``PIZARRA_DB_URL`` (usuario de solo lectura) y usa
 el modelo que indique ``PIZARRA_LLM`` (`falso` no necesita ninguno).
 
 Uso: python scripts/generar_informe.py --partido 3943043
+     python scripts/generar_informe.py --seleccion Spain
 """
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +19,9 @@ sys.path.insert(0, str(RAIZ))  # para importar `pizarra` al lanzarlo como script
 
 from pizarra.agentes.analista import Analista  # noqa: E402
 from pizarra.agentes.informe import generar_informe  # noqa: E402
+from pizarra.agentes.informe_seleccion import (  # noqa: E402
+    generar_informe_seleccion,
+)
 from pizarra.agentes.llm import crear_llm  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 
@@ -25,22 +31,28 @@ VARIABLE_URL = "PIZARRA_DB_URL"
 
 def main(argumentos=None):
     parser = argparse.ArgumentParser(description="Informe de un partido.")
-    parser.add_argument("--partido", type=int, required=True, help="id del partido")
-    partido_id = parser.parse_args(argumentos).partido
+    grupo = parser.add_mutually_exclusive_group(required=True)
+    grupo.add_argument("--partido", type=int, help="id del partido")
+    grupo.add_argument("--seleccion", help="nombre o id de la selección")
+    args = parser.parse_args(argumentos)
 
     url = os.environ.get(VARIABLE_URL)
     if not url:
         raise SystemExit(f"Define la variable de entorno {VARIABLE_URL}")
     consultas = Consultas(url)
+    analista = Analista(crear_llm(), consultas)
     try:
-        informe = generar_informe(
-            partido_id, Analista(crear_llm(), consultas), consultas
-        )
+        if args.seleccion is not None:
+            informe = generar_informe_seleccion(args.seleccion, analista, consultas)
+            nombre = "seleccion-" + re.sub(r"[^\w-]+", "_", args.seleccion.strip())
+        else:
+            informe = generar_informe(args.partido, analista, consultas)
+            nombre = str(args.partido)
     except ValueError as error:
         raise SystemExit(str(error)) from error
 
     CARPETA.mkdir(exist_ok=True)
-    ruta = CARPETA / f"{partido_id}.md"
+    ruta = CARPETA / f"{nombre}.md"
     ruta.write_text(informe, encoding="utf-8")
     print(f"Informe escrito en {ruta}")
 
