@@ -55,7 +55,7 @@ export default function Vestuario({
       </h2>
       <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: partidoId } }} />
 
-      <ol className={estilos.feed} aria-live="polite">
+      <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
         {alertas
           .map((alerta, i) => ({ alerta, activa: i === alertas.length - 1 }))
           .reverse()
@@ -120,10 +120,10 @@ export default function Vestuario({
       </ol>
 
       {alertas.length === 0 && (
-        <p className="sub">
+        <p className={estilos.vacio}>
           {replay.estado === 'sin-empezar'
-            ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido.'
-            : 'Aún no ha saltado ninguna alerta en este tramo del partido.'}
+            ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
+            : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
         </p>
       )}
     </aside>

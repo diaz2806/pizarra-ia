@@ -30,14 +30,17 @@ export default function Tiro({ tiro, lados }: { tiro: Jugada; lados: Lados }) {
           <circle cx={x} cy={y} r={r} fill="var(--amarilla)" />
         </>
       ) : (
-        <circle
-          cx={x}
-          cy={y}
-          r={r}
-          fill="transparent"
-          stroke={lados.colorDe(tiro.seleccion)}
-          strokeWidth={0.55}
-        />
+        <>
+          <circle className={estilos.halo} cx={x} cy={y} r={r} />
+          <circle
+            cx={x}
+            cy={y}
+            r={r}
+            fill="transparent"
+            stroke={lados.colorDe(tiro.seleccion)}
+            strokeWidth={0.7}
+          />
+        </>
       )}
     </g>
   )

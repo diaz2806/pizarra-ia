@@ -19,6 +19,8 @@ const ESPERA_EXPLICACION = 1200
 /** Las alertas de este tipo salen «sin verificar», como muestra del sello rojo. */
 const TIPO_RECHAZADO = 'cambio_sistema'
 
+const FALLA_UNA_VEZ = 'pizarra:falla-una-vez'
+
 type MensajeReplay =
   | { evento: 'evento'; datos: EventoReplay }
   | { evento: 'alerta'; datos: Alerta }
@@ -129,6 +131,9 @@ export const clienteMock: ClienteApi = {
 
   async informe(id) {
     soloLaFinal(id)
+    // Para comprobar «Reintentar»: mientras exista esta marca, el informe falla.
+    // La prueba (captura.mjs) la quita al ver el error; así el reintento acierta.
+    if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'informe') throw new Error('Fallo de prueba')
     return (await import('./datos/informe.json')).default.markdown
   },
 }
