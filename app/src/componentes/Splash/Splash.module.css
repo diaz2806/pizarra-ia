@@ -20,7 +20,7 @@
 .logo {
   width: min(56vmin, 380px);
   height: auto;
-  border-radius: 28px;
+  border-radius: 0;
   animation: entrada 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
