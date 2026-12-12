@@ -179,9 +179,19 @@ sobre un partido (`responder`). El modelo se elige con variables de entorno:
 | `PIZARRA_LLM_URL` | URL de la API compatible con OpenAI | `http://localhost:11434/v1` (Ollama) |
 | `PIZARRA_LLM_MODELO` | Modelo | `qwen3:4b-instruct-2507-q4_K_M`; con `anthropic`, `claude-opus-5-5` |
 | `PIZARRA_LLM_CLAVE` | Clave de la API compatible, si la pide | no hace falta con Ollama |
+| `PIZARRA_LLM_TEMPERATURA` | Temperatura | `0.2` |
+| `PIZARRA_LLM_TIMEOUT` | Tiempo máximo de cada llamada, en segundos | `120` |
+| `PIZARRA_LLM_MAX_TOKENS` | Tokens máximos de cada respuesta | `16000` |
+| `PIZARRA_OLLAMA_NUM_CTX` | Contexto que se pide a Ollama (por defecto corta sin avisar) | `8192` |
 | `ANTHROPIC_API_KEY` | Clave para `anthropic` (de pago) | — |
 
 Con Ollama, descarga antes el modelo (`ollama pull qwen3:4b-instruct-2507-q4_K_M`).
+
+El prompt del Analista lleva un glosario de métricas (`GLOSARIO` en
+`pizarra/agentes/analista.py`) hecho con los docstrings de `pizarra/metricas/`: `ppda`,
+`altura_recuperacion`, `xg` y `field_tilt` (por tramos), `red_pases`, `formacion_inicial`
+y `cambios_de_sistema`. Un test comprueba que cubre las métricas que exponen las
+herramientas; si añades una, define su docstring y dala de alta en el glosario.
 
 ## Informe de partido
 

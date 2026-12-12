@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from pizarra.agentes.analista import (
+    GLOSARIO,
     MAX_EVENTOS,
     MAX_LLAMADAS,
     SIN_RESPUESTA,
@@ -23,6 +24,7 @@ from pizarra.agentes.llm import (
     crear_llm,
 )
 from pizarra.agentes.observador import Alerta
+from pizarra.herramientas import HERRAMIENTAS
 from tests.test_consultas import FINAL, consultas, engine  # noqa: F401  (fixtures)
 
 
@@ -271,6 +273,38 @@ def test_el_modelo_por_defecto_de_ollama(monkeypatch):
     llm = LLMCompatibleOpenAI(cliente=SimpleNamespace())
 
     assert llm.modelo == "qwen3:4b-instruct-2507-q4_K_M"
+
+
+def test_la_variable_sobrescribe_el_modelo_por_defecto(monkeypatch):
+    monkeypatch.setenv("PIZARRA_LLM_MODELO", "otro-modelo")
+
+    llm = LLMCompatibleOpenAI(cliente=SimpleNamespace())
+
+    assert llm.modelo == "otro-modelo"
+
+
+@pytest.mark.parametrize(
+    "metrica",
+    [
+        "ppda",
+        "altura_recuperacion",
+        "formacion_inicial",
+        "cambios_de_sistema",
+        "xg",
+        "field_tilt",
+    ],
+)
+def test_el_glosario_nombra_las_metricas_de_las_herramientas(metrica):
+    descripciones = " ".join(h["descripcion"] for h in HERRAMIENTAS)
+
+    assert f"`{metrica}`" in descripciones
+    assert f"`{metrica}`" in GLOSARIO
+    assert GLOSARIO in SISTEMA
+
+
+def test_el_glosario_nombra_la_red_de_pases():
+    assert "red_pases" in {h["nombre"] for h in HERRAMIENTAS}
+    assert "`red_pases`" in GLOSARIO
 
 
 # Los adaptadores se prueban con un cliente de mentira: solo la traducción.
