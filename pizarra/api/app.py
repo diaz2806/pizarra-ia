@@ -96,7 +96,7 @@ def crear_app(
     La base de datos y el modelo se crean al usarlos por primera vez: la API arranca
     y muestra `/docs` aunque falten.
     """
-    app = FastAPI(title="Pizarra IA", description="Datos: StatsBomb Open Data.")
+    app = FastAPI(title="TacticFox", description="Datos: StatsBomb Open Data.")
     recursos = {"consultas": consultas, "llm": llm}
 
     def gold():
