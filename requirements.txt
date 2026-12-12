@@ -15,3 +15,5 @@ pyyaml
 fastapi
 uvicorn[standard]
 httpx
+# Opcional: trazas con Langfuse (ver pizarra/observabilidad.py). Sin LANGFUSE_* no se usa.
+# langfuse>=3,<4
