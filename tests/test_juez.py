@@ -89,3 +89,83 @@ def test_tactica_queda_pendiente_del_juez():
     resultado = evaluar_respuesta(caso, respuesta)
     assert resultado["resultado"] == "pendiente"
     assert resultado["revisar"] is False
+
+
+# --- Integración en el runner y en el informe (Analista y juez con LLMFalso) ---
+
+from pizarra.evaluacion import evaluar_caso, informe_markdown, juzgar_caso, resumir  # noqa: E402
+from tests.test_consultas import consultas, engine  # noqa: E402,F401  (fixtures)
+
+FINAL = 3943043
+
+
+def _tactica(id_="T1"):
+    return {
+        "id": id_,
+        "categoria": "tactica",
+        "pregunta": "¿Cómo presionó España?",
+        "hechos": [{"texto": "PPDA de España", "valor": 8.5, "consulta_gold": "SELECT 1"}],
+    }
+
+
+def _caso(consultas, guion_juez, id_="T1"):
+    caso = evaluar_caso(_tactica(id_), LLMFalso(["Presionó alto."]), consultas, FINAL)
+    return juzgar_caso(caso, LLMFalso(guion_juez))
+
+
+def _evaluacion(casos):
+    return {
+        "partido_id": FINAL,
+        "fecha": "2026-12-12",
+        "modelo": "falso",
+        "resumen": resumir(casos),
+        "observador": None,
+        "casos": casos,
+    }
+
+
+def test_juzgar_caso_guarda_nota_y_motivo(consultas):
+    juez = LLMFalso(['{"nota": 4, "motivo": "Menciona el PPDA"}'])
+    caso = evaluar_caso(_tactica(), LLMFalso(["Presionó alto."]), consultas, FINAL)
+    juzgar_caso(caso, juez)
+    assert (caso["nota"], caso["motivo_juez"]) == (4, "Menciona el PPDA")
+    assert caso["resultado"] == "juzgado"
+    prompt = juez.peticiones[0]["mensajes"][0]["texto"]
+    assert "PPDA de España: 8.5" in prompt and "Presionó alto." in prompt
+
+
+def test_nota_media_por_categoria_y_informe(consultas):
+    casos = [
+        _caso(consultas, ['{"nota": 4, "motivo": "bien"}'], "T1"),
+        _caso(consultas, ['{"nota": 5, "motivo": "completa"}'], "T2"),
+        _caso(consultas, ["no es json"], "T3"),  # el juez falla: no cuenta en la media
+    ]
+    tactica = resumir(casos)["categorias"]["tactica"]
+    assert tactica["casos"] == 3
+    assert tactica["juzgados"] == 2
+    assert tactica["nota_media"] == 4.5
+    assert casos[2]["nota"] is None and casos[2]["resultado"] == "sin_nota"
+
+    markdown = informe_markdown(_evaluacion(casos))
+    assert "| Nota media |" in markdown
+    assert "| tactica | 3 | 2 | 0 | 4.5 |" in markdown
+    assert "**Nota del juez:** 4/5 · `bien`" in markdown
+    assert "**Nota del juez:** sin nota" in markdown
+
+
+def test_juez_que_falla_no_corta_la_evaluacion(consultas):
+    caso = _caso(consultas, [])  # guion agotado: el juez lanza una excepción
+    assert caso["nota"] is None
+    assert "AssertionError" in caso["motivo_juez"]
+    assert caso["resultado"] == "sin_nota"
+    assert resumir([caso])["categorias"]["tactica"]["nota_media"] is None
+    assert "sin nota" in informe_markdown(_evaluacion([caso]))
+
+
+def test_juzgar_caso_ignora_dato_y_error():
+    dato = {"categoria": "dato", "resultado": "acierto"}
+    error = {"categoria": "tactica", "resultado": "error"}
+    juez = LLMFalso([])
+    assert juzgar_caso(dato, juez) is dato and "nota" not in dato
+    assert juzgar_caso(error, juez) is error and "nota" not in error
+    assert juez.peticiones == []
