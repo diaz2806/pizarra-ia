@@ -6,6 +6,7 @@ el modelo que indique ``PIZARRA_LLM`` (`falso` no necesita ninguno).
 
 Uso: python scripts/generar_informe.py --partido 3943043
      python scripts/generar_informe.py --seleccion Spain
+     python scripts/generar_informe.py --rival England   (ficha «Preparar rival»)
 """
 
 import argparse
@@ -23,6 +24,7 @@ from pizarra.agentes.informe_seleccion import (  # noqa: E402
     generar_informe_seleccion,
 )
 from pizarra.agentes.llm import crear_llm  # noqa: E402
+from pizarra.agentes.rival import preparar_rival  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 
 CARPETA = RAIZ / "informes"
@@ -34,6 +36,7 @@ def main(argumentos=None):
     grupo = parser.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--partido", type=int, help="id del partido")
     grupo.add_argument("--seleccion", help="nombre o id de la selección")
+    grupo.add_argument("--rival", help="nombre o id del rival: ficha «Preparar rival»")
     args = parser.parse_args(argumentos)
 
     url = os.environ.get(VARIABLE_URL)
@@ -42,7 +45,10 @@ def main(argumentos=None):
     consultas = Consultas(url)
     analista = Analista(crear_llm(), consultas)
     try:
-        if args.seleccion is not None:
+        if args.rival is not None:
+            informe = preparar_rival(args.rival, analista, consultas)
+            nombre = "rival-" + re.sub(r"[^\w-]+", "_", args.rival.strip())
+        elif args.seleccion is not None:
             informe = generar_informe_seleccion(args.seleccion, analista, consultas)
             nombre = "seleccion-" + re.sub(r"[^\w-]+", "_", args.seleccion.strip())
         else:
