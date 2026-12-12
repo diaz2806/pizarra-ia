@@ -1,6 +1,9 @@
 .hueco {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 120px;
   margin-top: 14px;
   padding: 16px;
@@ -9,4 +12,51 @@
   color: var(--cal-tenue);
   font-size: 14px;
   text-align: center;
+}
+
+.texto,
+.detalle {
+  margin: 0;
+}
+
+.detalle {
+  max-width: 48ch;
+  font-size: 13px;
+}
+
+.error {
+  border-style: solid;
+}
+
+.esqueleto {
+  width: min(240px, 70%);
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--linea) 25%, transparent 50%, var(--linea) 75%) 0 0 / 200% 100%;
+  animation: brillo 1.4s linear infinite;
+}
+
+@keyframes brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Sin animación el esqueleto queda como una barra fija. */
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+    background: var(--linea);
+  }
+}
+
+.reintentar {
+  min-height: 44px;
+  padding: 6px 20px;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--grada-alta);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
