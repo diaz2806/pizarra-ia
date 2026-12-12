@@ -1,4 +1,7 @@
-"""DAG de ingesta de la Euro 2024: Bronze → Silver → Gold → métricas. Se lanza a mano.
+"""DAG de ingesta de la Euro 2024: Bronze → Silver → Gold → métricas → estilos. Se lanza a mano.
+
+Las métricas (incluido xT) se calculan por partido; los estilos de juego, una vez
+para todo el torneo, cuando todos los partidos tienen ya sus métricas.
 
 La conexión a PostgreSQL es `pizarra_db` (variable `AIRFLOW_CONN_PIZARRA_DB`).
 """
@@ -87,6 +90,12 @@ def pizarra_ingesta():
             pipeline.cargar_metricas_silver(engine, BASE, match_id)
 
     @task
+    def estilos():
+        # De todo el torneo: solo tiene sentido con las métricas de todos los partidos.
+        with _engine_gold() as engine:
+            pipeline.cargar_estilos_gold(engine)
+
+    @task
     def comprobar_calidad():
         with _engine_gold() as engine:
             pipeline.comprobar_calidad(engine)
@@ -98,7 +107,7 @@ def pizarra_ingesta():
 
     partidos = listar_partidos()
     crear_tablas() >> partidos
-    partido.expand(match_id=partidos) >> comprobar_calidad()
+    partido.expand(match_id=partidos) >> estilos() >> comprobar_calidad()
 
 
 pizarra_ingesta()

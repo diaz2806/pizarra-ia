@@ -29,7 +29,8 @@ def test_tareas_y_orden(dagbag):
         "partido.silver": "partido.bronze",
         "partido.gold": "partido.silver",
         "partido.metricas": "partido.gold",
-        "comprobar_calidad": "partido.metricas",
+        "estilos": "partido.metricas",
+        "comprobar_calidad": "estilos",
     }
 
     assert set(dag.task_ids) == {"crear_tablas", *anteriores}

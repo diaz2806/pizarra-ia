@@ -20,7 +20,11 @@ from pizarra.ingesta.silver import (
     eventos_silver,
     partido_silver,
 )
-from pizarra.metricas.calcular import calcular_metricas_partido, cargar_metricas
+from pizarra.metricas.calcular import (
+    calcular_metricas_partido,
+    cargar_estilos,
+    cargar_metricas,
+)
 
 # En el orden de los argumentos de `cargar_partido`.
 TABLAS_SILVER = ("partido", "eventos", "alineacion", "cambio_tactico")
@@ -71,6 +75,16 @@ def cargar_metricas_silver(engine, base, match_id):
         for tipo in ("eventos", "alineacion", "cambio_tactico")
     )
     cargar_metricas(engine, match_id, *calcular_metricas_partido(*silver))
+
+
+def cargar_estilos_gold(engine):
+    """Agrupa las selecciones por estilo con las métricas de Gold y lo guarda.
+
+    Es de todo el torneo: va una sola vez, tras las métricas de todos los partidos.
+    Sustituye la tabla entera, así que se puede repetir. Devuelve cuántas
+    selecciones guardó.
+    """
+    return cargar_estilos(engine)
 
 
 def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):

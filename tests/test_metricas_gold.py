@@ -14,9 +14,12 @@ from pizarra.ingesta.bronze import ruta_bronze
 from pizarra.metricas.calcular import (
     TABLAS,
     calcular_metricas_partido,
+    cargar_estilos,
     cargar_metricas,
+    rasgos_del_torneo,
 )
 from pizarra.metricas.red_pases import red_de_pases
+from pizarra.metricas.xt import xt_por_equipo, xt_por_jugador
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
@@ -142,13 +145,103 @@ def test_recargar_el_partido_borra_sus_metricas(base, engine):
 
     pipeline.cargar_silver(engine, base, FINAL)
 
-    assert conteos(engine) == [0, 0, 0, 0]
+    assert conteos(engine) == [0] * len(TABLAS)
     pipeline.cargar_metricas_silver(engine, base, FINAL)
     assert conteos(engine)[0] == 12
 
 
+def test_xt_de_la_final_coincide_con_la_metrica(engine, silver, calculadas):
+    cargar_metricas(engine, FINAL, *calculadas)
+    nombres = {
+        fila.id: fila.nombre for fila in consultar(engine, select(modelo.jugador))
+    }
+    selecciones = {
+        fila.id: fila.nombre for fila in consultar(engine, select(modelo.seleccion))
+    }
+
+    jugadores = consultar(engine, select(metricas.xt_jugador))
+    esperado = xt_por_jugador(silver[0])
+    assert {(nombres[f.jugador_id], selecciones[f.seleccion_id]) for f in jugadores} == set(
+        zip(esperado["jugador"], esperado["team"])
+    )
+    assert {nombres[f.jugador_id]: f.xt for f in jugadores} == pytest.approx(
+        dict(zip(esperado["jugador"], esperado["xt"]))
+    )
+    assert all(f.xt >= 0 and f.acciones > 0 for f in jugadores)
+
+    equipos = consultar(engine, select(metricas.xt_seleccion))
+    esperado = xt_por_equipo(silver[0])
+    assert {selecciones[f.seleccion_id]: f.xt for f in equipos} == pytest.approx(
+        dict(zip(esperado["team"], esperado["xt"]))
+    )
+    # El xT de una selección es la suma del de sus jugadores.
+    for fila in equipos:
+        suma = sum(f.xt for f in jugadores if f.seleccion_id == fila.seleccion_id)
+        assert suma == pytest.approx(fila.xt)
+
+
+def estilos_guardados(engine):
+    tabla = metricas.estilo_seleccion
+    return sorted(tuple(fila) for fila in consultar(engine, select(tabla)))
+
+
+def test_estilos_se_guardan_y_repetir_no_duplica(engine, calculadas):
+    pytest.importorskip("sklearn")
+    cargar_metricas(engine, FINAL, *calculadas)
+
+    assert cargar_estilos(engine, k=2) == 2
+    primera = estilos_guardados(engine)
+    assert cargar_estilos(engine, k=2) == 2
+
+    assert estilos_guardados(engine) == primera
+    assert len(primera) == 2
+    fila = consultar(engine, select(metricas.estilo_seleccion))[0]
+    assert fila.partidos == 1
+    assert fila.etiqueta.startswith(f"Grupo {fila.grupo}")
+    ppda = {
+        f.seleccion_id: f.ppda for f in consultar(engine, select(metricas.metrica_partido))
+    }
+    assert {f[0]: f[4] for f in primera} == pytest.approx(ppda)
+
+
+def test_estilos_sin_selecciones_suficientes_deja_la_tabla_vacia(engine, calculadas):
+    pytest.importorskip("sklearn")
+    cargar_metricas(engine, FINAL, *calculadas)
+    cargar_estilos(engine, k=2)
+    assert len(estilos_guardados(engine)) == 2
+
+    # Solo hay dos selecciones y k=3 por defecto: no hay estilos que guardar,
+    # y lo anterior no se queda obsoleto.
+    assert cargar_estilos(engine) == 0
+    assert estilos_guardados(engine) == []
+
+
+def test_estilos_del_dag_con_dos_selecciones_no_guardan_nada(base, engine):
+    # No necesita scikit-learn: con menos selecciones que grupos no se agrupa.
+    pipeline.cargar_metricas_silver(engine, base, FINAL)
+
+    assert pipeline.cargar_estilos_gold(engine) == 0
+    assert estilos_guardados(engine) == []
+
+
+def test_rasgos_del_torneo_salen_de_gold(engine, calculadas):
+    cargar_metricas(engine, FINAL, *calculadas)
+    tramos, partido = calculadas[0], calculadas[1]
+
+    rasgos = rasgos_del_torneo(engine)
+
+    assert len(rasgos) == 2
+    assert (rasgos["partidos"] == 1).all()
+    for _, fila in rasgos.iterrows():
+        propios = tramos[tramos["seleccion_id"] == fila["seleccion_id"]]
+        assert fila["pases"] == propios["pases_completados"].sum()
+        assert fila["field_tilt"] == pytest.approx(propios["field_tilt"].mean())
+        ppda = partido[partido["seleccion_id"] == fila["seleccion_id"]]["ppda"].iloc[0]
+        assert fila["ppda"] == pytest.approx(ppda)
+
+
 def test_metricas_sin_dato_se_guardan_como_nulo(engine, calculadas):
-    tramo, partido, nodos, aristas = calculadas
+    tramo, partido, nodos, aristas, xt_jugadores, xt_selecciones = calculadas
 
     cargar_metricas(
         engine,
@@ -157,6 +250,8 @@ def test_metricas_sin_dato_se_guardan_como_nulo(engine, calculadas):
         partido.assign(ppda=float("nan")),
         nodos,
         aristas,
+        xt_jugadores,
+        xt_selecciones,
     )
 
     assert all(fila.ppda is None for fila in por_seleccion(engine).values())
