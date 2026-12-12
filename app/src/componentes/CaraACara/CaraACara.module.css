@@ -51,7 +51,7 @@
   grid-area: barra;
   display: flex;
   gap: 2px;
-  height: 8px;
+  height: 10px;
   background: var(--linea);
   border-radius: var(--radio-dato);
   overflow: hidden;
@@ -64,6 +64,6 @@
 
 .nota {
   grid-area: nota;
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
 }
