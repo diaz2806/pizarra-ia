@@ -42,12 +42,34 @@
 
 @media (max-width: 768px) {
   .informe {
+    min-height: 44px;
     padding: 12px 0;
   }
 }
 
-/* Tableta: campo y momentum a todo el ancho; vestuario y cara a cara en dos columnas. */
-@media (max-width: 1199px) {
+/* El vestuario ocupa su zona entera, también cuando la fila es más alta que su contenido. */
+.vestuario {
+  display: flex;
+}
+
+.vestuario > :global(.panel) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Jerarquía: el campo manda; el resto es secundario y pesa menos. */
+.campo {
+  border-color: var(--cal-tenue);
+}
+
+.caraACara,
+.pregunta {
+  font-size: 14px;
+}
+
+/* Tableta estrecha: campo y momentum a todo el ancho; vestuario y cara a cara en dos columnas.
+   A 1024 px aún cabe la rejilla de escritorio (7 + 5). */
+@media (max-width: 1023px) {
   .rejilla {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
@@ -68,7 +90,7 @@
 
   /* Hueco para la barra fija: sin él tapa el pie, que cita a StatsBomb. */
   :global(.app):has(.pestanas) {
-    padding-bottom: 72px;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 
   .campo {
@@ -87,11 +109,13 @@
     z-index: 2;
     display: flex;
     background: var(--grada);
+    padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--linea);
   }
 
   .pestanas button {
     flex: 1;
+    min-width: 44px;
     min-height: 56px;
     background: none;
     border: 0;
@@ -100,7 +124,7 @@
     cursor: pointer;
   }
 
-  .pestanas button[aria-current] {
+  .pestanas button[aria-selected='true'] {
     color: var(--amarilla);
     box-shadow: inset 0 3px 0 var(--amarilla);
   }
