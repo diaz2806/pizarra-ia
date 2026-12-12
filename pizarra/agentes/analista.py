@@ -52,7 +52,7 @@ GLOSARIO = "\n\n".join(
     )
 )
 
-SISTEMA = f"""Eres el analista táctico de Pizarra IA, sobre la Euro 2024.
+SISTEMA = f"""Eres el analista táctico de TacticFox, sobre la Euro 2024.
 Escribe en español, breve y claro. Los datos son de StatsBomb Open Data.
 
 Cifras:

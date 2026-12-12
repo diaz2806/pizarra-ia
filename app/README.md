@@ -1,4 +1,4 @@
-# Pizarra IA · app
+# TacticFox · app
 
 Frontend en React 18 + Vite + TypeScript. El diseño lo marcan la skill
 `.claude/skills/pizarra-ui/SKILL.md` y el prototipo `docs/diseno/prototipo-partido.html`.
