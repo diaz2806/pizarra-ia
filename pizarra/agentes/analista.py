@@ -43,12 +43,15 @@ SIN_RESPUESTA = "No se ha podido redactar una respuesta."
 GLOSARIO = "\n\n".join(
     f"## {titulo}\n{inspect.getdoc(funcion)}"
     for titulo, funcion in (
-        ("PPDA", ppda),
-        ("Altura de recuperación", altura_recuperacion),
-        ("Tramos de 15 minutos: pases, tiros, xG y field tilt", dominio_por_tramos),
-        ("Red de pases", red_de_pases),
-        ("Formación inicial", formacion_inicial),
-        ("Cambios de sistema", cambios_de_sistema),
+        ("PPDA (`ppda`)", ppda),
+        ("Altura de recuperación (`altura_recuperacion`)", altura_recuperacion),
+        (
+            "Tramos de 15 minutos: pases, tiros, xG (`xg`) y field tilt (`field_tilt`)",
+            dominio_por_tramos,
+        ),
+        ("Red de pases (`red_pases`)", red_de_pases),
+        ("Formación inicial (`formacion_inicial`)", formacion_inicial),
+        ("Cambios de sistema (`cambios_de_sistema`)", cambios_de_sistema),
     )
 )
 
