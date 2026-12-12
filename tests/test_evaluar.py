@@ -288,7 +288,7 @@ def test_el_script_guarda_json_y_markdown(consultas, monkeypatch, tmp_path):
 
     [fichero] = tmp_path.glob("*.json")
     evaluacion = json.loads(fichero.read_text(encoding="utf-8"))
-    assert len(evaluacion["casos"]) == 57
+    assert len(evaluacion["casos"]) == 67
     assert evaluacion["resumen"]["categorias"]["dato"]["casos"] == 30
     assert evaluacion["observador"] is None
     assert fichero.with_suffix(".md").is_file()
