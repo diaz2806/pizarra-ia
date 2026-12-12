@@ -1,6 +1,6 @@
 // Guarda en app/capturas/ un PNG de cada ruta en escritorio, tableta y móvil, con los
 // datos de ejemplo. Falla si alguna pantalla tiene scroll horizontal o errores.
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { chromium } from '@playwright/test'
@@ -178,6 +178,106 @@ async function entero(pagina) {
   }
 }
 
+// ---- Comprobaciones de accesibilidad (sin axe-core) ----
+
+const hexARgb = (hex) => {
+  const h = hex.replace('#', '')
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+}
+const mezclar = (frente, fondo, alfa) => frente.map((c, i) => c * alfa + fondo[i] * (1 - alfa))
+const luminancia = (rgb) => {
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+// Contraste WCAG entre dos colores [r, g, b]: de 1 a 21.
+export function contraste(a, b) {
+  const [clara, oscura] = [luminancia(a), luminancia(b)].sort((x, y) => y - x)
+  return (clara + 0.05) / (oscura + 0.05)
+}
+
+// Pares (texto, fondo) que usa la interfaz para texto, leídos de tokens.css.
+// Los dos últimos son las etiquetas del sello (color fijo sobre un 20 % / 15 % del token).
+async function comprobarContrastes() {
+  const css = await readFile(new URL('../src/estilos/tokens.css', import.meta.url), 'utf8')
+  const t = {}
+  for (const [, nombre, valor] of css.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) t[nombre] = hexARgb(valor)
+  const fondos = ['estadio', 'grada', 'grada-alta']
+  const pares = []
+  for (const texto of ['cal', 'cal-tenue', 'amarilla', 'roja']) {
+    for (const fondo of fondos) pares.push([`--${texto} sobre --${fondo}`, t[texto], t[fondo]])
+  }
+  pares.push(['--estadio sobre --amarilla', t.estadio, t.amarilla])
+  pares.push(['#7dd3a0 sobre --cesped 20 % (sello verificado)', hexARgb('#7dd3a0'), mezclar(t.cesped, t.grada, 0.2)])
+  pares.push(['#ff8a8e sobre --roja 15 % (sello sin verificar)', hexARgb('#ff8a8e'), mezclar(t.roja, t.grada, 0.15)])
+  const malos = []
+  for (const [nombre, texto, fondo] of pares) {
+    const c = contraste(texto, fondo)
+    if (c < 4.5) malos.push(`Contraste ${c.toFixed(2)}:1 (< 4,5:1) en ${nombre}`)
+  }
+  return malos
+}
+
+// Comprobaciones sobre la página ya cargada. Devuelve la lista de problemas con mensaje claro.
+export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
+  const problemas = await pagina.evaluate((movil) => {
+    const salida = []
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      const e = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && e.visibility !== 'hidden' && e.display !== 'none'
+    }
+    const describir = (el) => {
+      const clase = typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''
+      return `<${el.tagName.toLowerCase()}${clase}> «${(el.textContent || '').trim().slice(0, 30)}»`
+    }
+    const nombreDe = (el) => {
+      const ref = el.getAttribute('aria-labelledby')
+      const porRef = ref ? ref.split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ') : ''
+      return (
+        el.getAttribute('aria-label') || porRef || el.getAttribute('title') || (el.textContent || '').trim() || ''
+      ).trim()
+    }
+    for (const b of document.querySelectorAll('button, [role=button]')) {
+      if (visible(b) && !nombreDe(b)) salida.push(`Botón sin nombre accesible: ${describir(b)}`)
+    }
+    for (const i of document.querySelectorAll('img, [role=img]')) {
+      if (!visible(i) || i.getAttribute('aria-hidden') === 'true') continue
+      const nombre = i.tagName === 'IMG' ? i.getAttribute('alt') ?? nombreDe(i) : nombreDe(i)
+      if (!nombre && !(i.tagName === 'IMG' && i.getAttribute('alt') === '')) {
+        salida.push(`Imagen sin nombre accesible: ${describir(i)}`)
+      }
+    }
+    const h1 = [...document.querySelectorAll('h1')].filter(visible).length
+    if (h1 !== 1) salida.push(`Debe haber un solo h1 y hay ${h1}`)
+    if (movil) {
+      for (const el of document.querySelectorAll('button, a[href], [role=button], input, select, summary')) {
+        if (!visible(el)) continue
+        const r = el.getBoundingClientRect()
+        if (r.width < 44 || r.height < 44) {
+          salida.push(`Objetivo táctil de ${Math.round(r.width)}×${Math.round(r.height)} px (< 44): ${describir(el)}`)
+        }
+      }
+    }
+    return salida
+  }, movil)
+
+  // Foco visible: tras tabular al primer elemento enfocable debe verse un contorno o sombra.
+  await pagina.evaluate(() => document.activeElement?.blur())
+  await pagina.keyboard.press('Tab')
+  const foco = await pagina.evaluate(() => {
+    const el = document.activeElement
+    if (!el || el === document.body) return 'ninguno'
+    const e = getComputedStyle(el)
+    const contorno = e.outlineStyle !== 'none' && parseFloat(e.outlineWidth) > 0
+    return contorno || e.boxShadow !== 'none' ? 'ok' : `${el.tagName.toLowerCase()} «${(el.textContent || '').trim().slice(0, 30)}»`
+  })
+  if (foco !== 'ok' && foco !== 'ninguno') problemas.push(`El foco no se ve en ${foco}`)
+  return [...new Set(problemas)]
+}
+
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const destino = fileURLToPath(new URL('../capturas/', import.meta.url))
 
@@ -191,6 +291,7 @@ let navegador
 
 try {
   await mkdir(destino, { recursive: true })
+  for (const malo of await comprobarContrastes()) fallos.push(malo)
   navegador = await chromium.launch()
   for (const [pantalla, viewport] of Object.entries(PANTALLAS)) {
     const pagina = await navegador.newPage({ viewport })
@@ -224,6 +325,9 @@ try {
         if (sobra > 0) fallos.push(`${vista} ${pantalla}: ${sobra}px de scroll horizontal`)
       }
       await medir(nombre)
+      for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+        fallos.push(`${nombre} ${pantalla}: ${problema}`)
+      }
       if (nombre === 'partido') {
         await replay(pagina, async (momento, entera = false) => {
           if (!entera) await pagina.evaluate(() => window.scrollTo(0, 0))
