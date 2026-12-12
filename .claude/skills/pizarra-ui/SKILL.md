@@ -17,17 +17,20 @@ si algo de esta skill y el prototipo no coinciden, manda el prototipo y avisa en
 
 La app se llama **TacticFox** (el repo y el paquete siguen siendo `pizarra-ia` y `pizarra`).
 
-- **Logotipo:** «Tactic» en `--cal` y «Fox» en `--zorro`, en Barlow Condensed 700, sin mayúsculas forzadas.
-- **Marca pequeña:** `app/public/tacticfox-marca.svg` (cabeza de zorro con prismáticos, legible a 16 px).
-  Es el favicon y va junto al logotipo en la cabecera.
-- **Mascota:** `app/public/tacticfox-mascota.jpg` (original en `docs/diseno/marca/`). Solo en
-  la portada de Inicio, en pantallas vacías o de carga y en el README; nunca dentro de las
-  vistas de datos (campo, vestuario, cara a cara).
-- **`--zorro: #F07A2B`** es el color de la marca y se usa solo en el logotipo y la mascota.
-  En la interfaz el énfasis sigue siendo `--amarilla` (aviso del Observador): no los mezcles
-  en un mismo componente.
+- **Logo:** la ilustración del zorro con prismáticos que eligió Alberto
+  (`docs/diseno/marca/tacticfox-original.jpg`). No se redibuja, no se simplifica y no se le
+  añade texto: es la imagen tal cual en todos los tamaños.
+  - `app/public/tacticfox-logo.jpg` (768 px): splash.
+  - `app/public/tacticfox-logo-128.png`: cabecera, a 32 px con esquinas de 8 px.
+  - `app/public/favicon-32.png` y `apple-touch-icon.png`: favicon e icono de móvil.
+- **Nombre:** «Tactic» en `--cal` y «Fox» en `--zorro`, en Barlow Condensed 700. La imagen no
+  lleva el nombre; el nombre siempre lo escribe la app al lado o debajo.
+- **Splash** (`app/src/componentes/Splash/`): al entrar, el logo en grande con el nombre y el
+  lema «El partido, explicado con datos»; se desvanece solo a los ~2 s, o antes al pulsar.
+  Una vez por sesión, y nunca en las capturas automáticas (`navigator.webdriver`).
+- **`--zorro: #F07A2B`** es el color de la marca y se usa solo en el nombre. En la interfaz el
+  énfasis sigue siendo `--amarilla` (aviso del Observador).
 - El zorro es la marca de la app, no un personaje: los agentes siguen siendo las camisetas.
-- Lema: «El partido, explicado con datos».
 
 ## Para quién y para qué
 

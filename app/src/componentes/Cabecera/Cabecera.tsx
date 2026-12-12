@@ -9,17 +9,10 @@ export default function Cabecera() {
   return (
     <header className={estilos.cabecera}>
       <Link to="/" className={estilos.marca}>
-        <svg viewBox="0 0 26 26" aria-hidden="true">
-          <rect x="1" y="4" width="24" height="18" rx="2" fill="var(--cesped)" />
-          <path
-            d="M13 4v18M1 9h4v8H1M25 9h-4v8h4"
-            fill="none"
-            stroke="var(--cal)"
-            strokeWidth="1.2"
-          />
-          <circle cx="13" cy="13" r="3.2" fill="none" stroke="var(--cal)" strokeWidth="1.2" />
-        </svg>
-        Pizarra IA
+        <img src="/tacticfox-logo-128.png" alt="" width="32" height="32" className={estilos.logo} />
+        <span>
+          Tactic<span className={estilos.fox}>Fox</span>
+        </span>
       </Link>
       <nav className={estilos.selector} aria-label="Partido">
         <span>Euro 2024</span>
