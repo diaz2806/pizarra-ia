@@ -1,4 +1,10 @@
-# Pizarra IA
+<p align="center">
+  <img src="docs/diseno/marca/tacticfox-logo.jpg" alt="Logo de TacticFox: un zorro con prismáticos" width="240">
+</p>
+
+<h1 align="center">TacticFox</h1>
+
+> El repositorio se llama `pizarra-ia` y el paquete Python, `pizarra`.
 
 Analista táctico de fútbol formado por varios agentes de IA. Estudia los 51 partidos de la
 Euro 2024, explica con datos cómo jugó cada selección y, al reproducir un partido, avisa por
@@ -11,7 +17,7 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 ## Qué es
 
 Un partido genera unos 3.400 eventos. Las estadísticas habituales no explican el porqué y un
-chatbot genérico inventa cifras que no se pueden comprobar. Pizarra IA calcula las métricas
+chatbot genérico inventa cifras que no se pueden comprobar. TacticFox calcula las métricas
 en código y usa agentes solo para interpretarlas, con un Crítico que marca toda cifra sin
 respaldo en los datos.
 
