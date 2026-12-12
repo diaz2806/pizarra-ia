@@ -47,7 +47,7 @@ export default function Splash() {
       aria-label="Cargando TacticFox"
       onClick={() => setSaliendo(true)}
     >
-      <img className={estilos.logo} src="/tacticfox-logo.jpg" alt="" width="768" height="768" />
+      <img className={estilos.logo} src="/tacticfox-logo.png" alt="" width="768" height="768" />
       <p className={estilos.nombre}>
         Tactic<span>Fox</span>
       </p>

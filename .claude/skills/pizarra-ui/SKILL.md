@@ -18,10 +18,10 @@ si algo de esta skill y el prototipo no coinciden, manda el prototipo y avisa en
 La app se llama **TacticFox** (el repo y el paquete siguen siendo `pizarra-ia` y `pizarra`).
 
 - **Logo:** la ilustración del zorro con prismáticos que eligió Alberto
-  (`docs/diseno/marca/tacticfox-original.jpg`). No se redibuja, no se simplifica y no se le
+  (`docs/diseno/marca/tacticfox-original.jpg`; recortada con las esquinas transparentes en `tacticfox-logo.png`). No se redibuja, no se simplifica y no se le
   añade texto: es la imagen tal cual en todos los tamaños.
-  - `app/public/tacticfox-logo.jpg` (768 px): splash.
-  - `app/public/tacticfox-logo-128.png`: cabecera, a 32 px con esquinas de 8 px.
+  - `app/public/tacticfox-logo.png` (768 px, esquinas transparentes): splash.
+  - `app/public/tacticfox-logo-128.png`: cabecera, a 32 px.
   - `app/public/favicon-32.png` y `apple-touch-icon.png`: favicon e icono de móvil.
 - **Nombre:** «Tactic» en `--cal` y «Fox» en `--zorro`, en Barlow Condensed 700. La imagen no
   lleva el nombre; el nombre siempre lo escribe la app al lado o debajo.

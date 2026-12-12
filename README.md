@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/diseno/marca/tacticfox-logo.jpg" alt="Logo de TacticFox: un zorro con prismáticos" width="240">
+  <img src="docs/diseno/marca/tacticfox-logo.png" alt="Logo de TacticFox: un zorro con prismáticos" width="240">
 </p>
 
 <h1 align="center">TacticFox</h1>
