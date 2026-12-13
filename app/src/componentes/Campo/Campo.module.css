@@ -3,13 +3,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--espacio-md);
 }
 
 .opciones {
   display: flex;
-  gap: 4px;
-  padding: 3px;
+  gap: var(--espacio-xs);
+  padding: 3px; /* Excepción: marco de 3 px del selector. */
   background: var(--estadio);
   border-radius: 8px;
 }
@@ -18,13 +18,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 5px 12px;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-xs) var(--espacio-md);
   background: none;
   border: 0;
   border-radius: 6px;
   color: var(--cal-tenue);
-  font-size: 14px;
+  font-size: var(--texto-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -39,7 +39,7 @@
   position: relative;
   width: 100%;
   max-width: 90vh;
-  margin: 14px auto 0;
+  margin: var(--espacio-md) auto 0;
   overflow: hidden;
   border-radius: 6px;
 }
@@ -56,10 +56,10 @@
   left: 50%;
   width: max-content;
   max-width: 90%;
-  padding: 8px 14px;
+  padding: var(--espacio-sm) var(--espacio-md);
   background: var(--grada);
   border-radius: var(--radio-dato);
-  font-size: 14px;
+  font-size: var(--texto-sm);
   text-align: center;
   transform: translate(-50%, -50%);
 }
@@ -74,7 +74,7 @@
 /* El viewBox mide 120: a 390 px de pantalla 1 unidad ≈ 3 px, así que 3.8 ≈ 11 px. */
 .sentido {
   fill: var(--cal);
-  font-size: 3.8px;
+  font-size: 3.8px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
 }
 
 /* Contorno oscuro bajo los tiros: el color de la selección se distingue del césped. */
@@ -148,16 +148,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 18px;
-  margin-top: 10px;
+  gap: var(--espacio-sm) var(--espacio-lg);
+  margin-top: var(--espacio-md);
   color: var(--cal-tenue);
-  font-size: 14px;
+  font-size: var(--texto-sm);
 }
 
 .leyenda > span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--espacio-sm);
 }
 
 .punto {
@@ -187,6 +187,6 @@
   }
 
   .leyenda {
-    font-size: 13px;
+    font-size: var(--texto-xs);
   }
 }

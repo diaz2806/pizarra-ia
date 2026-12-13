@@ -3,14 +3,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--espacio-sm);
   min-height: 120px;
-  margin-top: 14px;
-  padding: 16px;
+  margin-top: var(--espacio-md);
+  padding: var(--espacio-lg);
   border: 1px dashed var(--linea);
   border-radius: var(--radio-dato);
   color: var(--cal-tenue);
-  font-size: 14px;
+  font-size: var(--texto-sm);
   text-align: center;
 }
 
@@ -21,7 +21,7 @@
 
 .detalle {
   max-width: 48ch;
-  font-size: 13px;
+  font-size: var(--texto-xs);
 }
 
 .error {
@@ -52,7 +52,7 @@
 
 .reintentar {
   min-height: 44px;
-  padding: 6px 20px;
+  padding: var(--espacio-sm) var(--espacio-xl);
   border: 1px solid var(--linea);
   border-radius: 999px;
   background: var(--grada-alta);

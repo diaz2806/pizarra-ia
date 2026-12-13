@@ -31,9 +31,9 @@
 
 .informe {
   display: inline-block;
-  margin-top: 12px;
+  margin-top: var(--espacio-md);
   color: var(--amarilla);
-  font-size: 14px;
+  font-size: var(--texto-sm);
 }
 
 .pestanas {
@@ -43,7 +43,7 @@
 @media (max-width: 768px) {
   .informe {
     min-height: 44px;
-    padding: 12px 0;
+    padding: var(--espacio-md) 0;
   }
 }
 
@@ -64,7 +64,7 @@
 
 .caraACara,
 .pregunta {
-  font-size: 14px;
+  font-size: var(--texto-sm);
 }
 
 /* Tableta estrecha: campo y momentum a todo el ancho; vestuario y cara a cara en dos columnas.
@@ -85,7 +85,7 @@
   .rejilla {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--espacio-md);
   }
 
   /* Hueco para la barra fija: sin él tapa el pie, que cita a StatsBomb. */
@@ -94,7 +94,7 @@
   }
 
   .campo {
-    padding: 14px 8px;
+    padding: var(--espacio-md) var(--espacio-sm);
   }
 
   .oculta {
