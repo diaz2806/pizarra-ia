@@ -1,7 +1,8 @@
 """Evalúa al Analista con el set de regresión y al Observador con los momentos clave.
 
 Hace cada pregunta de `eval/regresion/preguntas.yaml` al Analista y guarda un JSON y
-un Markdown en `eval/resultados/`. Las preguntas son de la final (partido 3943043).
+un Markdown en `eval/resultados/`. Cada pregunta lleva su `partido_id` (por defecto, la
+final, 3943043); se hacen las del partido pedido.
 
 Variables de entorno:
   PIZARRA_DB_URL  base de datos con Gold (usuario de solo lectura). Obligatoria.
@@ -12,6 +13,7 @@ Variables de entorno:
   PIZARRA_DATOS   carpeta con los eventos de Silver para el Observador (data/).
 
 Uso: python scripts/evaluar.py --partido 3943043
+     python scripts/evaluar.py --partido 3942819 --borrador   (momentos clave)
 """
 
 import argparse
@@ -34,6 +36,7 @@ from pizarra.evaluacion import (  # noqa: E402
     evaluar_observador,
     informe_markdown,
     juzgar_caso,
+    momentos_borrador,
     resumir,
 )
 from pizarra.ingesta.pipeline import leer_eventos_silver  # noqa: E402
@@ -56,10 +59,26 @@ def main(argumentos=None):
         default=RESULTADOS,
         help="carpeta de los resultados (por defecto, eval/resultados/)",
     )
+    parser.add_argument(
+        "--borrador",
+        action="store_true",
+        help="no evalúa: escribe el borrador de momentos clave del partido desde "
+        "Silver (PIZARRA_DATOS) para completarlo a mano",
+    )
     opciones = parser.parse_args(argumentos)
     partido_id = opciones.partido
-    if partido_id != PARTIDO_DE_LAS_PREGUNTAS:
-        parser.error(f"solo hay preguntas del partido {PARTIDO_DE_LAS_PREGUNTAS}")
+    if opciones.borrador:
+        _escribir_borrador(partido_id)
+        return
+    todas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
+    preguntas = [
+        p for p in todas if p.get("partido_id", PARTIDO_DE_LAS_PREGUNTAS) == partido_id
+    ]
+    if not preguntas:
+        validos = sorted(
+            {p.get("partido_id", PARTIDO_DE_LAS_PREGUNTAS) for p in todas}
+        )
+        parser.error(f"solo hay preguntas de los partidos {', '.join(map(str, validos))}")
 
     url = os.environ.get(VARIABLE_URL)
     if not url:
@@ -71,7 +90,6 @@ def main(argumentos=None):
         raise SystemExit(f"{error} en Gold") from None
     llm = crear_llm()
     juez = crear_juez()
-    preguntas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
 
     # Primero el Observador: es inmediato y no depende del modelo.
     observador = _observador(partido_id)
@@ -120,9 +138,37 @@ def main(argumentos=None):
         raise SystemExit("Todas las preguntas han fallado: ¿está disponible el modelo?")
 
 
+def _datos():
+    return os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+
+
+def _escribir_borrador(partido_id):
+    """Guarda `momentos_clave/<partido>.json` como borrador; no pisa uno existente."""
+    destino = MOMENTOS / f"{partido_id}.json"
+    if destino.exists():
+        raise SystemExit(f"Ya existe {destino}: no se sobrescribe")
+    try:
+        eventos = leer_eventos_silver(_datos(), partido_id)
+    except FileNotFoundError as error:
+        raise SystemExit(f"Faltan los eventos de Silver: {error.filename}") from None
+    fichero = {
+        "partido_id": partido_id,
+        "borrador": True,
+        "nota": "BORRADOR generado con pizarra.evaluacion.momentos_borrador. "
+        "Pendiente de completar a mano; al terminar, poner borrador a false. "
+        "Datos: StatsBomb Open Data.",
+        "momentos": momentos_borrador(eventos),
+    }
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(
+        json.dumps(fichero, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"Borrador en {destino}: {len(fichero['momentos'])} momentos")
+
+
 def _observador(partido_id):
     """Evaluación del Observador, o `None` si faltan los eventos o los momentos."""
-    datos = os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+    datos = _datos()
     try:
         fichero = json.loads(
             (MOMENTOS / f"{partido_id}.json").read_text(encoding="utf-8")

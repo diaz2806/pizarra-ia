@@ -308,3 +308,82 @@ def test_el_script_guarda_json_y_markdown(consultas, monkeypatch, tmp_path):
 def test_el_script_rechaza_otro_partido():
     with pytest.raises(SystemExit):
         cargar_script().main(["--partido", "1"])
+
+
+def test_cada_pregunta_se_hace_solo_en_su_partido():
+    semifinales = {
+        caso["id"]: caso["partido_id"]
+        for caso in PREGUNTAS.values()
+        if "partido_id" in caso
+    }
+    assert set(semifinales.values()) == {3942819, 3942752}
+    assert sorted(semifinales) == [f"D{n}" for n in range(36, 44)]
+    # La final sigue siendo el partido por defecto: 72 preguntas.
+    finales = [c for c in PREGUNTAS.values() if "partido_id" not in c]
+    assert len(finales) == 72
+
+
+def test_el_script_hace_solo_las_preguntas_del_partido_pedido(monkeypatch, tmp_path):
+    script = cargar_script()
+
+    class ConsultasDeOtroPartido:
+        def partido(self, partido_id):
+            return {"id": partido_id}
+
+    visto = []
+
+    def evaluar_falso(pregunta, llm, consultas, partido_id):
+        visto.append((pregunta["id"], partido_id))
+        return {
+            "id": pregunta["id"],
+            "categoria": "dato",
+            "pregunta": pregunta["pregunta"],
+            "texto": "",
+            "verificada": False,
+            "veredicto": None,
+            "resultado": "fallo",
+            "motivos": [],
+            "revisar": False,
+            "segundos": 0.0,
+            "herramientas": [],
+            "llamadas": 0,
+        }
+
+    monkeypatch.setattr(script, "Consultas", lambda url: ConsultasDeOtroPartido())
+    monkeypatch.setattr(script, "crear_llm", LLMFalso)
+    monkeypatch.setattr(script, "evaluar_caso", evaluar_falso)
+    monkeypatch.setenv("PIZARRA_DB_URL", "sqlite://")
+    monkeypatch.setenv("PIZARRA_DATOS", str(tmp_path / "sin-datos"))
+
+    script.main(["--partido", "3942752", "--salida", str(tmp_path)])
+
+    assert visto == [(f"D{n}", 3942752) for n in range(40, 44)]
+
+
+def test_borrador_de_momentos_clave(monkeypatch, tmp_path):
+    script = cargar_script()
+    eventos = eventos_silver(
+        json.loads((RAIZ / "tests" / "fixtures" / f"eventos_{FINAL}.json").read_text("utf-8"))
+    )
+    monkeypatch.setattr(script, "MOMENTOS", tmp_path)
+    monkeypatch.setattr(script, "leer_eventos_silver", lambda base, partido: eventos)
+
+    script.main(["--partido", str(FINAL), "--borrador"])
+
+    escrito = json.loads((tmp_path / f"{FINAL}.json").read_text(encoding="utf-8"))
+    existente = json.loads(
+        (RAIZ / "eval" / "momentos_clave" / f"{FINAL}.json").read_text(encoding="utf-8")
+    )
+    assert escrito["borrador"] is True
+    assert escrito["momentos"] == existente["momentos"]
+    with pytest.raises(SystemExit):  # no pisa un fichero que ya existe
+        script.main(["--partido", str(FINAL), "--borrador"])
+
+
+def test_borrador_sin_silver_avisa(monkeypatch, tmp_path):
+    script = cargar_script()
+    monkeypatch.setattr(script, "MOMENTOS", tmp_path)
+    monkeypatch.setenv("PIZARRA_DATOS", str(tmp_path / "sin-datos"))
+    with pytest.raises(SystemExit):
+        script.main(["--partido", "3942819", "--borrador"])
+    assert not list(tmp_path.glob("*.json"))

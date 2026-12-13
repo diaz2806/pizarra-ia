@@ -320,6 +320,85 @@
     SELECT ROUND(CAST(MAX(x.xt) AS NUMERIC), 2) FROM xt_jugador x
     WHERE x.partido_id = 3943043
 
+# Otros partidos: `partido_id` (opcional; por defecto, la final) dice a qué partido se
+# hace la pregunta con `python scripts/evaluar.py --partido <id>`. Estos salen de la
+# tabla `partido` de Gold. Semifinales de la Euro 2024: 3942819 (Países Bajos 1-2
+# Inglaterra, 10/07/2024) y 3942752 (España 2-1 Francia, 09/07/2024).
+
+- id: D36
+  categoria: dato
+  partido_id: 3942819
+  pregunta: ¿Cuántos goles marcó Países Bajos?
+  respuesta_esperada: 1
+  consulta_gold: >
+    SELECT CASE WHEN s.id = p.local_id THEN p.goles_local ELSE p.goles_visitante END
+    FROM partido p JOIN seleccion s ON s.id IN (p.local_id, p.visitante_id)
+    WHERE p.id = 3942819 AND s.nombre = 'Netherlands'
+
+- id: D37
+  categoria: dato
+  partido_id: 3942819
+  pregunta: ¿Cuántos goles marcó Inglaterra?
+  respuesta_esperada: 2
+  consulta_gold: >
+    SELECT CASE WHEN s.id = p.local_id THEN p.goles_local ELSE p.goles_visitante END
+    FROM partido p JOIN seleccion s ON s.id IN (p.local_id, p.visitante_id)
+    WHERE p.id = 3942819 AND s.nombre = 'England'
+
+- id: D38
+  categoria: dato
+  partido_id: 3942819
+  pregunta: ¿En qué fecha se jugó este partido?
+  respuesta_esperada: "2024-07-10"
+  consulta_gold: >
+    SELECT CAST(fecha AS TEXT) FROM partido WHERE id = 3942819
+
+- id: D39
+  categoria: dato
+  partido_id: 3942819
+  pregunta: ¿En qué fase de la Euro se jugó este partido?
+  respuesta_esperada: Semi-finals
+  alternativas: ["semifinal", "semifinales", "semi-final"]
+  consulta_gold: >
+    SELECT fase FROM partido WHERE id = 3942819
+
+- id: D40
+  categoria: dato
+  partido_id: 3942752
+  pregunta: ¿Cuántos goles marcó España?
+  respuesta_esperada: 2
+  consulta_gold: >
+    SELECT CASE WHEN s.id = p.local_id THEN p.goles_local ELSE p.goles_visitante END
+    FROM partido p JOIN seleccion s ON s.id IN (p.local_id, p.visitante_id)
+    WHERE p.id = 3942752 AND s.nombre = 'Spain'
+
+- id: D41
+  categoria: dato
+  partido_id: 3942752
+  pregunta: ¿Cuántos goles marcó Francia?
+  respuesta_esperada: 1
+  consulta_gold: >
+    SELECT CASE WHEN s.id = p.local_id THEN p.goles_local ELSE p.goles_visitante END
+    FROM partido p JOIN seleccion s ON s.id IN (p.local_id, p.visitante_id)
+    WHERE p.id = 3942752 AND s.nombre = 'France'
+
+- id: D42
+  categoria: dato
+  partido_id: 3942752
+  pregunta: ¿En qué fecha se jugó este partido?
+  respuesta_esperada: "2024-07-09"
+  consulta_gold: >
+    SELECT CAST(fecha AS TEXT) FROM partido WHERE id = 3942752
+
+- id: D43
+  categoria: dato
+  partido_id: 3942752
+  pregunta: ¿En qué fase de la Euro se jugó este partido?
+  respuesta_esperada: Semi-finals
+  alternativas: ["semifinal", "semifinales", "semi-final"]
+  consulta_gold: >
+    SELECT fase FROM partido WHERE id = 3942752
+
 # Preguntas tácticas (categoria "tactica"): respuesta libre que puntúa el juez.
 # `hechos` son lo que la respuesta debe mencionar; cada uno lleva `consulta_gold`
 # (una fila y una columna) y `valor`, el resultado de ejecutarla.
