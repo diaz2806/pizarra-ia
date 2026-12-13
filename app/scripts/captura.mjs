@@ -13,6 +13,7 @@ const RUTAS = {
   camisetas: '/camisetas',
   seleccion: '/seleccion/Spain',
   rival: '/seleccion/Spain/rival',
+  preparar: '/rival?propia=Spain&rival=England',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -177,6 +178,56 @@ async function estadosSeleccion(pagina, base, fallos) {
     await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
   } catch {
     fallos.push('Reintentar no vuelve a pedir los datos de la selección')
+  }
+}
+
+// Preparar rival: sin elegir, rival sin datos (vacío), carga y error con reintento.
+async function estadosRival(pagina, base, fallos) {
+  const destinoPng = (nombre) => `${destino}${nombre}-escritorio.png`
+
+  await pagina.goto(base + '/rival', { waitUntil: 'networkidle' })
+  try {
+    await pagina.getByText('Elige tu selección y el rival').waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-sin-elegir') })
+  } catch {
+    fallos.push('Preparar rival sin elegir no muestra el estado vacío')
+  }
+
+  await pagina.goto(base + '/rival?propia=Spain&rival=Italy', { waitUntil: 'networkidle' })
+  try {
+    await pagina.getByText('Todavía no hay ficha para preparar este rival.').waitFor({ timeout: 5000 })
+    await pagina.getByText('Aún no hay estilos de juego calculados').waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-vacio') })
+  } catch {
+    fallos.push('Preparar rival sin datos no muestra el estado vacío')
+  }
+
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:carga-lenta', 'seleccion'))
+  await pagina.goto(base + RUTAS.preparar, { waitUntil: 'domcontentloaded' })
+  try {
+    await pagina.getByRole('status').first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-carga') })
+  } catch {
+    fallos.push('Preparar rival no muestra el estado de carga')
+  }
+  await pagina.evaluate(() => sessionStorage.removeItem('pizarra:carga-lenta'))
+
+  // El script de inicio del informe pone su propia marca en cada navegación: este, que
+  // va después, pisa la marca solo en `/rival` y no afecta al resto de pantallas.
+  await pagina.addInitScript(() => {
+    if (location.pathname === '/rival') sessionStorage.setItem('pizarra:falla-una-vez', 'seleccion')
+  })
+  await pagina.goto(base + RUTAS.preparar, { waitUntil: 'networkidle' })
+  const reintentos = pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' })
+  try {
+    await reintentos.first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-error') })
+    await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+    while ((await reintentos.count()) > 0) await reintentos.first().click()
+    await pagina.getByText('Presionar alto en la salida de balón').waitFor({ timeout: 5000 })
+    await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
+  } catch (error) {
+    fallos.push(`Reintentar no vuelve a pedir los datos de Preparar rival: ${error.message}`)
   }
 }
 
@@ -404,7 +455,12 @@ try {
         fallos.push('Reintentar no vuelve a pedir el informe')
       }
     }
-    if (pantalla === 'escritorio') await estadosSeleccion(pagina, base, fallos)
+    if (pantalla === 'escritorio') {
+      // `estadosSeleccion` acaba con un `addInitScript` que deja la marca de fallo puesta:
+      // por eso va el último.
+      await estadosRival(pagina, base, fallos)
+      await estadosSeleccion(pagina, base, fallos)
+    }
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
       await entero(pagina)

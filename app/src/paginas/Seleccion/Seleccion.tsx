@@ -51,6 +51,11 @@ export function ListaSelecciones() {
     <section className={`panel ${estilos.lista}`} aria-label="Selecciones">
       <h2>Selecciones</h2>
       <p className="sub">Informe, estilo de juego y ficha para preparar al rival.</p>
+      <p>
+        <Link to="/rival" className={estilos.enlace}>
+          Preparar rival
+        </Link>
+      </p>
       <ul>
         {nombres.map((nombre) => (
           <li key={nombre}>
