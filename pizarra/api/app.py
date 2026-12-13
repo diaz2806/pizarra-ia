@@ -6,7 +6,8 @@ Arranca con ``uvicorn pizarra.api.app:app --reload``; la documentación está en
 - ``PIZARRA_DATOS``: carpeta base de datos, con los eventos de Silver (``data``).
 - ``PIZARRA_LLM`` y compañía: el modelo (ver `pizarra.agentes.llm`).
 
-Los informes generados se guardan en ``informes/`` y las alertas de cada partido, en
+Los informes generados se guardan en ``informes/`` (los de selección y los de Preparar
+rival, en ``informes/selecciones/`` y ``informes/rivales/``) y las alertas de cada partido, en
 memoria: si cambian los datos, hay que pedir ``?regenerar=true`` y reiniciar.
 
 Los errores llegan al cliente como ``{"detail": ...}``, sin trazas ni rutas.
@@ -31,8 +32,10 @@ from pydantic import BaseModel, StringConstraints
 
 from pizarra.agentes.analista import Analista
 from pizarra.agentes.informe import generar_informe
+from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
 from pizarra.agentes.llm import crear_llm
 from pizarra.agentes.observador import Observador
+from pizarra.agentes.rival import preparar_rival
 from pizarra.consultas import Consultas
 from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta.pipeline import leer_eventos_silver
@@ -43,6 +46,7 @@ ORIGEN_FRONTEND = "http://localhost:5173"  # el servidor de desarrollo de Vite
 VELOCIDAD_MAXIMA = 1000
 MIN_PREGUNTA = 3  # caracteres, sin contar los espacios de los extremos
 MAX_PREGUNTA = 500
+MAX_SELECCION = 60  # caracteres del nombre o id de una selección
 MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
@@ -62,6 +66,8 @@ CAMPOS_EVENTO = {
 }
 
 PartidoId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
+# Nombre (`Spain`) o id de la selección.
+SeleccionRuta = Annotated[str, ParametroRuta(min_length=1, max_length=MAX_SELECCION)]
 
 registro = logging.getLogger(__name__)
 
@@ -244,6 +250,53 @@ def crear_app(
                 texto = generar_informe(partido_id, analista(), gold())
             _guardar(ruta, texto)
         return PlainTextResponse(texto, media_type="text/markdown")
+
+    def seleccion_o_404(seleccion):
+        """(id, nombre) de la selección en Gold, o 404."""
+        listado = gold().listar_partidos()["datos"]
+        try:
+            return _buscar(seleccion.strip(), listado)
+        except ValueError:
+            raise HTTPException(404, "No existe la selección") from None
+
+    def informe_de_seleccion(seleccion, regenerar, carpeta, generar):
+        ident, _ = seleccion_o_404(seleccion)
+        ruta = Path(informes) / carpeta / f"{ident}.md"
+        if ruta.is_file() and not regenerar:
+            texto = ruta.read_text(encoding="utf-8")
+        else:
+            with _modelo_disponible():
+                agente = analista()  # un modelo mal configurado es un 502, no un 404
+                try:
+                    texto = generar(ident, agente, gold())
+                except ValueError:
+                    # Sin métricas en Gold: no es un fallo del modelo.
+                    raise HTTPException(
+                        404, "No hay datos para el informe de esta selección"
+                    ) from None
+            _guardar(ruta, texto)
+        return PlainTextResponse(texto, media_type="text/markdown")
+
+    @app.get("/api/selecciones/{seleccion}/informe", response_class=PlainTextResponse)
+    def informe_seleccion(seleccion: SeleccionRuta, regenerar: bool = False):
+        """Informe de la selección en Markdown (nombre o id), guardado en `informes/`."""
+        return informe_de_seleccion(
+            seleccion, regenerar, "selecciones", generar_informe_seleccion
+        )
+
+    @app.get("/api/selecciones/{seleccion}/rival", response_class=PlainTextResponse)
+    def rival(seleccion: SeleccionRuta, regenerar: bool = False):
+        """«Preparar rival»: ficha de la selección con recomendaciones, en Markdown."""
+        return informe_de_seleccion(seleccion, regenerar, "rivales", preparar_rival)
+
+    @app.get("/api/selecciones/{seleccion}/estilo")
+    def estilo(seleccion: SeleccionRuta):
+        """Estilo de juego de la selección en el torneo, con las que se le parecen."""
+        ident, _ = seleccion_o_404(seleccion)
+        respuesta = gold().estilo_juego(ident)
+        if not respuesta["datos"]:
+            raise HTTPException(404, "Aún no hay estilos de juego calculados")
+        return respuesta
 
     return app
 
