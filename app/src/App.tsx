@@ -8,6 +8,7 @@ import Camisetas from './paginas/Camisetas/Camisetas'
 import Inicio from './paginas/Inicio/Inicio'
 import Informe from './paginas/Informe/Informe'
 import Partido from './paginas/Partido/Partido'
+import Seleccion from './paginas/Seleccion/Seleccion'
 
 export default function App() {
   const { pathname } = useLocation()
@@ -21,6 +22,8 @@ export default function App() {
         <Route path="/" element={<Inicio />} />
         <Route path="/partido/:id" element={<Partido />} />
         <Route path="/partido/:id/informe" element={<Informe />} />
+        <Route path="/seleccion/:nombre" element={<Seleccion vista="informe" />} />
+        <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
         <Route path="/camisetas" element={<Camisetas />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
