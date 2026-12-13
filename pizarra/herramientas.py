@@ -203,6 +203,34 @@ HERRAMIENTAS = [
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,
     ),
+    _herramienta(
+        "xt_jugadores",
+        "xT (amenaza esperada) de cada jugador en un partido, de más a menos: `jugador`, "
+        "`seleccion`, `xt` (suma del valor que sus pases y conducciones añaden al "
+        "ataque) y `acciones`. Solo se compara dentro del mismo partido. Máximo "
+        f"{MAX_JUGADORES} filas; si `fuente.truncado`, faltan.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+        limite=_entero(f"Filas como mucho; el máximo es {MAX_JUGADORES}.", 1),
+    ),
+    _herramienta(
+        "xt_selecciones",
+        "xT (amenaza esperada) de cada selección en un partido: `xt` (suma del de sus "
+        "jugadores) y `acciones`.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+    ),
+    _herramienta(
+        "estilo_juego",
+        "Estilo de juego de una selección en todo el torneo: `grupo`, `etiqueta`, "
+        "`partidos` usados, rasgos medios por partido (`ppda`, `altura_recuperacion`, "
+        "`field_tilt`, `pases`) y `similares`: selecciones de su mismo grupo. Vacío si "
+        "aún no se han calculado los estilos.",
+        ["seleccion"],
+        seleccion=_SELECCION,
+    ),
 ]
 ESQUEMAS = {h["nombre"]: h["parametros"] for h in HERRAMIENTAS}
 
@@ -240,6 +268,9 @@ def ejecutar(consultas, nombre, argumentos):
     """Lanza una llamada ya validada, con el tope de filas de `eventos`."""
     if nombre == "eventos":
         limite = min(argumentos.get("limite", MAX_EVENTOS), MAX_EVENTOS)
+        argumentos = {**argumentos, "limite": limite}
+    if nombre == "xt_jugadores":
+        limite = min(argumentos.get("limite", MAX_JUGADORES), MAX_JUGADORES)
         argumentos = {**argumentos, "limite": limite}
     return getattr(consultas, nombre)(**argumentos)
 

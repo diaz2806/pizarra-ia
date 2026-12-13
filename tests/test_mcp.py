@@ -33,7 +33,11 @@ LLAMADAS = {
     "red_pases": {"partido_id": FINAL, "seleccion": "Spain"},
     "cambios_tacticos": {"partido_id": FINAL},
     "alineaciones": {"partido_id": FINAL, "seleccion": "England"},
+    "xt_jugadores": {"partido_id": FINAL, "seleccion": "Spain"},
+    "xt_selecciones": {"partido_id": FINAL},
 }
+# Sin datos con una sola partida en Gold: los estilos agrupan varias selecciones.
+SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego"}
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +82,7 @@ def _llamar(servidor, nombre, argumentos):
 def test_registra_las_herramientas_esperadas(servidor):
     herramientas = _con_cliente(servidor, lambda c: c.list_tools()).tools
 
-    assert {h.name for h in herramientas} == set(LLAMADAS)
+    assert {h.name for h in herramientas} == set(LLAMADAS) | SIN_DATOS_EN_LA_FIXTURE
     assert all(h.description for h in herramientas)
 
 
