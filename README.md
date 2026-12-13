@@ -183,8 +183,13 @@ sobre un partido (`responder`). El modelo se elige con variables de entorno:
 | `PIZARRA_LLM_TEMPERATURA` | Temperatura | `0.2` |
 | `PIZARRA_LLM_TIMEOUT` | Tiempo máximo de cada llamada, en segundos | `120` |
 | `PIZARRA_LLM_MAX_TOKENS` | Tokens máximos de cada respuesta | `16000` |
-| `PIZARRA_OLLAMA_NUM_CTX` | Contexto que se pide a Ollama (por defecto corta sin avisar) | `8192` |
+| `PIZARRA_OLLAMA_NUM_CTX` | Contexto que se pide a Ollama; su API compatible con OpenAI lo ignora, así que fija también `OLLAMA_CONTEXT_LENGTH` (abajo) | `8192` |
 | `ANTHROPIC_API_KEY` | Clave para `anthropic` (de pago) | — |
+
+**Contexto de Ollama.** Su valor por defecto (4096 tokens) no da ni para el prompt del
+Analista, y Ollama lo aplica aunque el código pida más. Fíjalo en el propio Ollama y
+reinícialo (en Windows: `setx OLLAMA_CONTEXT_LENGTH 16384`, salir de Ollama desde el icono
+de la bandeja y volver a abrirlo). Comprueba con `ollama ps` que la columna `CONTEXT` pone 16384.
 
 Con Ollama, descarga antes el modelo (`ollama pull qwen3:4b-instruct-2507-q4_K_M`).
 
