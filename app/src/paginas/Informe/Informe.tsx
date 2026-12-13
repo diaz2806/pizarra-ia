@@ -4,8 +4,17 @@ import remarkGfm from 'remark-gfm'
 
 import { api } from '../../api'
 import Hueco from '../../componentes/Hueco/Hueco'
+import { SELECCIONES } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Informe.module.css'
+
+/** El informe llega con los nombres de Gold (inglés): se muestran en español, como en el resto de la app. */
+function enEspanol(markdown: string): string {
+  return Object.entries(SELECCIONES).reduce(
+    (texto, [ingles, { nombre }]) => texto.replace(new RegExp(`\\b${ingles}\\b`, 'g'), nombre),
+    markdown,
+  )
+}
 
 /** El informe del partido: el Markdown que genera la API, con el estilo de la app. */
 export default function Informe() {
@@ -66,7 +75,7 @@ export default function Informe() {
           ),
         }}
       >
-        {markdown}
+        {enEspanol(markdown)}
       </Markdown>
     </main>
   )

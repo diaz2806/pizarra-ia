@@ -28,7 +28,7 @@ foco visible en el primer elemento enfocable, sin scroll horizontal ni errores d
 | Estado | Hallazgo | Tamaño | Cómo se ve |
 | --- | --- | --- | --- |
 | Resuelto | Los enlaces «Volver al partido» y «StatsBomb Open Data» ya no se marcan como objetivo táctil < 44 px | móvil | `captura` |
-| Abierto (media) | El título y las tablas usan los nombres en inglés («Spain – England») mientras el resto de la app usa los nombres en español («España»). Viene del markdown del informe, no de la interfaz | todos | captura `informe-escritorio` |
+| Resuelto (media) | El título y las tablas usaban los nombres en inglés («Spain – England») mientras el resto de la app usa los nombres en español («España»). `Informe.tsx` traduce los nombres de selección del markdown con `SELECCIONES` antes de pintarlo | todos | captura `informe-escritorio` |
 | Abierto (baja) | Las tablas largas (dominio por tramos) no tienen el nombre de la selección con su color/bandera como en el marcador | todos | captura |
 | Abierto (baja) | «Volver al partido» es un enlace subrayado; no tiene el aspecto de botón secundario de la cabecera | escritorio | captura |
 
@@ -51,7 +51,7 @@ foco visible en el primer elemento enfocable, sin scroll horizontal ni errores d
 | Estado | Hallazgo | Tamaño | Cómo se ve |
 | --- | --- | --- | --- |
 | Resuelto, por revisar en un móvil real | La barra fija tapaba el final del contenido de cada pestaña (ver Chat) | móvil | captura |
-| Abierto (media) | La pestaña activa se marca solo con color y una línea fina amarilla; la inactiva `--cal-tenue` queda tenue | móvil | captura |
+| Resuelto (media) | La pestaña activa se marcaba solo con color y una línea fina amarilla; la inactiva `--cal-tenue` quedaba tenue. Ahora la activa lleva además negrita, subrayado, fondo y barra de 5 px, y la inactiva usa `--cal` | móvil | captura |
 
 ## Resultado de las comprobaciones automáticas
 
