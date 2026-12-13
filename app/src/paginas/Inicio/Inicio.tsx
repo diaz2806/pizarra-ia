@@ -6,6 +6,7 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
+import { ListaSelecciones } from '../Seleccion/Seleccion'
 import { montarCuadro, RONDAS, type Cruce } from './cuadro'
 import estilos from './Inicio.module.css'
 
@@ -156,6 +157,8 @@ export default function Inicio() {
           </div>
         ))}
       </section>
+
+      <ListaSelecciones />
     </main>
   )
 }

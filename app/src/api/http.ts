@@ -18,6 +18,15 @@ export function clienteHttp(base: string): ClienteApi {
     return respuesta
   }
 
+  async function pedirSeleccion(seleccion: string, recurso: string): Promise<Response | null> {
+    const respuesta = await fetch(
+      `${base.replace(/\/$/, '')}/api/selecciones/${encodeURIComponent(seleccion)}/${recurso}`,
+    )
+    if (respuesta.status === 404) return null
+    if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+    return respuesta
+  }
+
   const json = async <T>(ruta: string, cuerpo?: unknown): Promise<T> =>
     (await pedir(ruta, cuerpo)).json() as Promise<T>
 
@@ -46,5 +55,10 @@ export function clienteHttp(base: string): ClienteApi {
     explicar: (id, alerta) => json(`/${id}/explicar`, alerta),
     preguntar: (id, pregunta) => json(`/${id}/pregunta`, { texto: pregunta }),
     informe: async (id) => (await pedir(`/${id}/informe`)).text(),
+    // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
+    informeSeleccion: async (seleccion) =>
+      (await pedirSeleccion(seleccion, 'informe'))?.text() ?? '',
+    prepararRival: async (seleccion) => (await pedirSeleccion(seleccion, 'rival'))?.text() ?? '',
+    estilo: async (seleccion) => (await pedirSeleccion(seleccion, 'estilo'))?.json() ?? null,
   }
 }

@@ -3,6 +3,7 @@ import type {
   Alerta,
   ClienteApi,
   Consulta,
+  EstiloJuego,
   EventoReplay,
   Metricas,
   Partido,
@@ -34,6 +35,69 @@ async function respuestas(id: number) {
   soloLaFinal(id)
   const { default: datos } = await import('./datos/respuestas.json')
   return datos as unknown as { explicar: Respuesta; pregunta: Respuesta }
+}
+
+/** Las marcas de prueba de `captura.mjs`: fallar una vez o no responder nunca. */
+async function marcasDePrueba(recurso: string) {
+  if (sessionStorage.getItem(FALLA_UNA_VEZ) === recurso) throw new Error('Fallo de prueba')
+  if (sessionStorage.getItem(CARGA_LENTA) === recurso) await new Promise<never>(() => {})
+}
+
+const fuenteEstilo = (seleccion: string) => ({
+  tabla: 'gold.estilo_seleccion',
+  filtros: { seleccion },
+})
+
+const SIMILARES = ['Germany', 'France', 'Portugal']
+const estiloDe = (
+  seleccion: string,
+  etiqueta: string,
+  rasgos: Pick<EstiloJuego, 'ppda' | 'altura_recuperacion' | 'field_tilt' | 'pases'>,
+  similares: string[],
+): Consulta<EstiloJuego> => ({
+  datos: { seleccion_id: 0, seleccion, grupo: 0, etiqueta, partidos: 7, ...rasgos, similares },
+  fuente: fuenteEstilo(seleccion),
+})
+
+const cita = '\n\nDatos: StatsBomb Open Data (Euro 2024).'
+const informeDe = (nombre: string, ppda: string, tilt: string) =>
+  `# Informe de selección: ${nombre}\n\n` +
+  `Datos de ejemplo, sin conexión con la API.\n\n` +
+  `## Cómo jugó\n\n` +
+  `Presionó con un PPDA medio de ${ppda} y dominó el campo rival con un field tilt de ${tilt} %.\n\n` +
+  `| Métrica | Media por partido |\n| --- | --- |\n| PPDA | ${ppda} |\n| Field tilt | ${tilt} % |` +
+  cita
+const rivalDe = (nombre: string) =>
+  `# Preparar rival: ${nombre}\n\n` +
+  `Datos de ejemplo, sin conexión con la API.\n\n` +
+  `## Qué hacer\n\n- Presionar alto en la salida de balón.\n- Vigilar las recuperaciones en campo contrario.` +
+  cita
+
+/** Solo España e Inglaterra: el resto de selecciones enseña el estado vacío. */
+const DATOS_SELECCION: Record<
+  string,
+  { informe: string; rival: string; estilo: Consulta<EstiloJuego> }
+> = {
+  Spain: {
+    informe: informeDe('España', '8,4', '62,1'),
+    rival: rivalDe('España'),
+    estilo: estiloDe(
+      'Spain',
+      'presiona mucho, recupera arriba, domina el campo rival, circula mucho el balón',
+      { ppda: 8.4, altura_recuperacion: 47.2, field_tilt: 62.1, pases: 548 },
+      SIMILARES,
+    ),
+  },
+  England: {
+    informe: informeDe('Inglaterra', '10,9', '54,3'),
+    rival: rivalDe('Inglaterra'),
+    estilo: estiloDe(
+      'England',
+      'domina el campo rival, circula mucho el balón',
+      { ppda: 10.9, altura_recuperacion: 43.8, field_tilt: 54.3, pases: 489 },
+      ['Netherlands', 'Italy'],
+    ),
+  },
 }
 
 export const clienteMock: ClienteApi = {
@@ -128,6 +192,21 @@ export const clienteMock: ClienteApi = {
     await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
     const fuente = { tabla: 'gold.metrica_tramo', filtros: { partido_id: id } }
     return { ...pregunta, fuentes: [fuente] }
+  },
+
+  async informeSeleccion(seleccion) {
+    await marcasDePrueba('seleccion')
+    return DATOS_SELECCION[seleccion]?.informe ?? ''
+  },
+
+  async prepararRival(seleccion) {
+    await marcasDePrueba('seleccion')
+    return DATOS_SELECCION[seleccion]?.rival ?? ''
+  },
+
+  async estilo(seleccion) {
+    await marcasDePrueba('seleccion')
+    return DATOS_SELECCION[seleccion]?.estilo ?? null
   },
 
   async informe(id) {
