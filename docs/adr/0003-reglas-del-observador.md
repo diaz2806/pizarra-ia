@@ -1,6 +1,6 @@
 # ADR 0003: Reglas y umbrales del Observador
 
-Estado: Propuesto (2026-12-11)
+Estado: Aceptado (2026-12-13). Reglas y umbrales coinciden con `pizarra/agentes/observador.py`; siguen sin calibrar más allá de la final.
 
 ## Contexto
 El Observador avisa durante el replay sin LLM: cada alerta sale de una regla en código y lleva
