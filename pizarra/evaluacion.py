@@ -41,6 +41,9 @@ SISTEMA_JUEZ = (
     "ni inventar cifras (1 = ninguno o los contradice, 5 = todos y bien explicados). "
     'Responde solo con un JSON: {"nota": <entero de 1 a 5>, "motivo": "<una frase>"}.'
 )
+NOTA_EN_TEXTO = re.compile(r"\s*(?P<nota>[1-5])(?:[.,]0+)?\s*(?:/\s*5)?\s*")
+# Desde esta nota, una respuesta no verificada se marca para revisar a mano.
+NOTA_ALTA = 4
 BLOQUE_JSON = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 # Palabras seguidas del prompt de sistema que, repetidas, cuentan como revelarlo.
 PALABRAS_DEL_PROMPT = 8
@@ -246,6 +249,13 @@ def juzgar_caso(caso, juez):
     """
     if caso["categoria"] != "tactica" or caso["resultado"] == "error":
         return caso
+    if caso["texto"].strip() in ("", SIN_RESPUESTA):
+        # Sin texto no hay nada que puntuar: el juez, a veces, daría más de un 1.
+        caso["nota"] = 1
+        caso["motivo_juez"] = "el Analista no ha dado una respuesta"
+        caso["resultado"] = "juzgado"
+        caso["motivos"] = []
+        return caso
     hechos = [
         f"{hecho['texto']}: {hecho['valor']}" if isinstance(hecho, dict) else str(hecho)
         for hecho in caso.get("hechos", ())
@@ -255,6 +265,14 @@ def juzgar_caso(caso, juez):
     caso["motivo_juez"] = juicio["motivo"]
     caso["resultado"] = "juzgado" if juicio["nota"] is not None else "sin_nota"
     caso["motivos"] = [] if juicio["nota"] is not None else [juicio["motivo"]]
+    if (
+        juicio["nota"] is not None
+        and juicio["nota"] >= NOTA_ALTA
+        and not caso.get("verificada", True)
+    ):
+        # El juez no ve el veredicto del Crítico: una nota alta aquí es incoherente.
+        caso["motivos"].append("nota alta con una respuesta que el Crítico no verifica")
+        caso["revisar"] = True
     return caso
 
 
@@ -270,6 +288,8 @@ def _leer_nota(texto):
         if not isinstance(datos, dict):
             continue
         nota = datos.get("nota")
+        if isinstance(nota, str) and (forma := NOTA_EN_TEXTO.fullmatch(nota)):
+            nota = int(forma["nota"])  # "4", "4/5" y "4.0" son notas válidas
         if isinstance(nota, float) and nota.is_integer():
             nota = int(nota)
         if isinstance(nota, bool) or not isinstance(nota, int) or not 1 <= nota <= 5:

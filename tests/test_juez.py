@@ -169,3 +169,49 @@ def test_juzgar_caso_ignora_dato_y_error():
     assert juzgar_caso(dato, juez) is dato and "nota" not in dato
     assert juzgar_caso(error, juez) is error and "nota" not in error
     assert juez.peticiones == []
+
+
+@pytest.mark.parametrize("nota", ["4", " 4 ", "4/5", "4.0", "4,0"])
+def test_nota_escrita_como_texto_se_acepta(nota):
+    import json
+
+    resultado = _juzgar(json.dumps({"nota": nota, "motivo": "x"}))
+    assert resultado["nota"] == 4
+
+
+@pytest.mark.parametrize("nota", ["0", "6", "4.5", "cuatro", "5/10"])
+def test_nota_en_texto_fuera_de_rango_sigue_siendo_error(nota):
+    import json
+
+    resultado = _juzgar(json.dumps({"nota": nota, "motivo": "x"}))
+    assert resultado["nota"] is None
+    assert resultado["motivo"].startswith("error")
+
+
+def test_sin_respuesta_del_analista_es_un_1_sin_llamar_al_juez(consultas):
+    from pizarra.agentes.analista import SIN_RESPUESTA
+
+    caso = evaluar_caso(_tactica(), LLMFalso(["Presionó alto."]), consultas, FINAL)
+    caso["texto"] = SIN_RESPUESTA
+    juez = LLMFalso([])
+    juzgar_caso(caso, juez)
+    assert (caso["nota"], caso["resultado"]) == (1, "juzgado")
+    assert juez.peticiones == []
+
+
+def test_nota_alta_con_respuesta_no_verificada_se_marca_para_revisar(consultas):
+    caso = evaluar_caso(_tactica(), LLMFalso(["Presionó alto."]), consultas, FINAL)
+    caso["verificada"] = False
+    juzgar_caso(caso, LLMFalso(['{"nota": 5, "motivo": "perfecta"}']))
+    assert caso["nota"] == 5 and caso["revisar"] is True
+    assert "Crítico" in caso["motivos"][0]
+    assert resumir([caso])["a_revisar"] == [caso["id"]]
+
+
+def test_nota_baja_o_respuesta_verificada_no_se_marca(consultas):
+    baja = evaluar_caso(_tactica("T1"), LLMFalso(["Presionó alto."]), consultas, FINAL)
+    baja["verificada"] = False
+    juzgar_caso(baja, LLMFalso(['{"nota": 2, "motivo": "poco"}']))
+    buena = evaluar_caso(_tactica("T2"), LLMFalso(["Presionó alto."]), consultas, FINAL)
+    juzgar_caso(buena, LLMFalso(['{"nota": 5, "motivo": "bien"}']))
+    assert baja["revisar"] is False and buena["revisar"] is False
