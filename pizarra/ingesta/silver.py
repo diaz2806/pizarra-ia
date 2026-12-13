@@ -24,6 +24,19 @@ COORDENADAS = {
 }
 
 
+CAMPO_LARGO = 120.0
+CAMPO_ANCHO = 80.0
+
+
+TOLERANCIA_BORDE = 0.25  # StatsBomb redondea a décimas
+
+
+def _al_borde(columna, maximo):
+    """Lleva a 0 o a `maximo` los valores que se salen del campo como mucho la tolerancia."""
+    columna = columna.mask(columna.between(-TOLERANCIA_BORDE, 0, inclusive="left"), 0.0)
+    return columna.mask(columna.between(maximo, maximo + TOLERANCIA_BORDE, inclusive="right"), maximo)
+
+
 def _lista(json_eventos):
     if isinstance(json_eventos, dict):
         return list(json_eventos.values())
@@ -78,6 +91,11 @@ def eventos_silver(json_eventos):
             eventos[columna] = eventos[columna].astype("Int64")
     if "tactics_formation" in eventos:
         eventos["tactics_formation"] = eventos["tactics_formation"].astype("Int64")
+    # StatsBomb registra a veces el origen una décima fuera del campo (x = 120.1 en un
+    # balón sobre la línea de fondo). Eso se lleva al borde; algo más lejos sigue siendo
+    # un dato roto y la validación lo rechaza.
+    eventos["x"] = _al_borde(eventos["x"], CAMPO_LARGO)
+    eventos["y"] = _al_borde(eventos["y"], CAMPO_ANCHO)
 
     return ESQUEMA_EVENTOS.validate(eventos)
 
