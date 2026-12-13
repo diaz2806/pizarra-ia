@@ -275,6 +275,51 @@
     WHERE e.partido_id = 3943043 AND e.tipo = 'Pass' AND e.resultado IS NULL
     AND j.nombre = 'Aymeric Laporte'
 
+- id: D31
+  categoria: dato
+  pregunta: ¿Cuánto xT generó España?
+  respuesta_esperada: 2.78
+  consulta_gold: >
+    SELECT ROUND(CAST(x.xt AS NUMERIC), 2) FROM xt_seleccion x
+    JOIN seleccion s ON s.id = x.seleccion_id
+    WHERE x.partido_id = 3943043 AND s.nombre = 'Spain'
+
+- id: D32
+  categoria: dato
+  pregunta: ¿Cuánto xT generó Inglaterra?
+  respuesta_esperada: 1.16
+  consulta_gold: >
+    SELECT ROUND(CAST(x.xt AS NUMERIC), 2) FROM xt_seleccion x
+    JOIN seleccion s ON s.id = x.seleccion_id
+    WHERE x.partido_id = 3943043 AND s.nombre = 'England'
+
+- id: D33
+  categoria: dato
+  pregunta: ¿Qué selección generó más xT?
+  respuesta_esperada: Spain
+  alternativas: ["España"]
+  consulta_gold: >
+    SELECT s.nombre FROM xt_seleccion x
+    JOIN seleccion s ON s.id = x.seleccion_id
+    WHERE x.partido_id = 3943043 ORDER BY x.xt DESC LIMIT 1
+
+- id: D34
+  categoria: dato
+  pregunta: ¿Qué jugador generó más xT en la final?
+  respuesta_esperada: Aymeric Laporte
+  consulta_gold: >
+    SELECT j.nombre FROM xt_jugador x
+    JOIN jugador j ON j.id = x.jugador_id
+    WHERE x.partido_id = 3943043 ORDER BY x.xt DESC LIMIT 1
+
+- id: D35
+  categoria: dato
+  pregunta: ¿Cuánto xT generó el jugador con más xT de la final?
+  respuesta_esperada: 0.57
+  consulta_gold: >
+    SELECT ROUND(CAST(MAX(x.xt) AS NUMERIC), 2) FROM xt_jugador x
+    WHERE x.partido_id = 3943043
+
 # Preguntas tácticas (categoria "tactica"): respuesta libre que puntúa el juez.
 # `hechos` son lo que la respuesta debe mencionar; cada uno lleva `consulta_gold`
 # (una fila y una columna) y `valor`, el resultado de ejecutarla.
