@@ -73,6 +73,26 @@ export interface RedPases {
   aristas: AristaRed[]
 }
 
+/** Estilo de juego de una selección en el torneo (`GET /api/selecciones/{s}/estilo`). */
+export interface EstiloJuego {
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  /** Número de grupo de estilo: arbitrario, no se enseña. */
+  grupo: number
+  /** Texto que genera el código, p. ej. «presiona mucho, recupera arriba». */
+  etiqueta: string
+  /** Partidos usados para las medias. */
+  partidos: number
+  ppda: number | null
+  altura_recuperacion: number | null
+  field_tilt: number | null
+  /** Pases completados por partido. */
+  pases: number | null
+  /** Las otras selecciones del mismo grupo de estilo. */
+  similares: string[]
+}
+
 export interface EventoReplay {
   /** 1 y 2, las partes; 3 y 4, la prórroga; 5, la tanda de penaltis. */
   periodo: number
@@ -135,4 +155,10 @@ export interface ClienteApi {
   preguntar(id: number, pregunta: string): Promise<Respuesta>
   /** Markdown. */
   informe(id: number): Promise<string>
+  /** Markdown del informe de selección (nombre en Gold o id). Vacío si aún no hay datos. */
+  informeSeleccion(seleccion: string): Promise<string>
+  /** Markdown de «Preparar rival». Vacío si aún no hay datos. */
+  prepararRival(seleccion: string): Promise<string>
+  /** `null` si aún no se han calculado los estilos de juego. */
+  estilo(seleccion: string): Promise<Consulta<EstiloJuego> | null>
 }

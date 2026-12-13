@@ -11,6 +11,8 @@ const RUTAS = {
   partido: '/partido/3943043',
   informe: '/partido/3943043/informe',
   camisetas: '/camisetas',
+  seleccion: '/seleccion/Spain',
+  rival: '/seleccion/Spain/rival',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -137,6 +139,45 @@ async function pregunta(pagina, capturar) {
   const chat = pagina.getByLabel('Conversación')
   if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')
   await capturar('pregunta', true)
+}
+
+// Pantalla de selección: vacío (una selección sin datos de ejemplo), carga y error con reintento.
+async function estadosSeleccion(pagina, base, fallos) {
+  const destinoPng = (nombre) => `${destino}${nombre}-escritorio.png`
+  const ruta = '/seleccion/Italy'
+
+  await pagina.goto(base + ruta, { waitUntil: 'networkidle' })
+  try {
+    await pagina.getByText('Aún no hay estilos de juego calculados').waitFor({ timeout: 5000 })
+    await pagina.getByText('Esta selección todavía no tiene informe.').waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('seleccion-vacio') })
+  } catch {
+    fallos.push('La selección sin datos no muestra el estado vacío')
+  }
+
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:carga-lenta', 'seleccion'))
+  await pagina.goto(base + RUTAS.seleccion, { waitUntil: 'domcontentloaded' })
+  try {
+    await pagina.getByRole('status').first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('seleccion-carga') })
+  } catch {
+    fallos.push('La selección no muestra el estado de carga')
+  }
+  await pagina.evaluate(() => sessionStorage.removeItem('pizarra:carga-lenta'))
+
+  await pagina.addInitScript(() => sessionStorage.setItem('pizarra:falla-una-vez', 'seleccion'))
+  await pagina.goto(base + RUTAS.seleccion, { waitUntil: 'networkidle' })
+  const reintentos = pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' })
+  try {
+    await reintentos.first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('seleccion-error') })
+    await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+    while ((await reintentos.count()) > 0) await reintentos.first().click()
+    await pagina.getByText('Presiona mucho').waitFor({ timeout: 5000 })
+    await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
+  } catch {
+    fallos.push('Reintentar no vuelve a pedir los datos de la selección')
+  }
 }
 
 // Con `npm run captura -- --entero` (unos 4 minutos más) la final se reproduce además
@@ -363,6 +404,7 @@ try {
         fallos.push('Reintentar no vuelve a pedir el informe')
       }
     }
+    if (pantalla === 'escritorio') await estadosSeleccion(pagina, base, fallos)
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
       await entero(pagina)
