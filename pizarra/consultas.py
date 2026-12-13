@@ -453,6 +453,98 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(encontrados) > MAX_JUGADORES
         return respuesta
 
+    def xt_jugadores(self, partido_id, seleccion=None, limite=MAX_JUGADORES):
+        """xT de cada jugador en un partido, de más a menos.
+
+        La rejilla del xT se ajusta con los eventos de cada partido: solo se compara
+        dentro del mismo partido.
+        """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        limite = max(int(limite), 0)
+        tabla = metricas.xt_jugador
+        jugador = modelo.jugador
+        consulta = (
+            select(
+                tabla.c.jugador_id,
+                jugador.c.nombre.label("jugador"),
+                tabla.c.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                tabla.c.xt,
+                tabla.c.acciones,
+            )
+            .select_from(
+                tabla.join(jugador, tabla.c.jugador_id == jugador.c.id).join(
+                    modelo.seleccion, tabla.c.seleccion_id == modelo.seleccion.c.id
+                )
+            )
+            .where(tabla.c.partido_id == partido_id)
+            .order_by(tabla.c.xt.desc(), tabla.c.jugador_id)
+            .limit(limite + 1)
+        )
+        if seleccion_id is not None:
+            consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
+        datos = self._filas(consulta)
+        respuesta = _respuesta(
+            datos[:limite],
+            tabla,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+            limite=limite,
+        )
+        respuesta["fuente"]["truncado"] = len(datos) > limite
+        return respuesta
+
+    def xt_selecciones(self, partido_id, seleccion=None):
+        """xT de cada selección en un partido (la suma del de sus jugadores)."""
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        tabla = metricas.xt_seleccion
+        consulta = (
+            _con_seleccion(tabla)
+            .where(tabla.c.partido_id == partido_id)
+            .order_by(tabla.c.seleccion_id)
+        )
+        if seleccion_id is not None:
+            consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
+        return _respuesta(
+            self._filas(consulta),
+            tabla,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+        )
+
+    def estilo_juego(self, seleccion):
+        """Estilo de juego de una selección en todo el torneo.
+
+        `datos` trae su `grupo`, la `etiqueta`, los rasgos (medias por partido) y
+        `similares`: las otras selecciones del mismo grupo. Vacío si no se han
+        calculado los estilos.
+        """
+        seleccion_id = self._seleccion_id(seleccion)
+        if seleccion_id is None:
+            raise ValueError("estilo_juego necesita una selección")
+        tabla = metricas.estilo_seleccion
+        filas = self._filas(
+            _con_seleccion(tabla).where(tabla.c.seleccion_id == seleccion_id)
+        )
+        datos = {}
+        if filas:
+            datos = filas[0]
+            companeras = self._filas(
+                select(modelo.seleccion.c.nombre)
+                .join_from(
+                    tabla, modelo.seleccion, tabla.c.seleccion_id == modelo.seleccion.c.id
+                )
+                .where(
+                    tabla.c.grupo == datos["grupo"],
+                    tabla.c.seleccion_id != seleccion_id,
+                )
+                .order_by(modelo.seleccion.c.nombre)
+            )
+            datos["similares"] = [fila["nombre"] for fila in companeras]
+        return _respuesta(datos, tabla, seleccion_id=seleccion_id)
+
     def red_pases(self, partido_id, seleccion, dorsales=False):
         """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas).
 

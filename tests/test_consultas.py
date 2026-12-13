@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 import yaml
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 
 from pizarra.consultas import MAX_JUGADORES, Consultas
-from pizarra.gold import modelo
+from pizarra.gold import metricas, modelo
+from pizarra.herramientas import ejecutar, validar
 from pizarra.ingesta import pipeline
 from pizarra.ingesta.bronze import ruta_bronze
 
@@ -373,8 +374,96 @@ def test_solo_hace_select(engine, consultas):
         consultas.red_pases(FINAL, "England")
         consultas.cambios_tacticos(FINAL, "England")
         consultas.alineaciones(FINAL, "Spain")
+        consultas.xt_jugadores(FINAL)
+        consultas.xt_selecciones(FINAL)
+        consultas.estilo_juego("Spain")
     finally:
         event.remove(engine, "before_cursor_execute", apuntar)
 
     assert sentencias
     assert all(s.lstrip().upper().startswith("SELECT") for s in sentencias)
+
+
+def test_xt_de_jugadores_y_selecciones(consultas):
+    jugadores = consultas.xt_jugadores(FINAL)
+    selecciones = consultas.xt_selecciones(FINAL)
+
+    assert jugadores["fuente"]["tabla"] == "gold.xt_jugador"
+    assert selecciones["fuente"]["tabla"] == "gold.xt_seleccion"
+    xts = [f["xt"] for f in jugadores["datos"]]
+    assert xts == sorted(xts, reverse=True)
+    assert {f["seleccion"] for f in selecciones["datos"]} == {"Spain", "England"}
+    # El xT de una selección es la suma del de sus jugadores.
+    completo = consultas.xt_jugadores(FINAL, limite=1000)["datos"]
+    for fila in selecciones["datos"]:
+        suma = sum(f["xt"] for f in completo if f["seleccion"] == fila["seleccion"])
+        assert suma == pytest.approx(fila["xt"])
+    json.dumps(jugadores)
+
+
+def test_xt_filtra_por_seleccion_y_recorta(consultas):
+    espana = consultas.xt_jugadores(FINAL, "spain", limite=3)
+
+    assert len(espana["datos"]) == 3
+    assert {f["seleccion"] for f in espana["datos"]} == {"Spain"}
+    assert espana["fuente"]["truncado"] is True
+    [fila] = consultas.xt_selecciones(FINAL, "England")["datos"]
+    assert fila["seleccion"] == "England"
+
+
+@pytest.mark.parametrize("funcion", ["xt_jugadores", "xt_selecciones"])
+def test_xt_de_un_partido_o_seleccion_inexistente_es_un_error(consultas, funcion):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        getattr(consultas, funcion)(123)
+    with pytest.raises(ValueError, match="No existe la selección"):
+        getattr(consultas, funcion)(FINAL, "Atlantis")
+
+
+def test_estilo_de_juego_de_una_seleccion(consultas):
+    assert consultas.estilo_juego("Spain")["datos"] == {}  # aún sin estilos
+    ids = {f["nombre"]: f["id"] for f in consultas._filas(select(modelo.seleccion))}
+    tabla = metricas.estilo_seleccion
+    rasgos = {
+        "partidos": 1,
+        "ppda": 8.0,
+        "altura_recuperacion": 50.0,
+        "field_tilt": 55.0,
+    }
+    escritura = consultas._engine  # el mismo motor, con el esquema `gold` preparado
+    with escritura.begin() as conexion:
+        conexion.execute(
+            tabla.insert(),
+            [
+                {"seleccion_id": ids["Spain"], "grupo": 0, "etiqueta": "Presión",
+                 "pases": 500.0, **rasgos},
+                {"seleccion_id": ids["England"], "grupo": 0, "etiqueta": "Presión",
+                 "pases": 400.0, **rasgos},
+            ],
+        )
+    try:
+        respuesta = consultas.estilo_juego("Spain")
+        datos = respuesta["datos"]
+
+        assert respuesta["fuente"]["tabla"] == "gold.estilo_seleccion"
+        assert (datos["seleccion"], datos["etiqueta"]) == ("Spain", "Presión")
+        assert datos["similares"] == ["England"]
+        assert datos["pases"] == 500.0
+        with pytest.raises(ValueError, match="No existe la selección"):
+            consultas.estilo_juego("Atlantis")
+    finally:
+        with escritura.begin() as conexion:
+            conexion.execute(tabla.delete())
+
+
+def test_las_herramientas_de_xt_y_estilos_validan_y_ejecutan(consultas):
+    argumentos = validar("xt_jugadores", {"partido_id": str(FINAL), "limite": 999})
+    respuesta = ejecutar(consultas, "xt_jugadores", argumentos)
+    assert 0 < len(respuesta["datos"]) <= MAX_JUGADORES
+    argumentos = validar("xt_selecciones", {"partido_id": FINAL})
+    assert ejecutar(consultas, "xt_selecciones", argumentos)["datos"]
+    argumentos = validar("estilo_juego", {"seleccion": "Spain"})
+    assert ejecutar(consultas, "estilo_juego", argumentos)["datos"] == {}
+    with pytest.raises(ValueError, match="Falta el argumento `seleccion`"):
+        validar("estilo_juego", {})
+    with pytest.raises(ValueError, match="Sobra el argumento"):
+        validar("xt_selecciones", {"partido_id": FINAL, "jugador": 1})
