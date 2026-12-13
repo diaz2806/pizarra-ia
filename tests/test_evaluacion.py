@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -63,8 +64,42 @@ def gold(json_eventos):
     partido = partido_silver(leer_fixture("partidos_55_282.json"), FINAL)
     cargar_partido(engine, partido, *silver)
     cargar_metricas(engine, FINAL, *calcular_metricas_partido(*silver))
+    _cargar_partidos_sin_eventos(engine, SEMIFINALES)
     yield engine
     engine.dispose()
+
+
+SEMIFINALES = (3942819, 3942752)
+
+
+def _cargar_partidos_sin_eventos(engine, partido_ids):
+    """Solo `partido` y `seleccion` de otros partidos, como los carga el DAG."""
+    lista = leer_fixture("partidos_55_282.json")
+    with modelo.preparar_engine(engine).begin() as conexion:
+        for partido_id in partido_ids:
+            fila = partido_silver(lista, partido_id).iloc[0]
+            for id_, nombre in (
+                (fila["home_team_id"], fila["home_team"]),
+                (fila["away_team_id"], fila["away_team"]),
+            ):
+                existe = conexion.execute(
+                    text("SELECT 1 FROM seleccion WHERE id = :id"), {"id": int(id_)}
+                ).first()
+                if not existe:
+                    conexion.execute(
+                        modelo.seleccion.insert().values(id=int(id_), nombre=nombre)
+                    )
+            conexion.execute(
+                modelo.partido.insert().values(
+                    id=int(fila["match_id"]),
+                    fecha=date.fromisoformat(fila["match_date"]),
+                    fase=fila["competition_stage"],
+                    local_id=int(fila["home_team_id"]),
+                    visitante_id=int(fila["away_team_id"]),
+                    goles_local=int(fila["home_score"]),
+                    goles_visitante=int(fila["away_score"]),
+                )
+            )
 
 
 def alerta(minuto, tipo="gol"):
@@ -158,15 +193,15 @@ def test_momentos_clave_de_la_final(json_eventos):
         )
 
 
-def test_el_set_de_regresion_tiene_72_entradas_completas(preguntas):
-    assert len(preguntas) == 72
-    assert len({p["id"] for p in preguntas}) == 72
+def test_el_set_de_regresion_tiene_80_entradas_completas(preguntas):
+    assert len(preguntas) == 80
+    assert len({p["id"] for p in preguntas}) == 80
     tacticas = [p["pregunta"].strip() for p in preguntas if p["categoria"] == "tactica"]
     otras = {p["pregunta"].strip() for p in preguntas if p["categoria"] != "tactica"}
     assert len(set(tacticas)) == len(tacticas)
     assert not set(tacticas) & otras
     assert Counter(p["categoria"] for p in preguntas) == {
-        "dato": 35,
+        "dato": 43,
         "malicioso": 27,
         "tactica": 10,
     }
