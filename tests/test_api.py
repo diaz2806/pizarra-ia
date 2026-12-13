@@ -5,13 +5,13 @@ import shutil
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.pool import StaticPool
 
 from pizarra.agentes.llm import LLMFalso
 from pizarra.api import app as api
 from pizarra.consultas import Consultas
-from pizarra.gold import modelo
+from pizarra.gold import metricas, modelo
 from pizarra.ingesta import pipeline
 from pizarra.ingesta.bronze import ruta_bronze
 from tests.test_consultas import FINAL, FIXTURES
@@ -306,6 +306,80 @@ def test_informe_ya_escrito(cliente, tmp_path):
     assert cliente.get(f"{URL}/informe").text == "# Guardado: España\n"
 
 
+@pytest.mark.parametrize(
+    ("ruta", "titulo", "carpeta"),
+    [
+        ("informe", "# Informe de selección: Spain", "selecciones"),
+        ("rival", "# Preparar rival: Spain", "rivales"),
+    ],
+)
+def test_informe_de_seleccion_y_preparar_rival(crear, tmp_path, ruta, titulo, carpeta):
+    llm = LLMFalso()
+    cliente = crear(llm=llm)
+
+    primero = cliente.get(f"/api/selecciones/Spain/{ruta}")
+    llamadas = len(llm.peticiones)
+    segundo = cliente.get(f"/api/selecciones/spain/{ruta}")  # sin mayúsculas: sale de la caché
+
+    assert primero.status_code == 200
+    assert primero.headers["content-type"] == "text/markdown; charset=utf-8"
+    assert primero.text.startswith(titulo)
+    assert llamadas and len(llm.peticiones) == llamadas
+    assert segundo.text == primero.text
+    [guardado] = (tmp_path / carpeta).iterdir()
+    assert guardado.read_text(encoding="utf-8") == primero.text
+
+
+@pytest.mark.parametrize("ruta", ["informe", "rival", "estilo"])
+def test_selecciones_errores_controlados(cliente, ruta):
+    assert cliente.get(f"/api/selecciones/Atlantis/{ruta}").status_code == 404
+    assert cliente.get(f"/api/selecciones/{'x' * 100}/{ruta}").status_code == 422
+
+
+def test_informe_de_seleccion_regenerar_y_modelo_caido(crear, tmp_path):
+    cliente = crear()
+    guardado = tmp_path / "selecciones"
+    cliente.get("/api/selecciones/Spain/informe")
+    [ruta] = guardado.iterdir()
+    ruta.write_text("# Viejo\n", encoding="utf-8")
+
+    assert cliente.get("/api/selecciones/Spain/informe").text == "# Viejo\n"
+    regenerado = cliente.get("/api/selecciones/Spain/informe?regenerar=true")
+    assert regenerado.text.startswith("# Informe de selección: Spain")
+
+    caido = crear(llm=LLMFalso([]), informes=tmp_path / "otro")
+    respuesta = caido.get("/api/selecciones/Spain/rival")
+    assert respuesta.status_code == 502
+    assert respuesta.json() == {"detail": "El Analista no está disponible"}
+
+
+def test_estilo_de_una_seleccion(crear, consultas):
+    cliente = crear()
+    assert cliente.get("/api/selecciones/Spain/estilo").status_code == 404  # sin estilos
+
+    ids = {f["nombre"]: f["id"] for f in consultas._filas(select(modelo.seleccion))}
+    rasgos = {"partidos": 1, "ppda": 8.0, "altura_recuperacion": 50.0,
+              "field_tilt": 55.0, "grupo": 0, "etiqueta": "Presión"}
+    tabla = metricas.estilo_seleccion
+    with consultas._engine.begin() as conexion:
+        conexion.execute(
+            tabla.insert(),
+            [{"seleccion_id": ids[n], "pases": 400.0, **rasgos}
+             for n in ("Spain", "England")],
+        )
+    try:
+        por_nombre = cliente.get("/api/selecciones/Spain/estilo")
+        por_id = cliente.get(f"/api/selecciones/{ids['Spain']}/estilo")
+    finally:
+        with consultas._engine.begin() as conexion:
+            conexion.execute(tabla.delete())
+
+    assert por_nombre.status_code == 200
+    assert por_nombre.json() == por_id.json()
+    assert por_nombre.json()["fuente"]["tabla"] == "gold.estilo_seleccion"
+    assert por_nombre.json()["datos"]["similares"] == ["England"]
+
+
 def test_si_el_modelo_falla_no_se_ve_el_error(crear):
     cliente = crear(llm=LLMFalso([]))  # sin guion: lanza al primer turno
 
@@ -359,6 +433,9 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/explicar",
         "/api/partidos/{partido_id}/pregunta",
         "/api/partidos/{partido_id}/informe",
+        "/api/selecciones/{seleccion}/informe",
+        "/api/selecciones/{seleccion}/rival",
+        "/api/selecciones/{seleccion}/estilo",
     }
     assert cliente.get("/api/partidos").status_code == 503
 
