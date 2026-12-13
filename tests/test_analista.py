@@ -253,7 +253,9 @@ def test_el_prompt_del_sistema_define_el_ppda(consultas):
     assert "di que no\n  lo sabes" in sistema
 
 
-@pytest.mark.parametrize("nombre", ["dominio", "formaciones", "presion", "red_pases"])
+@pytest.mark.parametrize(
+    "nombre", ["dominio", "formaciones", "presion", "red_pases", "xt", "estilos"]
+)
 def test_el_glosario_cubre_todas_las_metricas(nombre):
     modulo = import_module(f"pizarra.metricas.{nombre}")
     publicas = [
@@ -300,6 +302,14 @@ def test_el_glosario_nombra_las_metricas_de_las_herramientas(metrica):
     assert f"`{metrica}`" in descripciones
     assert f"`{metrica}`" in GLOSARIO
     assert GLOSARIO in SISTEMA
+
+
+@pytest.mark.parametrize("herramienta", ["xt_jugadores", "xt_selecciones", "estilo_juego"])
+def test_el_glosario_titula_con_el_nombre_de_la_herramienta(herramienta):
+    assert herramienta in {h["nombre"] for h in HERRAMIENTAS}
+    titulos = [l for l in GLOSARIO.splitlines() if l.startswith("## ")]
+
+    assert any(f"`{herramienta}`" in t for t in titulos)
 
 
 def test_el_glosario_nombra_la_red_de_pases():
