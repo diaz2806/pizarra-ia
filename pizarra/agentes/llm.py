@@ -4,8 +4,10 @@ El proveedor se elige con ``PIZARRA_LLM``:
 
 - ``openai`` (por defecto): cualquier API compatible con OpenAI. Sin más variables,
   Ollama en local. Usa ``PIZARRA_LLM_URL``, ``PIZARRA_LLM_MODELO`` y, si el servidor
-  la pide, ``PIZARRA_LLM_CLAVE``. ``PIZARRA_OLLAMA_NUM_CTX`` (8192) fija el contexto
-  de Ollama: por defecto es pequeño y corta sin avisar.
+  la pide, ``PIZARRA_LLM_CLAVE``. ``PIZARRA_OLLAMA_NUM_CTX`` (8192) se envía como
+  ``options.num_ctx``, pero la API compatible con OpenAI de Ollama lo ignora: el contexto
+  se fija en el propio Ollama con la variable ``OLLAMA_CONTEXT_LENGTH`` (16384), porque
+  su valor por defecto (4096) no da ni para el prompt del Analista.
 - ``anthropic``: la API de Anthropic; el SDK lee ``ANTHROPIC_API_KEY``. El modelo
   también se cambia con ``PIZARRA_LLM_MODELO``.
 - ``falso``: respuestas guionizadas, para los tests y para probar sin modelo.
