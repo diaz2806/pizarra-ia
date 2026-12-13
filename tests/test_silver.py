@@ -94,6 +94,22 @@ def test_sin_cambios_tacticos_devuelve_vacio_con_columnas(crudo):
 
 
 @pytest.mark.parametrize(
+    "posicion, esperada",
+    [
+        ([120.1, 40.0], (120.0, 40.0)),
+        ([-0.1, 40.0], (0.0, 40.0)),
+        ([60.0, 80.2], (60.0, 80.0)),
+        ([60.0, -0.2], (60.0, 0.0)),
+    ],
+)
+def test_lleva_al_borde_lo_que_se_sale_una_decima(crudo, posicion, esperada):
+    pase = primero(crudo, "Pass")
+    pase["location"] = posicion
+    fila = eventos_silver([primero(crudo, "Shot"), pase]).iloc[1]
+    assert (fila["x"], fila["y"]) == esperada
+
+
+@pytest.mark.parametrize(
     "campo, valor",
     [
         ("location", [120.5, 40.0]),
