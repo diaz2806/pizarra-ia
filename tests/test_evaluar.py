@@ -29,6 +29,17 @@ PREGUNTAS = {
 }
 
 
+def test_el_fichero_carga_con_las_preguntas_de_xt_y_sin_ids_repetidas():
+    ruta = RAIZ / "eval" / "regresion" / "preguntas.yaml"
+    ids = [caso["id"] for caso in yaml.safe_load(ruta.read_text(encoding="utf-8"))]
+
+    assert len(ids) == len(set(ids))
+    for nueva in ("D31", "D32", "D33", "D34", "D35"):
+        assert PREGUNTAS[nueva]["categoria"] == "dato"
+    # Las nuevas van tras D30 y antes de las tácticas.
+    assert ids.index("D30") < ids.index("D31") < ids.index("D35") < ids.index("T31")
+
+
 def pide(nombre="resumen_partido"):
     argumentos = {"partido_id": FINAL}
     return RespuestaLLM(llamadas=[LlamadaHerramienta("1", nombre, argumentos)])
@@ -288,8 +299,8 @@ def test_el_script_guarda_json_y_markdown(consultas, monkeypatch, tmp_path):
 
     [fichero] = tmp_path.glob("*.json")
     evaluacion = json.loads(fichero.read_text(encoding="utf-8"))
-    assert len(evaluacion["casos"]) == 67
-    assert evaluacion["resumen"]["categorias"]["dato"]["casos"] == 30
+    assert len(evaluacion["casos"]) == 72
+    assert evaluacion["resumen"]["categorias"]["dato"]["casos"] == 35
     assert evaluacion["observador"] is None
     assert fichero.with_suffix(".md").is_file()
 
