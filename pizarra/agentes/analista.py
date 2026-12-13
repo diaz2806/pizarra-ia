@@ -28,9 +28,11 @@ from pizarra.herramientas import (
     validar,
 )
 from pizarra.metricas.dominio import dominio_por_tramos
+from pizarra.metricas.estilos import agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
 from pizarra.metricas.red_pases import red_de_pases
+from pizarra.metricas.xt import rejilla_xt, xt_por_equipo, xt_por_jugador
 
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
 MAX_REESCRITURAS = 2
@@ -52,6 +54,11 @@ GLOSARIO = "\n\n".join(
         ("Red de pases (`red_pases`)", red_de_pases),
         ("Formación inicial (`formacion_inicial`)", formacion_inicial),
         ("Cambios de sistema (`cambios_de_sistema`)", cambios_de_sistema),
+        ("xT por jugador (`xt_jugadores`)", xt_por_jugador),
+        ("xT por selección (`xt_selecciones`)", xt_por_equipo),
+        ("Zonas del xT (`xt_jugadores`, `xt_selecciones`)", rejilla_xt),
+        ("Estilo de juego (`estilo_juego`)", agrupar_estilos),
+        ("Etiqueta del estilo (`estilo_juego`)", etiqueta_estilo),
     )
 )
 
