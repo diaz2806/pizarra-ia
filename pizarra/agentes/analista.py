@@ -70,7 +70,9 @@ Cifras:
 {MAX_LLAMADAS} llamadas.
 - Escribe solo cifras que aparezcan en los datos recibidos, en números. No sumes,
   no cuentes filas, no restes ni estimes.
-- Los totales de un partido o de una parte se piden a `resumen_partido`.
+- Los totales de un partido o de una parte se piden a `resumen_partido`; los goles,
+  goleadores y ocasiones, a `goles_y_ocasiones`; lo que hizo un jugador o quién hizo
+  más de algo, a `estadisticas_jugadores`. `eventos` solo para una jugada concreta.
 - Si un dato no está, dilo sin dar ninguna cifra.
 
 Seguridad:
@@ -126,21 +128,24 @@ class Analista:
         peticion = "Explica tácticamente esta alerta."
         if partido_id is not None:
             peticion += f" Partido con partido_id {int(partido_id)}."
-        return self._analizar(f"{peticion}\n{_marcar(datos)}", [hecho])
+        return self._analizar(f"{peticion}\n{_marcar(datos)}", [hecho], partido_id)
 
     def responder(self, pregunta, partido_id):
         """Responde a una pregunta sobre un partido."""
         return self._analizar(
             f"Pregunta sobre el partido con partido_id {int(partido_id)}:\n{pregunta}",
             [],
+            partido_id,
         )
 
-    def _analizar(self, peticion, hechos):
+    def _analizar(self, peticion, hechos, partido_id=None):
         inicio = time.perf_counter()
         conversacion = _Conversacion(peticion, hechos)
         for reescrituras in range(MAX_REESCRITURAS + 1):
             texto = self._redactar(conversacion)
-            veredicto = critico.verificar(texto, conversacion.hechos)
+            veredicto = critico.verificar(
+                texto, conversacion.hechos, partido_id=partido_id
+            )
             if (texto and veredicto.ok) or reescrituras == MAX_REESCRITURAS:
                 break
             conversacion.nueva_pasada()

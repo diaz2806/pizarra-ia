@@ -467,3 +467,46 @@ def test_las_herramientas_de_xt_y_estilos_validan_y_ejecutan(consultas):
         validar("estilo_juego", {})
     with pytest.raises(ValueError, match="Sobra el argumento"):
         validar("xt_selecciones", {"partido_id": FINAL, "jugador": 1})
+
+
+def test_goles_y_ocasiones_de_la_final(consultas):
+    respuesta = consultas.goles_y_ocasiones(FINAL)
+    goles = respuesta["datos"]["goles"]
+    assert [(g["minuto"], g["seleccion"], g["marcador"]) for g in goles] == [
+        (46, "Spain", "1-0"),
+        (72, "England", "1-1"),
+        (85, "Spain", "2-1"),
+    ]
+    assert [g["gol_de_la_victoria"] for g in goles] == [False, False, True]
+    assert "Williams" in goles[0]["jugador"]
+    assert "Palmer" in goles[1]["jugador"]
+    assert "Oyarzabal" in goles[2]["jugador"]
+    assert "Cucurella" in goles[2]["asistente"]
+    ocasiones = respuesta["datos"]["ocasiones"]
+    assert len(ocasiones) == 5
+    assert ocasiones[0]["xg"] == max(o["xg"] for o in ocasiones)
+    assert respuesta["fuente"]["truncado"] is True
+
+
+def test_goles_de_una_seleccion(consultas):
+    goles = consultas.goles_y_ocasiones(FINAL, seleccion="England")["datos"]["goles"]
+    assert [g["minuto"] for g in goles] == [72]
+
+
+def test_estadisticas_de_un_jugador_por_nombre(consultas):
+    [laporte] = consultas.estadisticas_jugadores(FINAL, jugador="laporte")["datos"]
+    assert laporte["seleccion"] == "Spain"
+    assert laporte["pases_completados"] == 80
+
+
+def test_estadisticas_ordenadas(consultas):
+    filas = consultas.estadisticas_jugadores(
+        FINAL, seleccion="England", ordenar_por="faltas_cometidas", limite=3
+    )["datos"]
+    assert len(filas) == 3
+    assert filas[0]["faltas_cometidas"] >= filas[1]["faltas_cometidas"]
+
+
+def test_estadisticas_con_un_orden_que_no_existe(consultas):
+    with pytest.raises(ValueError, match="ordenar"):
+        consultas.estadisticas_jugadores(FINAL, ordenar_por="kilometros")

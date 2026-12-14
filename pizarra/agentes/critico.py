@@ -9,6 +9,11 @@ la da (5,675 respalda 5,7 y 6). Las formaciones (`4-2-3-1`) se comparan enteras.
 «1.000» se lee como mil (o como decimal, si el valor de los datos los tiene), el
 descuento «90+3'» pide un `minuto` 93 y el año de «Euro 2024» no es una cifra.
 
+No respaldan nada las listas de eventos incompletas (`fuente.truncado` o
+`fuente.recortado`): un recuento hecho sobre ellas sería falso aunque cada número esté
+en la lista. El id del partido que se pidió y el año que acompaña a un torneo
+(«Mundial de 2022») tampoco son cifras.
+
 Atribución, frase a frase: si la frase nombra una sola selección y la cifra solo está
 en datos de otra, no está respaldada. Quedan fuera los marcadores («2-1») y los
 momentos («46'», «minuto 46»), que son de las dos. Un dato del que no se sabe la
@@ -34,8 +39,12 @@ CIFRA = re.compile(
     rf"|(?P<numero>\d+(?:[.,]\d+)?)(?:\s?%|{APOSTROFO})?"
 )
 
-# El nombre del torneo: su año no es un dato.
-TORNEO = re.compile(r"\bEuro(?:copa)?(?:\s+de)?\s+2024(?![.,]?\d)", re.IGNORECASE)
+# El año de un torneo («Euro 2024», «Mundial de 2022») no es un dato.
+TORNEO = re.compile(
+    r"\b(?:Euro(?:copa)?|Mundial|Copa\s+(?:del\s+Mundo|Am[eé]rica)|Champions)"
+    r"(?:\s+de)?\s+(?:19|20)\d\d(?![.,]?\d)",
+    re.IGNORECASE,
+)
 MILES = re.compile(r"[1-9]\d{0,2}\.\d{3}")
 # «2-1» o «2 a 1», pero no «de 4 a 16».
 MARCADOR = re.compile(
@@ -104,8 +113,12 @@ class Veredicto:
     cifras_respaldadas: list  # de {"cifra": str, "fuente": dict}
 
 
-def verificar(texto, hechos):
-    """Revisa las cifras de `texto` contra `hechos`, la lista de respuestas usadas."""
+def verificar(texto, hechos, partido_id=None):
+    """Revisa las cifras de `texto` contra `hechos`, la lista de respuestas usadas.
+
+    `partido_id`, el partido por el que se preguntó: su id no cuenta como cifra.
+    """
+    hechos = [h for h in hechos if not _eventos_incompletos(h)]
     nombres = _nombres_de_selecciones(hechos)
     numeros, formaciones = [], []  # de `Dato`
     for hecho in hechos:
@@ -131,6 +144,8 @@ def verificar(texto, hechos):
         if _dentro(encontrada, torneos):
             continue
         cifra = encontrada.group()
+        if partido_id is not None and encontrada["numero"] == str(partido_id):
+            continue
         de_las_dos = False
         if encontrada["formacion"]:
             escrita = re.sub(GUION, "-", cifra)
@@ -159,6 +174,17 @@ def verificar(texto, hechos):
             _, dato = min(candidatos, key=lambda par: par[0])
             respaldadas.append({"cifra": cifra, "fuente": dato.fuente})
     return Veredicto(not sin_respaldo, sin_respaldo, respaldadas)
+
+
+def _eventos_incompletos(hecho):
+    """Una lista de eventos sueltos (filas con `indice`) a la que le faltan filas."""
+    fuente = hecho["fuente"]
+    if not (fuente.get("truncado") or fuente.get("recortado")):
+        return False
+    datos = hecho["datos"]
+    return isinstance(datos, list) and any(
+        isinstance(fila, dict) and "indice" in fila for fila in datos
+    )
 
 
 def _nombres_de_selecciones(hechos):

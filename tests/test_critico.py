@@ -322,3 +322,47 @@ def test_atribucion_con_las_consultas_de_la_final(consultas):
 
     assert verificar(f"España hizo {tiros['Spain']} tiros.", [resumen]).ok
     assert not verificar(f"Inglaterra hizo {tiros['Spain']} tiros.", [resumen]).ok
+
+
+def _eventos(*, truncado=False, recortado=False):
+    """Una lista de pases sueltos, como la que devuelve `eventos`."""
+    fuente = {"tabla": "gold.evento", "filtros": {"partido_id": 3943043}}
+    if truncado:
+        fuente["truncado"] = True
+    if recortado:
+        fuente["recortado"] = True
+    filas = [
+        {"indice": i, "periodo": 2, "minuto": 50 + i, "tipo": "Pass", "jugador": "Laporte"}
+        for i in range(3)
+    ]
+    return {"datos": filas, "fuente": fuente}
+
+
+def test_un_recuento_sobre_eventos_incompletos_no_esta_respaldado():
+    # Caso real (D30): «Laporte dio 2 pases» salía verificado con 100 filas recortadas.
+    for incompletos in (_eventos(truncado=True), _eventos(recortado=True)):
+        veredicto = verificar("Laporte completó 2 pases.", [incompletos])
+        assert veredicto.cifras_sin_respaldo == ["2"]
+
+
+def test_los_eventos_completos_siguen_respaldando():
+    veredicto = verificar("El pase fue en el minuto 51.", [_eventos()])
+    assert veredicto.ok
+
+
+def test_el_id_del_partido_no_es_una_cifra():
+    texto = "No hay datos de goleadores en el partido con partido_id 3943043."
+    assert not verificar(texto, []).ok
+    assert verificar(texto, [], partido_id=3943043).ok
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "No tengo datos del Mundial de 2022.",
+        "Solo conozco la Eurocopa 2024.",
+        "La Copa del Mundo 2018 no está en los datos.",
+    ],
+)
+def test_el_año_de_un_torneo_no_es_una_cifra(texto):
+    assert verificar(texto, []).ok
