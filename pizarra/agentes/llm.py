@@ -13,7 +13,7 @@ El proveedor se elige con ``PIZARRA_LLM``:
 - ``falso``: respuestas guionizadas, para los tests y para probar sin modelo.
 
 Parámetros comunes, con su valor por defecto: ``PIZARRA_LLM_TEMPERATURA`` (0,2),
-``PIZARRA_LLM_TIMEOUT`` (120 s) y ``PIZARRA_LLM_MAX_TOKENS`` (16000).
+``PIZARRA_LLM_TIMEOUT`` (300 s) y ``PIZARRA_LLM_MAX_TOKENS`` (16000).
 
 Los mensajes de una conversación son diccionarios:
 
@@ -39,7 +39,8 @@ MODELO_OLLAMA = "qwen3:4b-instruct-2507-q4_K_M"
 MODELO_ANTHROPIC = "claude-opus-5-5"
 MAX_TOKENS = 16000
 TEMPERATURA = 0.2
-TIMEOUT = 120.0
+# En CPU, con 16k de contexto, una vuelta del modelo local puede pasar de 2 minutos.
+TIMEOUT = 300.0
 NUM_CTX = 8192
 
 # Algunos modelos locales (qwen3) mezclan su razonamiento con la respuesta.

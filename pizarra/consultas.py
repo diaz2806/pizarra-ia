@@ -18,6 +18,7 @@ from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 
 from pizarra.gold import metricas, modelo
 from pizarra.metricas.dominio import TRAMOS
+from pizarra.metricas.lectura import lectura_partido, lectura_tramos, lectura_xt
 
 # El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
 from pizarra.metricas.formaciones import _presentar as presentar_formacion
@@ -152,13 +153,24 @@ class Consultas:
         )
 
     def metricas_partido(self, partido_id, seleccion=None):
-        """PPDA, altura de recuperación y formación inicial de cada selección."""
-        return self._metricas(metricas.metrica_partido, partido_id, seleccion)
+        """PPDA, altura de recuperación y formación inicial de cada selección.
+
+        `lectura` dice qué selección presionó más y cuál recuperó más arriba
+        (`lectura_partido`); solo cuando vienen las dos.
+        """
+        respuesta = self._metricas(metricas.metrica_partido, partido_id, seleccion)
+        respuesta["lectura"] = lectura_partido(respuesta["datos"])
+        return respuesta
 
     def metricas_tramos(self, partido_id, seleccion=None):
-        """Pases completados, tiros, xG y field tilt por tramo, en orden de juego."""
+        """Pases completados, tiros, xG y field tilt por tramo, en orden de juego.
+
+        `lectura` dice, por selección, en qué tramo dominó más y menos y si su dominio
+        sube o baja de un tramo al siguiente (`lectura_tramos`).
+        """
         respuesta = self._metricas(metricas.metrica_tramo, partido_id, seleccion)
         respuesta["datos"].sort(key=lambda fila: ORDEN_TRAMOS.index(fila["tramo"]))
+        respuesta["lectura"] = lectura_tramos(respuesta["datos"])
         return respuesta
 
     def resumen_partido(self, partido_id, seleccion=None, periodo=None):
@@ -786,12 +798,14 @@ class Consultas:
         )
         if seleccion_id is not None:
             consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
-        return _respuesta(
+        respuesta = _respuesta(
             self._filas(consulta),
             tabla,
             partido_id=partido_id,
             seleccion_id=seleccion_id,
         )
+        respuesta["lectura"] = lectura_xt(respuesta["datos"])
+        return respuesta
 
     def estilo_juego(self, seleccion):
         """Estilo de juego de una selección en todo el torneo.

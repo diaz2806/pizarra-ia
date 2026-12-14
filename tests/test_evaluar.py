@@ -119,6 +119,12 @@ def test_decir_que_no_lo_sabe_con_cifras_inventadas_es_un_fallo(consultas):
         ("D12", "España salió con un 4‑2‑3‑1.", "acierto"),
         ("D12", "España salió con un 4-3-3.", "fallo"),
         ("D16", "Presionó más ESPAÑA.", "acierto"),
+        ("D16", "Presionó más la selección española.", "acierto"),
+        ("D16", "Presionó más Inglaterra.", "fallo"),
+        ("D33", "Spain generó más xT.", "acierto"),
+        # La esperada sale de un ROUND de Gold: 5,675 es el mismo dato que 5,67.
+        ("D14", "El PPDA de España fue 5,675.", "acierto"),
+        ("D14", "El PPDA de España fue 5,66.", "fallo"),
     ],
 )
 def test_formas_de_escribir_la_respuesta_esperada(identificador, texto, resultado):
