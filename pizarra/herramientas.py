@@ -191,7 +191,8 @@ HERRAMIENTAS = [
         "Presión y formación de cada selección en el partido. `ppda`: pases del rival "
         "por acción defensiva (menor = más presión). `altura_recuperacion`: x media de "
         "las recuperaciones, de 0 a 120 (portería rival). `formacion_inicial`: por "
-        "ejemplo `4-2-3-1`.",
+        "ejemplo `4-2-3-1`. `lectura`: qué selección presiona más y cuál recupera más "
+        "arriba, ya calculado.",
         ["partido_id"],
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,
@@ -200,7 +201,8 @@ HERRAMIENTAS = [
         "metricas_tramos",
         "Dominio por `tramo` de 15 minutos y selección: `pases_completados`, `tiros`, "
         "`xg` (goles esperados) y `field_tilt`: de los pases completados en el último "
-        "tercio por las dos selecciones, % que son de esta (0 a 100).",
+        "tercio por las dos selecciones, % que son de esta (0 a 100). `lectura`: por "
+        "selección, el tramo de más y de menos dominio y si sube o baja en cada tramo.",
         ["partido_id"],
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,
@@ -268,7 +270,7 @@ HERRAMIENTAS = [
     _herramienta(
         "xt_selecciones",
         "xT (amenaza esperada) de cada selección en un partido: `xt` (suma del de sus "
-        "jugadores) y `acciones`.",
+        "jugadores) y `acciones`. `lectura`: qué selección genera más xT.",
         ["partido_id"],
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,

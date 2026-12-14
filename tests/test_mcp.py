@@ -129,7 +129,8 @@ def test_todas_las_herramientas_son_de_solo_lectura(servidor):
 def test_cada_herramienta_devuelve_datos_y_fuente(servidor, nombre):
     respuesta = _llamar(servidor, nombre, LLAMADAS[nombre])
 
-    assert set(respuesta) == {"datos", "fuente"}
+    # `lectura`, solo en las métricas que traen su interpretación calculada.
+    assert {"datos", "fuente"} <= set(respuesta) <= {"datos", "fuente", "lectura"}
     assert respuesta["datos"]
     assert respuesta["fuente"]["tabla"].startswith("gold.")
 

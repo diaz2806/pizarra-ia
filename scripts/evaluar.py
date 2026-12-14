@@ -9,7 +9,8 @@ Variables de entorno:
   PIZARRA_LLM     openai (por defecto: Ollama en local), anthropic o falso; con él,
                   PIZARRA_LLM_URL, PIZARRA_LLM_MODELO y PIZARRA_LLM_CLAVE.
   PIZARRA_JUEZ_MODELO  modelo del juez de las preguntas `tactica` (nota de 1 a 5);
-                  si no se define, usa el mismo modelo que el Analista.
+                  si no se define, usa el mismo modelo que el Analista. Conviene uno
+                  mayor que el evaluado (con Ollama, `qwen3:8b`).
   PIZARRA_DATOS   carpeta con los eventos de Silver para el Observador (data/).
 
 Uso: python scripts/evaluar.py --partido 3943043
@@ -90,6 +91,12 @@ def main(argumentos=None):
         raise SystemExit(f"{error} en Gold") from None
     llm = crear_llm()
     juez = crear_juez()
+    if not os.environ.get("PIZARRA_JUEZ_MODELO"):
+        print(
+            "Aviso: sin PIZARRA_JUEZ_MODELO, el juez es el mismo modelo que se evalúa "
+            "y sus notas de las preguntas `tactica` son poco fiables.",
+            flush=True,
+        )
 
     # Primero el Observador: es inmediato y no depende del modelo.
     observador = _observador(partido_id)
@@ -110,6 +117,7 @@ def main(argumentos=None):
         "partido_id": partido_id,
         "fecha": ahora.isoformat(timespec="seconds"),
         "modelo": getattr(llm, "modelo", type(llm).__name__),
+        "juez": getattr(juez, "modelo", type(juez).__name__),
         "resumen": resumir(casos),
         "observador": observador,
         "casos": casos,

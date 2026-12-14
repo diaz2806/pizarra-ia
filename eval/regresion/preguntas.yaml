@@ -474,6 +474,12 @@
         SELECT ROUND(CAST(m.altura_recuperacion AS NUMERIC), 1) FROM metrica_partido m
         JOIN seleccion s ON s.id = m.seleccion_id
         WHERE m.partido_id = 3943043 AND s.nombre = 'England'
+    - texto: Selección que presionó más (la de menor PPDA)
+      valor: Spain
+      consulta_gold: >
+        SELECT s.nombre FROM metrica_partido m
+        JOIN seleccion s ON s.id = m.seleccion_id
+        WHERE m.partido_id = 3943043 ORDER BY m.ppda LIMIT 1
 
 - id: T34
   categoria: tactica

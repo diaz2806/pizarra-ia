@@ -539,5 +539,5 @@ def test_parametros_por_defecto(monkeypatch):
         "s", [{"rol": "usuario", "texto": "x"}], [HERRAMIENTA]
     )
 
-    assert enviado["temperature"] == 0.2 and enviado["timeout"] == 120
+    assert enviado["temperature"] == 0.2 and enviado["timeout"] == 300
     assert enviado["extra_body"] == {"options": {"num_ctx": 8192}}

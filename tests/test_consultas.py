@@ -65,7 +65,8 @@ def consultas(engine):
 def test_cada_funcion_devuelve_datos_y_fuente(consultas, funcion, argumentos, tabla):
     respuesta = getattr(consultas, funcion)(*argumentos)
 
-    assert set(respuesta) == {"datos", "fuente"}
+    # `lectura`, solo en las métricas que traen su interpretación calculada.
+    assert {"datos", "fuente"} <= set(respuesta) <= {"datos", "fuente", "lectura"}
     assert respuesta["datos"]
     assert respuesta["fuente"]["tabla"] == tabla
     assert isinstance(respuesta["fuente"]["filtros"], dict)
