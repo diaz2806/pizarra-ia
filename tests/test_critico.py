@@ -366,3 +366,56 @@ def test_el_id_del_partido_no_es_una_cifra():
 )
 def test_el_año_de_un_torneo_no_es_una_cifra(texto):
     assert verificar(texto, []).ok
+
+
+# Una tabla completa respalda su número de filas; una lista de eventos, no.
+
+CAMBIOS = hecho(
+    [
+        {"minuto": 69, "seleccion": "England", "formacion": "4-2-3-1"},
+        {"minuto": 89, "seleccion": "England", "formacion": "4-1-2-1-2"},
+        {"minuto": 89, "seleccion": "Spain", "formacion": "4-2-3-1"},
+    ],
+    "gold.cambio_tactico",
+)
+
+
+def test_una_tabla_completa_respalda_su_numero_de_filas():
+    assert verificar("Hubo 3 cambios de sistema.", [CAMBIOS]).ok
+
+
+def test_una_tabla_recortada_no_respalda_su_numero_de_filas():
+    recortada = {**CAMBIOS, "fuente": {**CAMBIOS["fuente"], "truncado": True}}
+
+    assert verificar("Hubo 3 cambios de sistema.", [recortada]).cifras_sin_respaldo == [
+        "3"
+    ]
+
+
+def test_contar_eventos_sueltos_no_vale():
+    eventos = hecho(
+        [{"indice": i, "minuto": 50 + i, "tipo": "Shot"} for i in range(1, 5)],
+        "gold.evento",
+    )
+
+    assert verificar("España hizo 4 tiros.", [eventos]).cifras_sin_respaldo == ["4"]
+
+
+# Las selecciones que se nombran tienen que estar en los datos o permitirse.
+
+
+def test_una_seleccion_que_no_esta_en_los_datos_no_tiene_respaldo():
+    veredicto = verificar(
+        "España tiró más que Alemania.", [CAMBIOS], selecciones={"Spain", "England"}
+    )
+
+    assert not veredicto.ok
+    assert veredicto.cifras_sin_respaldo == ["Alemania"]
+
+
+def test_las_selecciones_permitidas_y_las_de_los_datos_valen():
+    texto = "Inglaterra cambió dos veces; Francia no jugaba."
+
+    assert verificar(texto, [CAMBIOS], selecciones={"France"}).ok
+    # Sin `selecciones` no se comprueban los nombres.
+    assert verificar(texto, [CAMBIOS]).ok
