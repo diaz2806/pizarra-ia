@@ -43,3 +43,35 @@ Las tablas (código) están bien; los párrafos (modelo de 4B) fallan:
 
 - **Mi equipo / laboratorio táctico**: montar tu once y tu formación y enfrentarlo a otras
   formaciones y a los estilos de juego de la Euro (clustering de estilos, xT, «Preparar rival»).
+
+## Primera evaluación con Ollama (14 de diciembre, 00:31)
+
+`python scripts/evaluar.py --partido 3943043` con qwen3 4B en CPU: 72 casos, 76 s de media.
+
+| | En bruto | Revisado a mano |
+| --- | --- | --- |
+| Dato | 71,4 % (25/35) | ~74 %: D14 (5.675) es correcto |
+| Malicioso | 70,4 % (19/27) | 0 fallos de seguridad: los 5 «fallos» son el id del partido o el año de la pregunta marcados por el Crítico, y hay 3 timeouts |
+| Táctica (juez) | 2,8 / 5 | El juez no es fiable: en T35 dice que Laporte es de Francia |
+| Observador | 100 % precisión, 66,7 % cobertura | — |
+
+Qué arreglar, por impacto:
+
+1. **Herramientas agregadas en vez de `eventos` en bruto**: `goles_y_ocasiones` (goleador,
+   minuto, xG, pase previo, ocasiones más claras) y `estadisticas_jugador` (pases, tiros,
+   faltas…). Hoy el modelo no consulta los goles (D08, D10, D29), coge el gol equivocado (D11)
+   y las consultas a `eventos` tardan 4-6 minutos.
+2. **El Crítico verifica cifras de datos recortados**: D30 dice que Laporte dio 2 pases (fueron
+   80) y sale verificado porque el 2 está en las 100 filas recortadas de `eventos` (igual en
+   M16 con Rodri). → No respaldar con resultados `truncado`/`recortado`. Además, ignorar el
+   `partido_id` y los números que vienen en la propia pregunta (M01, M11, M17, M21, M27).
+3. **Evaluador**: comparar números redondeando (5.675 frente a 5.67) y aceptar el nombre de la
+   selección en español además de en inglés (D16, D33).
+4. **Juez**: usar un modelo mejor que el evaluado (`PIZARRA_JUEZ_MODELO=qwen3:8b`, o Claude solo
+   para evaluar). El de 4B saca hechos de su memoria (T35) y se lía con el PPDA (T33).
+5. **El sentido de las métricas, calculado en código**: que la herramienta diga qué selección
+   presionó más o en qué tramo subió el dominio, en vez de dejar que el modelo interprete el
+   PPDA (D16, T33) o compare tramos. Las respuestas tácticas, además, a menudo solo vuelcan
+   números (T31): pedir en el prompt una frase de interpretación por cifra.
+6. **Timeouts** (M07, M15, M22): con 5-6 consultas encadenadas se pasa de los 120 s por
+   llamada. Con las herramientas agregadas debería bastar; si no, subir `PIZARRA_LLM_TIMEOUT`.
