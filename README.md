@@ -118,7 +118,7 @@ capturas están en [`app/README.md`](app/README.md).
 ## Servidor MCP `pizarra-mcp`
 
 Expone Gold como herramientas de solo lectura: `listar_partidos`, `partido`,
-`resumen_partido`, `cambios_tacticos`, `alineaciones`, `metricas_partido`,
+`resumen_partido`, `goles_y_ocasiones`, `estadisticas_jugadores`, `cambios_tacticos`, `alineaciones`, `metricas_partido`,
 `metricas_tramos`, `eventos`, `buscar_jugador`, `red_pases`, `xt_jugadores`,
 `xt_selecciones` y `estilo_juego`. Cada respuesta trae `datos` y
 `fuente` (tabla y filtros). `alineaciones` necesita los partidos cargados con la versión

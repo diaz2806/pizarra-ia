@@ -35,6 +35,8 @@ LLAMADAS = {
     "alineaciones": {"partido_id": FINAL, "seleccion": "England"},
     "xt_jugadores": {"partido_id": FINAL, "seleccion": "Spain"},
     "xt_selecciones": {"partido_id": FINAL},
+    "goles_y_ocasiones": {"partido_id": FINAL},
+    "estadisticas_jugadores": {"partido_id": FINAL, "jugador": "Laporte"},
 }
 # Sin datos con una sola partida en Gold: los estilos agrupan varias selecciones.
 SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego"}

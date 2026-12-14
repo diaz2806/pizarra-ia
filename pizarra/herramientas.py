@@ -119,6 +119,55 @@ HERRAMIENTAS = [
         periodo=_PERIODO,
     ),
     _herramienta(
+        "goles_y_ocasiones",
+        "Goles y ocasiones de un partido, ya calculados. `goles`, en orden de juego: "
+        "`minuto`, `periodo`, `seleccion`, `jugador` y `apodo` (quien marcó; en un gol "
+        "en propia puerta, `en_propia_puerta` y el jugador rival que la mete), `xg`, "
+        "`penalti`, `asistente` (último pase al goleador justo antes; nulo si no lo "
+        "hubo), `marcador` tras el gol (local-visitante) y `gol_de_la_victoria` (el que "
+        "dio al ganador la ventaja que ya no perdió). `ocasiones`: los tiros de más xG, "
+        "de mayor a menor, con `es_gol` y `resultado`; el primero es el tiro más claro. "
+        "Úsala para cualquier pregunta sobre goles, goleadores u ocasiones.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+        limite=_entero(f"Ocasiones como mucho; el máximo es {MAX_JUGADORES}.", 1),
+    ),
+    _herramienta(
+        "estadisticas_jugadores",
+        "Totales de cada jugador en un partido, ya calculados, de más a menos según "
+        "`ordenar_por`: `pases`, `pases_completados`, `pases_ultimo_tercio`, `tiros`, "
+        "`tiros_a_puerta`, `goles`, `xg`, `regates_completados`, `recuperaciones`, "
+        "`intercepciones`, `presiones`, `faltas_cometidas` y `faltas_recibidas`. Úsala "
+        "para cualquier pregunta sobre lo que hizo un jugador o sobre quién hizo más de "
+        f"algo. Máximo {MAX_JUGADORES} filas; si `fuente.truncado`, faltan.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+        jugador=_texto(
+            "Nombre, apellido o apodo del jugador (o su id), para ver solo a ese."
+        ),
+        ordenar_por=_texto(
+            "Columna por la que ordenar, de más a menos.",
+            [
+                "pases",
+                "pases_completados",
+                "pases_ultimo_tercio",
+                "tiros",
+                "tiros_a_puerta",
+                "goles",
+                "xg",
+                "regates_completados",
+                "recuperaciones",
+                "intercepciones",
+                "presiones",
+                "faltas_cometidas",
+                "faltas_recibidas",
+            ],
+        ),
+        limite=_entero(f"Filas como mucho; el máximo es {MAX_JUGADORES}.", 1),
+    ),
+    _herramienta(
         "cambios_tacticos",
         "Cambios tácticos de un partido en orden de juego: `minuto`, `periodo`, "
         "`seleccion`, `formacion` que queda tras el cambio y `cambia_dibujo` (falso si "
@@ -158,8 +207,10 @@ HERRAMIENTAS = [
     ),
     _herramienta(
         "eventos",
-        "Eventos de un partido en orden de juego; un partido tiene miles, así que "
-        "filtra. Columnas: `periodo`, `minuto`, `segundo`, `tipo`, `subtipo`, "
+        "Eventos sueltos de un partido en orden de juego, para ver una jugada concreta. "
+        "Para goles, ocasiones, totales o lo que hizo un jugador usa antes "
+        "`goles_y_ocasiones`, `resumen_partido` o `estadisticas_jugadores`: aquí un "
+        "partido tiene miles de eventos, así que filtra. Columnas: `periodo`, `minuto`, `segundo`, `tipo`, `subtipo`, "
         "`seleccion`, `jugador`, `receptor` (del pase; en un `Substitution`, quien "
         "entra y `jugador` quien sale), `x`, `y` (de 0 a 120 y de 0 a 80; se ataca "
         "hacia x = 120), `fin_x`, `fin_y`, `fin_z` (destino), `xg` (de un tiro) y "
@@ -269,7 +320,7 @@ def ejecutar(consultas, nombre, argumentos):
     if nombre == "eventos":
         limite = min(argumentos.get("limite", MAX_EVENTOS), MAX_EVENTOS)
         argumentos = {**argumentos, "limite": limite}
-    if nombre == "xt_jugadores":
+    if nombre in ("xt_jugadores", "estadisticas_jugadores", "goles_y_ocasiones"):
         limite = min(argumentos.get("limite", MAX_JUGADORES), MAX_JUGADORES)
         argumentos = {**argumentos, "limite": limite}
     return getattr(consultas, nombre)(**argumentos)

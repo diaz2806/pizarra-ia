@@ -23,6 +23,23 @@ from pizarra.metricas.dominio import TRAMOS
 from pizarra.metricas.formaciones import _presentar as presentar_formacion
 
 MAX_JUGADORES = 25
+MAX_OCASIONES = 5
+SEGUNDOS_ASISTENCIA = 15  # entre el último pase al goleador y el tiro
+ESTADISTICAS_JUGADOR = (
+    "pases",
+    "pases_completados",
+    "pases_ultimo_tercio",
+    "tiros",
+    "tiros_a_puerta",
+    "goles",
+    "xg",
+    "regates_completados",
+    "recuperaciones",
+    "intercepciones",
+    "presiones",
+    "faltas_cometidas",
+    "faltas_recibidas",
+)
 ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
 TANDA_DE_PENALTIS = 5  # `periodo` que no forma parte del juego
 
@@ -243,6 +260,268 @@ class Consultas:
             seleccion_id=seleccion_id,
             periodo=periodo,
         )
+
+    def goles_y_ocasiones(self, partido_id, seleccion=None, limite=MAX_OCASIONES):
+        """Goles del partido con su contexto, y los tiros más claros por xG.
+
+        `goles`, en orden de juego: quién marcó (en un gol en propia puerta, el jugador
+        del rival que la mete), con qué xG, el pase previo (`asistente`: el último pase
+        completado de su selección hacia el goleador en los `SEGUNDOS_ASISTENCIA`
+        anteriores), el `marcador` tras el gol (local-visitante) y si fue el
+        `gol_de_la_victoria` (el que dio al ganador la ventaja que ya no perdió).
+        `ocasiones`: los tiros de más xG, goles incluidos. Sin la tanda de penaltis.
+        """
+        partido = self.partido(partido_id)["datos"]
+        seleccion_id = self._seleccion_id(seleccion)
+        limite = max(int(limite), 0)
+        evento = modelo.evento.c
+        jugador = modelo.jugador
+        tiros = self._filas(
+            select(
+                evento.indice,
+                evento.periodo,
+                evento.minuto,
+                evento.segundo,
+                evento.tipo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                evento.jugador_id,
+                jugador.c.nombre.label("jugador"),
+                jugador.c.apodo,
+                evento.xg,
+                evento.resultado,
+                evento.subtipo,
+            )
+            .select_from(
+                modelo.evento.join(
+                    modelo.seleccion, evento.seleccion_id == modelo.seleccion.c.id
+                ).outerjoin(jugador, evento.jugador_id == jugador.c.id)
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.periodo < TANDA_DE_PENALTIS,
+                evento.tipo.in_(["Shot", "Own Goal For", "Own Goal Against"]),
+            )
+            .order_by(evento.indice)
+        )
+        en_propia = [t for t in tiros if t["tipo"] == "Own Goal Against"]
+        goles, ocasiones = [], []
+        cuenta = {partido["local_id"]: 0, partido["visitante_id"]: 0}
+        for tiro in tiros:
+            es_gol = tiro["tipo"] == "Own Goal For" or (
+                tiro["tipo"] == "Shot" and tiro["resultado"] == "Goal"
+            )
+            if tiro["tipo"] == "Shot":
+                ocasiones.append(
+                    {
+                        "minuto": tiro["minuto"],
+                        "periodo": tiro["periodo"],
+                        "seleccion": tiro["seleccion"],
+                        "jugador": tiro["jugador"],
+                        "apodo": tiro["apodo"],
+                        "xg": round(tiro["xg"] or 0.0, 2),
+                        "resultado": tiro["resultado"],
+                        "penalti": tiro["subtipo"] == "Penalty",
+                        "es_gol": es_gol,
+                    }
+                )
+            if not es_gol:
+                continue
+            cuenta[tiro["seleccion_id"]] = cuenta.get(tiro["seleccion_id"], 0) + 1
+            gol = {
+                "minuto": tiro["minuto"],
+                "segundo": tiro["segundo"],
+                "periodo": tiro["periodo"],
+                "seleccion": tiro["seleccion"],
+                "seleccion_id": tiro["seleccion_id"],
+                "jugador": tiro["jugador"],
+                "apodo": tiro["apodo"],
+                "en_propia_puerta": tiro["tipo"] == "Own Goal For",
+                "xg": round(tiro["xg"], 2) if tiro["xg"] is not None else None,
+                "penalti": tiro["subtipo"] == "Penalty",
+                "asistente": None,
+                "marcador": (
+                    f"{cuenta[partido['local_id']]}-{cuenta[partido['visitante_id']]}"
+                ),
+                "gol_de_la_victoria": False,
+            }
+            if gol["en_propia_puerta"]:
+                autor = next(
+                    (t for t in en_propia if abs(t["indice"] - tiro["indice"]) <= 2),
+                    None,
+                )
+                gol["jugador"] = autor["jugador"] if autor else None
+                gol["apodo"] = autor["apodo"] if autor else None
+            else:
+                gol["asistente"] = self._asistente(partido_id, tiro)
+            goles.append(gol)
+
+        ganador = None
+        if partido["goles_local"] != partido["goles_visitante"]:
+            gana_local = partido["goles_local"] > partido["goles_visitante"]
+            ganador = partido["local_id"] if gana_local else partido["visitante_id"]
+            perdedor_goles = min(partido["goles_local"], partido["goles_visitante"])
+            del_ganador = [g for g in goles if g["seleccion_id"] == ganador]
+            if len(del_ganador) > perdedor_goles:
+                del_ganador[perdedor_goles]["gol_de_la_victoria"] = True
+
+        if seleccion_id is not None:
+            goles = [g for g in goles if g["seleccion_id"] == seleccion_id]
+            nombre = self._filas(
+                select(modelo.seleccion.c.nombre).where(
+                    modelo.seleccion.c.id == seleccion_id
+                )
+            )[0]["nombre"]
+            ocasiones = [o for o in ocasiones if o["seleccion"] == nombre]
+        ocasiones.sort(key=lambda o: -o["xg"])
+        respuesta = _respuesta(
+            {"goles": goles, "ocasiones": ocasiones[:limite]},
+            modelo.evento,
+            modelo.jugador,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+            limite=limite,
+        )
+        respuesta["fuente"]["truncado"] = len(ocasiones) > limite
+        return respuesta
+
+    def _asistente(self, partido_id, tiro):
+        """Quien dio el último pase completado al goleador justo antes del tiro."""
+        evento = modelo.evento.c
+        jugador = modelo.jugador
+        momento = tiro["minuto"] * 60 + tiro["segundo"]
+        pases = self._filas(
+            select(evento.minuto, evento.segundo, jugador.c.nombre.label("jugador"))
+            .select_from(
+                modelo.evento.join(jugador, evento.jugador_id == jugador.c.id)
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.tipo == "Pass",
+                evento.resultado.is_(None),
+                evento.seleccion_id == tiro["seleccion_id"],
+                evento.receptor_id == tiro["jugador_id"],
+                evento.indice < tiro["indice"],
+                evento.periodo == tiro["periodo"],
+            )
+            .order_by(evento.indice.desc())
+            .limit(1)
+        )
+        if not pases:
+            return None
+        pase = pases[0]
+        if momento - (pase["minuto"] * 60 + pase["segundo"]) > SEGUNDOS_ASISTENCIA:
+            return None
+        return pase["jugador"]
+
+    def estadisticas_jugadores(
+        self,
+        partido_id,
+        seleccion=None,
+        jugador=None,
+        ordenar_por="pases_completados",
+        limite=MAX_JUGADORES,
+    ):
+        """Totales de cada jugador en un partido, ya calculados, de más a menos.
+
+        `jugador` es su id o parte de su nombre o apodo (sin tildes ni mayúsculas).
+        Sin la tanda de penaltis.
+        """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        if ordenar_por not in ESTADISTICAS_JUGADOR:
+            raise ValueError(
+                f"No se puede ordenar por {ordenar_por!r}: usa una de "
+                + ", ".join(ESTADISTICAS_JUGADOR)
+            )
+        limite = max(int(limite), 0)
+        evento = modelo.evento.c
+        tabla = modelo.jugador
+
+        def contar(*condiciones):
+            return func.sum(case((and_(*condiciones), 1), else_=0))
+
+        tiro = evento.tipo == "Shot"
+        pase = evento.tipo == "Pass"
+        totales = {
+            "pases": contar(pase),
+            "pases_completados": contar(pase, evento.resultado.is_(None)),
+            "pases_ultimo_tercio": contar(
+                pase, evento.resultado.is_(None), evento.x >= 80
+            ),
+            "tiros": contar(tiro),
+            "tiros_a_puerta": contar(
+                tiro,
+                func.lower(evento.resultado).in_(["goal", "saved", "saved to post"]),
+            ),
+            "goles": contar(tiro, evento.resultado == "Goal"),
+            "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
+            "regates_completados": contar(
+                evento.tipo == "Dribble", evento.resultado == "Complete"
+            ),
+            "recuperaciones": contar(evento.tipo == "Ball Recovery"),
+            "intercepciones": contar(evento.tipo == "Interception"),
+            "presiones": contar(evento.tipo == "Pressure"),
+            "faltas_cometidas": contar(evento.tipo == "Foul Committed"),
+            "faltas_recibidas": contar(evento.tipo == "Foul Won"),
+        }
+        consulta = (
+            select(
+                evento.jugador_id,
+                tabla.c.nombre.label("jugador"),
+                tabla.c.apodo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                *(total.label(nombre) for nombre, total in totales.items()),
+            )
+            .select_from(
+                modelo.evento.join(tabla, evento.jugador_id == tabla.c.id).join(
+                    modelo.seleccion, evento.seleccion_id == modelo.seleccion.c.id
+                )
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.periodo < TANDA_DE_PENALTIS,
+            )
+            .group_by(
+                evento.jugador_id,
+                tabla.c.nombre,
+                tabla.c.apodo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre,
+            )
+        )
+        if seleccion_id is not None:
+            consulta = consulta.where(evento.seleccion_id == seleccion_id)
+        filas = self._filas(consulta)
+        for fila in filas:
+            fila["xg"] = round(float(fila["xg"] or 0.0), 2)
+        if jugador is not None:
+            if isinstance(jugador, int) or str(jugador).isdigit():
+                filas = [f for f in filas if f["jugador_id"] == int(jugador)]
+            else:
+                palabras = _simplificar(str(jugador)).split()
+                filas = [
+                    f
+                    for f in filas
+                    if all(
+                        p in _simplificar(f"{f['jugador']} {f['apodo'] or ''}")
+                        for p in palabras
+                    )
+                ]
+        filas.sort(key=lambda f: (-f[ordenar_por], f["jugador"]))
+        respuesta = _respuesta(
+            filas[:limite],
+            modelo.evento,
+            modelo.jugador,
+            partido_id=partido_id,
+            seleccion_id=seleccion_id,
+            jugador=jugador,
+            ordenar_por=ordenar_por,
+            limite=limite,
+        )
+        respuesta["fuente"]["truncado"] = len(filas) > limite
+        return respuesta
 
     def cambios_tacticos(self, partido_id, seleccion=None):
         """Un cambio por evento `Tactical Shift`."""
