@@ -541,3 +541,29 @@ def test_parametros_por_defecto(monkeypatch):
 
     assert enviado["temperature"] == 0.2 and enviado["timeout"] == 300
     assert enviado["extra_body"] == {"options": {"num_ctx": 8192}}
+
+
+def test_la_respuesta_sale_sin_enlaces(consultas):
+    llm = LLMFalso(["Ganó España. Más en [la web](http://ejemplo.invalid)."])
+
+    respuesta = Analista(llm, consultas).responder("Haz el informe.", FINAL)
+
+    assert respuesta.texto == "Ganó España. Más en la web."
+
+
+def test_nombrar_una_seleccion_que_no_juega_no_se_verifica(consultas):
+    texto = "España tuvo más el balón que Alemania."
+    llm = LLMFalso([pide(llamada()), texto, texto, texto])
+
+    respuesta = Analista(llm, consultas).responder("¿Quién tuvo más el balón?", FINAL)
+
+    assert not respuesta.verificada
+    assert respuesta.veredicto.cifras_sin_respaldo == ["Alemania"]
+
+
+def test_la_pregunta_puede_nombrar_otra_seleccion(consultas):
+    llm = LLMFalso(["La final no la jugó Francia."])
+
+    respuesta = Analista(llm, consultas).responder("¿Jugó Francia la final?", FINAL)
+
+    assert respuesta.verificada

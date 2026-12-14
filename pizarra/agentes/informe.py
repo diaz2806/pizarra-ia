@@ -10,6 +10,8 @@ Ni el texto del modelo ni el de los datos pueden meter enlaces, imágenes o HTML
 
 import re
 
+from pizarra.agentes.limpieza import DIRECCION, ENLACE
+
 PREGUNTAS = (
     "Describe el planteamiento inicial de las dos selecciones y, si los hubo, sus "
     "cambios de sistema.",
@@ -28,15 +30,7 @@ SIN_DATO = "—"
 # El contenido de `<script>` y `<style>` no es texto: se va con la etiqueta.
 _BLOQUE_HTML = re.compile(r"<(script|style)\b.*?(</\1\s*>|$)", re.I | re.S)
 _ETIQUETA_HTML = re.compile(r"<!--.*?-->|</?[a-z!?][^<>]*>", re.I | re.S)
-_ENLACE = re.compile(r"!?\[([^\[\]]*)\]\([^()]*(?:\([^()]*\)[^()]*)*\)")
-# Lo que Markdown convierte en enlace sin sintaxis: URL, `www.` y correos.
-_DIRECCION = re.compile(
-    # Sin `\b`: para `\b`, el `_` de `_www.x_` es parte de la palabra y Markdown no.
-    r"(?:[a-z][a-z0-9+.-]*://|(?<![a-z0-9])(?:www\.|(?:mailto|javascript|data):(?=\S)))"
-    r"[^\s<>()\[\]|]*(?<![.,;!?])"  # la puntuación del final es de la frase
-    r"|[\w.+-]+@[\w-]+(?:\.[\w-]+)+",
-    re.I,
-)
+_ENLACE, _DIRECCION = ENLACE, DIRECCION
 
 
 def generar_informe(partido_id, analista, consultas):

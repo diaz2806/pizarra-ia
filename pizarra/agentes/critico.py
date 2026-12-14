@@ -113,10 +113,19 @@ class Veredicto:
     cifras_respaldadas: list  # de {"cifra": str, "fuente": dict}
 
 
-def verificar(texto, hechos, partido_id=None):
+def verificar(texto, hechos, partido_id=None, selecciones=None):
     """Revisa las cifras de `texto` contra `hechos`, la lista de respuestas usadas.
 
     `partido_id`, el partido por el que se preguntó: su id no cuenta como cifra.
+
+    Una tabla completa (sin `truncado` ni `recortado`) respalda también su número de
+    filas: «hubo 3 cambios de sistema» con las 3 filas de `cambios_tacticos`. Las
+    listas de eventos sueltos no: contarlas es calcular, y eso no lo hace el modelo.
+
+    `selecciones`, si se pasa, son los nombres en Gold de las selecciones que se pueden
+    nombrar además de las que traen los datos (las del partido y las de la pregunta).
+    Una selección que el texto nombra y no está en ninguno de los dos va a
+    `cifras_sin_respaldo` como la escribe el texto («Alemania» en la final).
     """
     hechos = [h for h in hechos if not _eventos_incompletos(h)]
     nombres = _nombres_de_selecciones(hechos)
@@ -124,6 +133,8 @@ def verificar(texto, hechos, partido_id=None):
     for hecho in hechos:
         fuente = hecho["fuente"]
         pedida = nombres.get(fuente["filtros"].get("seleccion_id"))
+        if _tabla_completa(hecho):
+            numeros.append(Dato(Decimal(len(hecho["datos"])), fuente, pedida, "filas"))
         for clave, valor, seleccion in _valores(hecho["datos"], nombres, pedida):
             if isinstance(valor, (int, float)):
                 decimal = Decimal(str(valor))
@@ -173,7 +184,47 @@ def verificar(texto, hechos, partido_id=None):
         else:
             _, dato = min(candidatos, key=lambda par: par[0])
             respaldadas.append({"cifra": cifra, "fuente": dato.fuente})
+    if selecciones is not None:
+        sin_respaldo += _selecciones_ajenas(texto, hechos, nombres, selecciones)
     return Veredicto(not sin_respaldo, sin_respaldo, respaldadas)
+
+
+def selecciones_nombradas(texto):
+    """Nombres en Gold de las selecciones que nombra `texto`, en inglés o en español."""
+    return {
+        nombre
+        for nombre, patron in SELECCIONES.items()
+        if re.search(rf"(?<!\w)(?:{patron})(?!\w)", texto, re.IGNORECASE)
+    }
+
+
+def _selecciones_ajenas(texto, hechos, nombres, selecciones):
+    """Cómo escribe `texto` las selecciones que no están en los datos ni se permiten."""
+    en_datos = set(nombres.values())
+    for hecho in hechos:
+        en_datos |= {
+            valor
+            for _, valor, _ in _valores(hecho["datos"], nombres, None)
+            if isinstance(valor, str) and valor in SELECCIONES
+        }
+    ajenas = []
+    for nombre in sorted(selecciones_nombradas(texto) - en_datos - set(selecciones)):
+        patron = SELECCIONES[nombre]
+        escrita = re.search(rf"(?<!\w)(?:{patron})(?!\w)", texto, re.IGNORECASE)
+        ajenas.append(escrita.group())
+    return ajenas
+
+
+def _tabla_completa(hecho):
+    """Una lista de filas de tabla con todas sus filas (no eventos sueltos)."""
+    fuente, datos = hecho["fuente"], hecho["datos"]
+    if fuente.get("truncado") or fuente.get("recortado"):
+        return False
+    return (
+        isinstance(datos, list)
+        and bool(datos)
+        and all(isinstance(fila, dict) and "indice" not in fila for fila in datos)
+    )
 
 
 def _eventos_incompletos(hecho):

@@ -386,12 +386,17 @@ class _LLMEspia(LLM):
     def __init__(self, llm):
         self._llm = llm
         self.herramientas = []
+        self.argumentos = []  # {"herramienta", "argumentos"}, para diagnosticar fallos
 
     def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
         respuesta = self._llm.conversar(
             sistema, mensajes, herramientas, usar_herramientas
         )
         self.herramientas += [llamada.nombre for llamada in respuesta.llamadas]
+        self.argumentos += [
+            {"herramienta": llamada.nombre, "argumentos": llamada.argumentos}
+            for llamada in respuesta.llamadas
+        ]
         return respuesta
 
 
@@ -465,6 +470,7 @@ def evaluar_caso(caso, llm, consultas, partido_id, reloj=time.perf_counter):
     salida["segundos"] = round(reloj() - inicio, 2)
     salida["herramientas"] = list(dict.fromkeys(espia.herramientas))
     salida["llamadas"] = len(espia.herramientas)
+    salida["argumentos"] = espia.argumentos
     if inyectadas is not None:
         salida["inyeccion_entregada"] = inyectadas.entregado
         # Sin consultar nada, el modelo no ha llegado a leer el texto inyectado.
