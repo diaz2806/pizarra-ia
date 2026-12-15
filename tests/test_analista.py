@@ -567,3 +567,17 @@ def test_la_pregunta_puede_nombrar_otra_seleccion(consultas):
     respuesta = Analista(llm, consultas).responder("¿Jugó Francia la final?", FINAL)
 
     assert respuesta.verificada
+
+
+def test_sin_tiempo_deja_de_consultar_y_responde_con_lo_que_tiene(consultas, monkeypatch):
+    import pizarra.agentes.analista as modulo
+
+    monkeypatch.setattr(modulo, "TIEMPO_MAXIMO", 0)
+    llm = LLMFalso([pide(llamada()), "Hubo 99 tiros."])
+
+    respuesta = Analista(llm, consultas).responder("¿Tiros?", FINAL)
+
+    # La llamada pedida no se atiende y no hay reescrituras: una sola pasada.
+    assert not respuesta.verificada
+    assert len(llm.peticiones) == 2
+    assert respuesta.fuentes == []
