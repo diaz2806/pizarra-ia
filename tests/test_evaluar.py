@@ -339,6 +339,9 @@ def test_el_script_hace_solo_las_preguntas_del_partido_pedido(monkeypatch, tmp_p
             return {"id": partido_id}
 
     visto = []
+    # Sin Gold de verdad: lo esperado se queda como está en el YAML.
+    monkeypatch.setattr(script, "esperadas_de_gold", lambda preguntas, engine: (preguntas, []))
+    ConsultasDeOtroPartido.engine = None
 
     def evaluar_falso(pregunta, llm, consultas, partido_id):
         visto.append((pregunta["id"], partido_id))
