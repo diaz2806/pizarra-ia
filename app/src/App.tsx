@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { usaMocks } from './api'
 import Cabecera from './componentes/Cabecera/Cabecera'
+import FuentesVista, { ProveedorFuentes } from './componentes/FuentesVista/FuentesVista'
 import Splash from './componentes/Splash/Splash'
 import Camisetas from './paginas/Camisetas/Camisetas'
 import Inicio from './paginas/Inicio/Inicio'
@@ -19,16 +20,19 @@ export default function App() {
     <div className="app">
       <Splash />
       <Cabecera />
-      <Routes>
-        <Route path="/" element={<Inicio />} />
-        <Route path="/partido/:id" element={<Partido />} />
-        <Route path="/partido/:id/informe" element={<Informe />} />
-        <Route path="/seleccion/:nombre" element={<Seleccion vista="informe" />} />
-        <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
-        <Route path="/rival" element={<Rival />} />
-        <Route path="/camisetas" element={<Camisetas />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <ProveedorFuentes>
+        <Routes>
+          <Route path="/" element={<Inicio />} />
+          <Route path="/partido/:id" element={<Partido />} />
+          <Route path="/partido/:id/informe" element={<Informe />} />
+          <Route path="/seleccion/:nombre" element={<Seleccion vista="informe" />} />
+          <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
+          <Route path="/rival" element={<Rival />} />
+          <Route path="/camisetas" element={<Camisetas />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <FuentesVista />
+      </ProveedorFuentes>
       <footer className="pie">
         Datos de StatsBomb Open Data.
         {usaMocks && ' Estás viendo datos de ejemplo, sin conexión con la API.'}

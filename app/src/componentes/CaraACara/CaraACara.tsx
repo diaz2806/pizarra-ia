@@ -58,12 +58,15 @@ export default function CaraACara({ partido, metricas }: { partido: Partido; met
 
   return (
     <>
-      <h2>
-        Cara a cara
-        <span className="sub">
-          {sigla(partido.local)} – {sigla(partido.visitante)}
-        </span>
-      </h2>
+      <div className="con-fuente">
+        <h2>
+          Cara a cara
+          <span className="sub">
+            {sigla(partido.local)} – {sigla(partido.visitante)}
+          </span>
+        </h2>
+        <ChipFuente fuente={metricas.tramos.fuente} />
+      </div>
       <ul className={estilos.filas}>
         {filas.map(({ nombre, local, visitante, formato, nota }) => {
           const hayDatos = local !== null && visitante !== null
@@ -103,7 +106,6 @@ export default function CaraACara({ partido, metricas }: { partido: Partido; met
           )
         })}
       </ul>
-      <ChipFuente fuente={metricas.tramos.fuente} />
     </>
   )
 }

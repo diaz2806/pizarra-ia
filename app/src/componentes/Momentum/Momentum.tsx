@@ -31,10 +31,13 @@ export default function Momentum({
 
   return (
     <>
-      <h2>
-        Quién mandó en cada tramo
-        <span className="sub">Dominio territorial</span>
-      </h2>
+      <div className="con-fuente">
+        <h2>
+          Quién mandó en cada tramo
+          <span className="sub">Dominio territorial</span>
+        </h2>
+        <ChipFuente fuente={tramos.fuente} />
+      </div>
       <ul className={estilos.leyenda}>
         <li>
           <span className={estilos.punto} style={{ background: colorLocal }} aria-hidden="true" />
@@ -126,7 +129,6 @@ export default function Momentum({
       {replay.alertas.length === 0 && (
         <p className="sub">Aún no hay alertas. Pulsa Reproducir para empezar el partido.</p>
       )}
-      <ChipFuente fuente={tramos.fuente} />
     </>
   )
 }

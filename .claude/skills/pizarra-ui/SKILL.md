@@ -38,7 +38,9 @@ La app se llama **TacticFox** (el repo y el paquete siguen siendo `pizarra-ia` y
 - Tarea principal de cada pantalla, en una frase:
   - Inicio: elegir un partido.
   - Partido: ver cómo cambió el partido y entender cada momento clave.
-- Cada cifra que se ve lleva su fuente a un clic (chip «Fuente: gold.metrica_tramo»). Es una regla
+- Cada cifra que se ve lleva su fuente a un clic: un icono ⓘ (`ChipFuente`) en la esquina de su
+  tarjeta (`.con-fuente` junto al título) que despliega la tabla de Gold y los filtros. Además,
+  al pie de cada vista, «Fuentes de esta vista» (`FuentesVista`) las junta todas. Es una regla
   del proyecto (AGENTS.md), no un adorno.
 
 ## Tokens
@@ -124,7 +126,7 @@ pulsar una, el replay salta allí. Es nuestra versión del gráfico de momentum 
 **tarjeta amarilla** (rectángulo vertical pequeño en `--amarilla` junto al minuto), título corto,
 quién la firma (la camiseta del Observador) y botón «¿Por qué?». La explicación del Analista se
 despliega debajo y termina con el **sello VAR** del Crítico: «Revisado: verificado» en `--cesped`
-con los chips de fuente, o «Revisado: sin verificar» en `--roja` con el motivo.
+con el ⓘ de cada fuente, o «Revisado: sin verificar» en `--roja` con el motivo.
 
 **Cara a cara** (`CaraACara/`): filas con la cifra de cada selección a los lados y una barra
 partida en el centro (como las estadísticas de FotMob). La cifra mayor en `--cal`, la menor en `--cal-tenue`.
