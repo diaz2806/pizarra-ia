@@ -3,7 +3,8 @@
 Antes de los partidos, la rejilla de xT se entrena una vez con Wyscout (`data/wyscout`,
 ver el README); si ya está en Gold o faltan los ficheros, la tarea no hace nada. Las
 métricas (incluido xT) se calculan por partido; los estilos de juego, una vez para
-todo el torneo, cuando todos los partidos tienen ya sus métricas.
+todo el torneo, cuando todos los partidos tienen ya sus métricas. Al final se indexa el
+RAG (fichas de los partidos e informes, con embeddings de Ollama).
 
 La conexión a PostgreSQL es `pizarra_db` (variable `AIRFLOW_CONN_PIZARRA_DB`).
 """
@@ -104,6 +105,13 @@ def pizarra_ingesta():
             pipeline.cargar_estilos_gold(engine)
 
     @task
+    def indexar_rag():
+        # Fichas de los 51 partidos (e informes que haya) con sus embeddings, para el
+        # RAG. Va al final: necesita las métricas y los estilos ya en Gold.
+        with _engine_gold() as engine:
+            return pipeline.indexar_rag_gold(engine, RAIZ / "informes")
+
+    @task
     def comprobar_calidad():
         with _engine_gold() as engine:
             pipeline.comprobar_calidad(engine)
@@ -116,7 +124,7 @@ def pizarra_ingesta():
     partidos = listar_partidos()
     # Las métricas de cada partido leen la rejilla de xT: se entrena antes.
     crear_tablas() >> entrenar_xt() >> partidos
-    partido.expand(match_id=partidos) >> estilos() >> comprobar_calidad()
+    partido.expand(match_id=partidos) >> estilos() >> comprobar_calidad() >> indexar_rag()
 
 
 pizarra_ingesta()

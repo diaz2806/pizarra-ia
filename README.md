@@ -206,6 +206,25 @@ El prompt del Analista lleva un glosario de métricas (`GLOSARIO` en
 `cambios_de_sistema`, `xt` y los estilos de juego. Un test comprueba que cubre las métricas que exponen las
 herramientas; si añades una, define su docstring y dala de alta en el glosario.
 
+## RAG: preguntas del torneo
+
+El Analista busca por significado en una ficha de cada partido (resultado, ataque, presión,
+dominio y sistema, escrita por código desde Gold) y en los informes verificados de
+`informes/`, con la herramienta `buscar_en_informes`. Los fragmentos y sus embeddings están en
+`gold.fragmento` (pgvector); los indexa la última tarea del DAG, `indexar_rag`. Ver
+[ADR 0007](docs/adr/0007-rag-con-pgvector.md).
+
+Necesita el modelo de embeddings en Ollama:
+
+```bash
+ollama pull nomic-embed-text
+```
+
+| Variable | Qué es | Por defecto |
+| --- | --- | --- |
+| `PIZARRA_EMBED_MODELO` | Modelo de embeddings | `nomic-embed-text` |
+| `PIZARRA_EMBED_URL` | API de embeddings (desde Airflow, `http://host.docker.internal:11434/v1`) | `http://localhost:11434/v1` |
+
 ## Informe de partido
 
 Con `PIZARRA_DB_URL` definida (como en el servidor MCP) y Gold cargada:
@@ -302,6 +321,9 @@ grandes ligas), de L. Pappalardo et al., «A public data set of spatio-temporal 
 in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0.
 
 ## Límites conocidos
+
+- El RAG indexa fichas escritas por código e informes ya generados; las preguntas de
+  evaluación del torneo están por hacer. `nomic-embed-text` funciona mejor en inglés.
 
 - Los momentos clave están hechos a mano solo para la final (partido 3943043); las
   preguntas de regresión cubren además dos semifinales y el resto de partidos no tiene
