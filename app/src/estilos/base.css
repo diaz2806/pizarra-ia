@@ -70,6 +70,18 @@ h2 > .sub {
   font-weight: 400;
 }
 
+/* Título de tarjeta con su ⓘ de fuente al lado (un <details> no cabe dentro del h2). */
+.con-fuente {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+}
+
+/* El título ocupa la fila; el ⓘ queda en la esquina de la tarjeta. */
+.con-fuente > h2 {
+  flex: 1;
+}
+
 .aviso {
   padding: 24px 0;
 }

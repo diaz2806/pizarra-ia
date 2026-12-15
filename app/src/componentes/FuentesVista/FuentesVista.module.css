@@ -1,0 +1,33 @@
+.fuentes {
+  margin-top: var(--separacion);
+  padding: var(--espacio-lg) var(--espacio-xl);
+  border: 1px dashed var(--linea);
+  border-radius: var(--radio-panel);
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+}
+
+.fuentes h2 {
+  margin: 0 0 var(--espacio-xs);
+  color: var(--cal);
+  font-family: var(--cond);
+  font-size: var(--texto-md);
+}
+
+.explica {
+  margin-bottom: var(--espacio-sm);
+}
+
+.fuentes ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabla {
+  color: var(--cal);
+  font-weight: 600;
+}

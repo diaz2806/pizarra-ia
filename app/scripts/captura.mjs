@@ -121,6 +121,20 @@ async function momentum(pagina, capturar) {
   )
   await grafico.scrollIntoViewIfNeeded()
   await capturar('momentum', true)
+
+  // La fuente del dominio, a un clic: el ⓘ abre la tabla y no se sale de la pantalla.
+  const info = pagina.getByRole('group').filter({ has: pagina.getByLabel('Fuente: gold.metrica_tramo') }).first()
+  await pagina.getByLabel('Fuente: gold.metrica_tramo').first().click()
+  const burbuja = info.getByText('partido_id = ')
+  await burbuja.waitFor()
+  const caja = await burbuja.boundingBox()
+  const ancho = pagina.viewportSize().width
+  if (!caja || caja.x < 0 || caja.x + caja.width > ancho) throw new Error('La burbuja de la fuente se sale')
+  await capturar('fuente-abierta', true)
+  await pagina.getByLabel('Fuente: gold.metrica_tramo').first().click()
+  if (!(await pagina.getByRole('heading', { name: 'Fuentes de esta vista' }).count())) {
+    throw new Error('Falta «Fuentes de esta vista»')
+  }
 }
 
 // El cara a cara con las cinco filas.

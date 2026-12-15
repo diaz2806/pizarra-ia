@@ -47,13 +47,15 @@ export default function Vestuario({
 
   return (
     <aside className={`${className} ${estilos.vestuario}`} aria-label="Vestuario">
-      <h2>
-        Vestuario
-        <span className="sub">
-          {alertas.length === 1 ? '1 alerta' : `${alertas.length} alertas`}
-        </span>
-      </h2>
-      <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: partidoId } }} />
+      <div className="con-fuente">
+        <h2>
+          Vestuario
+          <span className="sub">
+            {alertas.length === 1 ? '1 alerta' : `${alertas.length} alertas`}
+          </span>
+        </h2>
+        <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: partidoId } }} />
+      </div>
 
       <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
         {alertas

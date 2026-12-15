@@ -1,28 +1,69 @@
-.chip {
+/* Un ⓘ discreto junto a la cifra; al pulsarlo, la tabla y los filtros en una burbuja. */
+.fuente {
+  position: relative;
+  display: inline-block;
   color: var(--cal-tenue);
-  font-size: 12px;
+  font-size: var(--texto-xs);
+  vertical-align: middle;
 }
 
-.chip summary {
-  display: inline-block;
-  padding: 2px 8px;
-  border: 1px dashed var(--linea);
-  border-radius: var(--radio-dato);
+.fuente summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
   list-style: none;
   cursor: pointer;
+  transition: color 150ms, background-color 150ms;
 }
 
-.chip summary::-webkit-details-marker {
+.fuente summary::-webkit-details-marker {
   display: none;
 }
 
-.chip p {
-  margin-top: 4px;
+.fuente summary:hover,
+.fuente[open] summary {
+  color: var(--cal);
+  background: var(--grada-alta);
+}
+
+.detalle {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--espacio-xs));
+  left: 0;
+  width: max-content;
+  max-width: min(320px, 80vw);
+  padding: var(--espacio-sm) var(--espacio-md);
+  background: var(--grada-alta);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal-tenue);
+  line-height: 1.4;
+}
+
+.tabla {
+  color: var(--cal);
+  font-weight: 600;
 }
 
 @media (max-width: 768px) {
-  .chip summary {
-    min-height: 44px;
-    padding: 12px;
+  .fuente summary {
+    width: 44px;
+    height: 44px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fuente summary {
+    transition: none;
+  }
+}
+
+/* En la esquina de una tarjeta, la burbuja se abre hacia dentro. */
+:global(.con-fuente) .detalle {
+  right: 0;
+  left: auto;
 }
