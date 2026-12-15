@@ -308,9 +308,44 @@ def test_el_script_guarda_json_y_markdown(consultas, monkeypatch, tmp_path):
     [fichero] = tmp_path.glob("*.json")
     evaluacion = json.loads(fichero.read_text(encoding="utf-8"))
     assert len(evaluacion["casos"]) == 72
+    assert evaluacion["completa"] is True
     assert evaluacion["resumen"]["categorias"]["dato"]["casos"] == 35
     assert evaluacion["observador"] is None
     assert fichero.with_suffix(".md").is_file()
+
+
+def test_el_script_hace_solo_las_pedidas_y_guarda_si_se_corta(
+    consultas, monkeypatch, tmp_path
+):
+    script = cargar_script()
+    monkeypatch.setattr(script, "Consultas", lambda url: consultas)
+    monkeypatch.setattr(script, "crear_llm", LLMFalso)
+    monkeypatch.setenv("PIZARRA_DB_URL", "sqlite://")
+    monkeypatch.setenv("PIZARRA_DATOS", str(tmp_path / "sin-datos"))
+    hechas = []
+    original = script.evaluar_caso
+
+    def cortar_en_la_segunda(pregunta, *argumentos):
+        if hechas:
+            raise KeyboardInterrupt  # como Ctrl+C a mitad
+        hechas.append(pregunta["id"])
+        return original(pregunta, *argumentos)
+
+    monkeypatch.setattr(script, "evaluar_caso", cortar_en_la_segunda)
+
+    with pytest.raises(KeyboardInterrupt):
+        script.main(["--partido", str(FINAL), "--salida", str(tmp_path), "--solo", "d14, M07"])
+
+    [fichero] = tmp_path.glob("*.json")
+    evaluacion = json.loads(fichero.read_text(encoding="utf-8"))
+    assert [c["id"] for c in evaluacion["casos"]] == ["D14"]
+    assert evaluacion["completa"] is False
+    assert "Incompleta" in fichero.with_suffix(".md").read_text(encoding="utf-8")
+
+
+def test_el_script_rechaza_ids_que_no_existen():
+    with pytest.raises(SystemExit):
+        cargar_script().main(["--partido", str(FINAL), "--solo", "D99"])
 
 
 def test_el_script_rechaza_otro_partido():

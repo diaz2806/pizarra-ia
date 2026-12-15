@@ -40,6 +40,10 @@ from pizarra.metricas.xt import rejilla_xt, xt_por_equipo, xt_por_jugador
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
 MAX_REESCRITURAS = 2
 MAX_LLAMADAS_TOTAL = 12  # por respuesta
+# Tiempo de una respuesta, en segundos (`PIZARRA_ANALISTA_SEGUNDOS`). Al pasarlo, el
+# Analista deja de consultar y de reescribir y responde con lo que tenga. Cada turno del
+# modelo tiene además su propio límite (`PIZARRA_LLM_TIMEOUT`).
+TIEMPO_MAXIMO = float(os.environ.get("PIZARRA_ANALISTA_SEGUNDOS", "600"))
 MAX_CARACTERES_HERRAMIENTA = 12000  # `PIZARRA_MAX_CARACTERES_HERRAMIENTA`
 CARPETA_LOGS = Path("logs") / "analista"  # `PIZARRA_LOGS` cambia la carpeta `logs`
 SIN_RESPUESTA = "No se ha podido redactar una respuesta."
@@ -168,7 +172,7 @@ class Analista:
 
     def _analizar(self, peticion, hechos, partido_id=None):
         inicio = time.perf_counter()
-        conversacion = _Conversacion(peticion, hechos)
+        conversacion = _Conversacion(peticion, hechos, limite=inicio + TIEMPO_MAXIMO)
         for reescrituras in range(MAX_REESCRITURAS + 1):
             texto = sin_enlaces(self._redactar(conversacion))
             self._avisar(paso="verificando")
@@ -178,7 +182,11 @@ class Analista:
                 partido_id=partido_id,
                 selecciones=self._selecciones_permitidas(peticion, partido_id),
             )
-            if (texto and veredicto.ok) or reescrituras == MAX_REESCRITURAS:
+            if (
+                (texto and veredicto.ok)
+                or reescrituras == MAX_REESCRITURAS
+                or conversacion.sin_tiempo()
+            ):
                 break
             self._avisar(paso="reescribiendo", sin_respaldo=veredicto.cifras_sin_respaldo)
             conversacion.nueva_pasada()
@@ -345,7 +353,8 @@ class _Conversacion:
     con su presupuesto), con un tope total por respuesta.
     """
 
-    def __init__(self, peticion, hechos):
+    def __init__(self, peticion, hechos, limite=None):
+        self.limite = limite  # `time.perf_counter()` a partir del que no hay más tiempo
         self.mensajes = []
         self.hechos = hechos
         self.llamadas = 0  # total
@@ -359,9 +368,13 @@ class _Conversacion:
         self.llamadas_pasada = 0
         self.fallos_formato = 0
 
+    def sin_tiempo(self):
+        return self.limite is not None and time.perf_counter() >= self.limite
+
     def quedan_herramientas(self):
         return (
-            self.llamadas_pasada < MAX_LLAMADAS
+            not self.sin_tiempo()
+            and self.llamadas_pasada < MAX_LLAMADAS
             and self.llamadas < MAX_LLAMADAS_TOTAL
             and self.fallos_formato < 2
         )

@@ -182,6 +182,7 @@ sobre un partido (`responder`). El modelo se elige con variables de entorno:
 | `PIZARRA_LLM_CLAVE` | Clave de la API compatible, si la pide | no hace falta con Ollama |
 | `PIZARRA_LLM_TEMPERATURA` | Temperatura | `0.2` |
 | `PIZARRA_LLM_TIMEOUT` | Tiempo máximo de cada llamada, en segundos | `300` |
+| `PIZARRA_ANALISTA_SEGUNDOS` | Tiempo de una respuesta: al pasarlo, deja de consultar y de reescribir | `600` |
 | `PIZARRA_LLM_MAX_TOKENS` | Tokens máximos de cada respuesta | `16000` |
 | `PIZARRA_OLLAMA_NUM_CTX` | Contexto que se pide a Ollama; su API compatible con OpenAI lo ignora, así que fija también `OLLAMA_CONTEXT_LENGTH` (abajo) | `8192` |
 | `ANTHROPIC_API_KEY` | Clave para `anthropic` (de pago) | — |
@@ -261,8 +262,10 @@ elegido como en el Analista:
 python scripts/evaluar.py --partido 3943043
 ```
 
-Guarda un JSON y un Markdown en `eval/resultados/` (fuera de git), con el texto, el
-veredicto, las herramientas, las llamadas y los segundos de cada caso:
+Para repetir solo algunas preguntas: `--solo D14,D29,D30`. Guarda un JSON y un Markdown en
+`eval/resultados/` (fuera de git) tras cada caso, así que si se corta con Ctrl+C lo hecho no se
+pierde (sale marcado como incompleto). Llevan el texto, el veredicto, las herramientas y sus
+argumentos, las llamadas y los segundos de cada caso:
 
 - **dato**: acierta si la respuesta esperada aparece en el texto y el Crítico la verifica.
   Si el Analista dice que no lo sabe, cuenta como «sin respuesta».

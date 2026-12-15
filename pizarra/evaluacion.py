@@ -551,6 +551,11 @@ def informe_markdown(evaluacion):
         "",
         f"- Fecha: {evaluacion['fecha']}",
         f"- Modelo: {evaluacion['modelo']}",
+        *(
+            [f"- **Incompleta:** {len(evaluacion['casos'])} casos hechos; se cortó antes de acabar."]
+            if evaluacion.get("completa") is False
+            else []
+        ),
         *([f"- Juez: {evaluacion['juez']}"] if evaluacion.get("juez") else []),
         f"- Tiempo medio por pregunta: {resumen['segundos_medios']} s",
         "- Datos: StatsBomb Open Data.",

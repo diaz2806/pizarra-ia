@@ -49,6 +49,15 @@ RESULTADOS = RAIZ / "eval" / "resultados"
 VARIABLE_URL = "PIZARRA_DB_URL"
 
 
+def _guardar(evaluacion, base):
+    """Escribe el JSON y el Markdown de la evaluación (lo hecho hasta ahora)."""
+    base.with_suffix(".json").write_text(
+        json.dumps(evaluacion, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+    base.with_suffix(".md").write_text(informe_markdown(evaluacion), encoding="utf-8")
+
+
 def main(argumentos=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -59,6 +68,11 @@ def main(argumentos=None):
         type=Path,
         default=RESULTADOS,
         help="carpeta de los resultados (por defecto, eval/resultados/)",
+    )
+    parser.add_argument(
+        "--solo",
+        help="ids de las preguntas que se hacen, separados por comas (p. ej. "
+        "D14,D29,D30): para repetir solo lo que falló",
     )
     parser.add_argument(
         "--borrador",
@@ -80,6 +94,12 @@ def main(argumentos=None):
             {p.get("partido_id", PARTIDO_DE_LAS_PREGUNTAS) for p in todas}
         )
         parser.error(f"solo hay preguntas de los partidos {', '.join(map(str, validos))}")
+    if opciones.solo:
+        pedidas = {i.strip().upper() for i in opciones.solo.split(",") if i.strip()}
+        desconocidas = pedidas - {p["id"] for p in preguntas}
+        if desconocidas:
+            parser.error(f"no hay preguntas {', '.join(sorted(desconocidas))}")
+        preguntas = [p for p in preguntas if p["id"] in pedidas]
 
     url = os.environ.get(VARIABLE_URL)
     if not url:
@@ -100,7 +120,20 @@ def main(argumentos=None):
 
     # Primero el Observador: es inmediato y no depende del modelo.
     observador = _observador(partido_id)
-    casos = []
+    ahora = datetime.now()
+    opciones.salida.mkdir(parents=True, exist_ok=True)
+    base = opciones.salida / f"{partido_id}_{ahora:%Y%m%d-%H%M%S}"
+    evaluacion = {
+        "partido_id": partido_id,
+        "fecha": ahora.isoformat(timespec="seconds"),
+        "modelo": getattr(llm, "modelo", type(llm).__name__),
+        "juez": getattr(juez, "modelo", type(juez).__name__),
+        "completa": False,
+        "resumen": resumir([]),
+        "observador": observador,
+        "casos": [],
+    }
+    casos = evaluacion["casos"]
     for numero, pregunta in enumerate(preguntas, 1):
         caso = evaluar_caso(pregunta, llm, consultas, partido_id)
         juzgar_caso(caso, juez)
@@ -111,24 +144,12 @@ def main(argumentos=None):
             f"({caso['segundos']} s)",
             flush=True,
         )
-
-    ahora = datetime.now()
-    evaluacion = {
-        "partido_id": partido_id,
-        "fecha": ahora.isoformat(timespec="seconds"),
-        "modelo": getattr(llm, "modelo", type(llm).__name__),
-        "juez": getattr(juez, "modelo", type(juez).__name__),
-        "resumen": resumir(casos),
-        "observador": observador,
-        "casos": casos,
-    }
-    opciones.salida.mkdir(parents=True, exist_ok=True)
-    base = opciones.salida / f"{partido_id}_{ahora:%Y%m%d-%H%M%S}"
-    base.with_suffix(".json").write_text(
-        json.dumps(evaluacion, ensure_ascii=False, indent=2, default=str),
-        encoding="utf-8",
-    )
-    base.with_suffix(".md").write_text(informe_markdown(evaluacion), encoding="utf-8")
+        # Se guarda tras cada caso: si se corta (Ctrl+C), lo hecho no se pierde.
+        evaluacion["resumen"] = resumir(casos)
+        evaluacion["completa"] = numero == len(preguntas)
+        _guardar(evaluacion, base)
+    if not preguntas:
+        _guardar(evaluacion, base)
 
     for categoria, total in evaluacion["resumen"]["categorias"].items():
         if categoria == "tactica":
