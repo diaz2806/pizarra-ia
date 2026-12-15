@@ -6,6 +6,7 @@ reúnen, se cambian los nombres de selección y jugador por sus ids y se cargan.
 Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 """
 
+import numpy as np
 import pandas as pd
 from sqlalchemy import select
 
@@ -17,7 +18,7 @@ from pizarra.metricas.estilos import RASGOS, agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
 from pizarra.metricas.red_pases import red_de_pases
-from pizarra.metricas.xt import xt_por_equipo, xt_por_jugador
+from pizarra.metricas.xt import COLUMNAS, FILAS, xt_por_equipo, xt_por_jugador
 
 # En el orden en que se devuelven y se cargan.
 TABLAS = (
@@ -45,11 +46,14 @@ def _ids(eventos, nombre, id_):
     return dict(zip(pares[nombre], pares[id_]))
 
 
-def calcular_metricas_partido(eventos, alineacion, cambio_tactico):
+def calcular_metricas_partido(eventos, alineacion, cambio_tactico, rejilla_xt=None):
     """Métricas de un partido a partir de los DataFrames de Silver.
 
     Devuelve `(metrica_tramo, metrica_partido, red_pases_nodo, red_pases_arista,
     xt_jugador, xt_seleccion)`, con las columnas de las tablas de Gold del mismo nombre salvo `partido_id`.
+
+    `rejilla_xt` es la rejilla entrenada de `gold.xt_rejilla` (`rejilla_gold`); sin
+    ella, el xT se ajusta con los eventos del partido.
 
     `cambio_tactico` no se usa todavía: ninguna de las tablas guarda los
     cambios de sistema, que ya están en `gold.cambio_tactico`.
@@ -85,12 +89,12 @@ def calcular_metricas_partido(eventos, alineacion, cambio_tactico):
             )
         )
 
-    jugadores_xt = xt_por_jugador(eventos)
+    jugadores_xt = xt_por_jugador(eventos, rejilla_xt)
     jugadores_xt["jugador_id"] = jugadores_xt["jugador"].map(
         _ids(eventos, "player", "player_id")
     )
     jugadores_xt["seleccion_id"] = jugadores_xt["team"].map(selecciones)
-    selecciones_xt = xt_por_equipo(eventos)
+    selecciones_xt = xt_por_equipo(eventos, rejilla_xt)
     selecciones_xt["seleccion_id"] = selecciones_xt["team"].map(selecciones)
 
     resultados = (
@@ -226,3 +230,28 @@ def cargar_estilos(engine, k=ESTILOS_K, semilla=ESTILOS_SEMILLA):
         conexion.execute(tabla.delete())
         _insertar(conexion, tabla, _filas(estilos, mapa))
     return len(estilos)
+
+
+def rejilla_gold(engine):
+    """La rejilla de xT de `gold.xt_rejilla` como array (COLUMNAS, FILAS), o `None`."""
+    tabla = tablas.xt_rejilla
+    with modelo.preparar_engine(engine).connect() as conexion:
+        filas = conexion.execute(select(tabla.c.columna, tabla.c.fila, tabla.c.xt)).all()
+    if len(filas) != COLUMNAS * FILAS:
+        return None
+    rejilla = np.zeros((COLUMNAS, FILAS))
+    for columna, fila, valor in filas:
+        rejilla[columna, fila] = valor
+    return rejilla
+
+
+def cargar_rejilla(engine, rejilla, origen):
+    """Sustituye `gold.xt_rejilla` por `rejilla` (COLUMNAS, FILAS)."""
+    filas = [
+        {"columna": c, "fila": f, "xt": float(rejilla[c, f]), "origen": origen}
+        for c in range(COLUMNAS)
+        for f in range(FILAS)
+    ]
+    with modelo.preparar_engine(engine).begin() as conexion:
+        conexion.execute(tablas.xt_rejilla.delete())
+        conexion.execute(tablas.xt_rejilla.insert(), filas)

@@ -35,7 +35,12 @@ from pizarra.metricas.estilos import agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
 from pizarra.metricas.red_pases import red_de_pases
-from pizarra.metricas.xt import rejilla_xt, xt_por_equipo, xt_por_jugador
+from pizarra.metricas.xt import (
+    rejilla_de_lotes,
+    rejilla_xt,
+    xt_por_equipo,
+    xt_por_jugador,
+)
 
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
 MAX_REESCRITURAS = 2
@@ -62,6 +67,7 @@ GLOSARIO = "\n\n".join(
         ("xT por jugador (`xt_jugadores`)", xt_por_jugador),
         ("xT por selección (`xt_selecciones`)", xt_por_equipo),
         ("Zonas del xT (`xt_jugadores`, `xt_selecciones`)", rejilla_xt),
+        ("Rejilla de xT entrenada (`gold.xt_rejilla`)", rejilla_de_lotes),
         ("Estilo de juego (`estilo_juego`)", agrupar_estilos),
         ("Lectura de las métricas (`lectura`)", lectura),
         ("Etiqueta del estilo (`estilo_juego`)", etiqueta_estilo),

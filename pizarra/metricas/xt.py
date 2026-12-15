@@ -19,11 +19,11 @@ en cualquier otro caso vale 0. Un pase fallido no suma ni resta xT (la pérdida 
 penaliza la zona) y una acción hacia atrás o que baja de valor no resta: solo se suma
 lo que se genera, así que el xT de un jugador o selección nunca es negativo.
 
-Limitación: la rejilla se construye solo con los eventos recibidos. Un partido
-tiene muy pocos goles (en la final, 3) para que el valor sea estable: es una
-aproximación ruidosa: las zonas sin acciones valen 0 y los valores no son comparables con los de
-una rejilla ajustada a una temporada entera. Sirve para comparar jugadores y
-selecciones dentro del mismo partido.
+Rejilla: se entrena una vez con una temporada entera de las cinco grandes ligas
+(Wyscout 2017/18, ver `pizarra.ingesta.wyscout`) y se guarda en `gold.xt_rejilla`.
+Así el valor de cada zona es estable y el xT compara entre partidos. Si Gold no tiene
+la rejilla, se ajusta con los eventos del propio partido: con tan pocos goles (en la
+final, 3) es una aproximación ruidosa que solo compara dentro de ese partido.
 """
 
 import numpy as np
@@ -54,8 +54,14 @@ def _movimientos(eventos):
     return datos
 
 
-def rejilla_xt(eventos):
-    """Devuelve un array (COLUMNAS, FILAS) con el xT de cada zona (ver el módulo)."""
+def _conteos(eventos):
+    """Lo que hace falta para la rejilla: `acciones`, `goles` y `transicion` por zona.
+
+    `acciones` (zonas) cuenta los movimientos y tiros que salen de cada zona, `goles`
+    (zonas) los tiros que acaban en gol y `transicion` (zonas x zonas) los
+    movimientos completados de una zona a otra. Se suman entre lotes antes de
+    resolver la rejilla.
+    """
     zonas = COLUMNAS * FILAS
     mov = _movimientos(eventos)
     origen = _zona(mov["x"], mov["y"])
@@ -73,18 +79,42 @@ def rejilla_xt(eventos):
     goles = np.bincount(zona_tiro[es_gol], minlength=zonas).astype(float)
     transicion = np.zeros((zonas, zonas))
     np.add.at(transicion, (origen[ok], destino[ok]), 1.0)
+    return {"acciones": acciones, "goles": goles, "transicion": transicion}
 
-    con_datos = acciones > 0
-    divisor = np.where(con_datos, acciones, 1)
-    xt = np.zeros(zonas)
+
+def _resolver(conteos):
+    """Rejilla (COLUMNAS, FILAS) de unos `_conteos`, por iteración de valor."""
+    acciones = conteos["acciones"]
+    divisor = np.where(acciones > 0, acciones, 1)
+    xt = np.zeros(COLUMNAS * FILAS)
     for _ in range(ITERACIONES):
-        xt = (goles + transicion @ xt) / divisor
+        xt = (conteos["goles"] + conteos["transicion"] @ xt) / divisor
     return xt.reshape(COLUMNAS, FILAS)
 
 
-def _con_xt(eventos):
-    """Movimientos con la columna `xt`, calculada con la rejilla de `eventos`."""
-    rejilla = rejilla_xt(eventos).ravel()
+def rejilla_xt(eventos):
+    """Devuelve un array (COLUMNAS, FILAS) con el xT de cada zona (ver el módulo)."""
+    return _resolver(_conteos(eventos))
+
+
+def rejilla_de_lotes(lotes):
+    """La rejilla de xT de varios lotes de eventos juntos, como si fueran uno.
+
+    Así se entrena con una temporada entera: cada lote (una liga) se cuenta y se
+    suelta antes del siguiente.
+    """
+    total = None
+    for eventos in lotes:
+        conteo = _conteos(eventos)
+        total = conteo if total is None else {c: total[c] + conteo[c] for c in total}
+    if total is None:
+        raise ValueError("Sin eventos para entrenar la rejilla de xT")
+    return _resolver(total)
+
+
+def _con_xt(eventos, rejilla=None):
+    """Movimientos con la columna `xt`: con `rejilla` o, sin ella, la de `eventos`."""
+    rejilla = (rejilla_xt(eventos) if rejilla is None else np.asarray(rejilla)).ravel()
     mov = _movimientos(eventos)
     diferencia = rejilla[_zona(mov["fin_x"], mov["fin_y"])] - rejilla[
         _zona(mov["x"], mov["y"])
@@ -96,13 +126,14 @@ def _con_xt(eventos):
     return mov
 
 
-def xt_por_jugador(eventos):
+def xt_por_jugador(eventos, rejilla=None):
     """DataFrame (`jugador`, `team`, `xt`, `acciones`) con el xT generado por jugador.
 
-    `eventos` son los eventos Silver (ver el módulo). `acciones` cuenta los pases
+    `eventos` son los eventos Silver (ver el módulo) y `rejilla`, la entrenada (de
+    `gold.xt_rejilla`); sin ella, se ajusta con `eventos`. `acciones` cuenta los pases
     (también fallidos) y conducciones del jugador. Ordenado por `xt` descendente.
     """
-    mov = _con_xt(eventos)
+    mov = _con_xt(eventos, rejilla)
     return (
         mov.groupby(["player", "team"])
         .agg(xt=("xt", "sum"), acciones=("xt", "size"))
@@ -112,12 +143,12 @@ def xt_por_jugador(eventos):
     )
 
 
-def xt_por_equipo(eventos):
+def xt_por_equipo(eventos, rejilla=None):
     """DataFrame (`team`, `xt`, `acciones`) con el xT generado por selección.
 
     Misma definición que `xt_por_jugador`, sumada por selección.
     """
-    mov = _con_xt(eventos)
+    mov = _con_xt(eventos, rejilla)
     return (
         mov.groupby("team")
         .agg(xt=("xt", "sum"), acciones=("xt", "size"))

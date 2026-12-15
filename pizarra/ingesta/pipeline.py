@@ -20,10 +20,13 @@ from pizarra.ingesta.silver import (
     eventos_silver,
     partido_silver,
 )
+from pizarra.ingesta import wyscout
 from pizarra.metricas.calcular import (
     calcular_metricas_partido,
     cargar_estilos,
     cargar_metricas,
+    cargar_rejilla,
+    rejilla_gold,
 )
 
 # En el orden de los argumentos de `cargar_partido`.
@@ -74,7 +77,28 @@ def cargar_metricas_silver(engine, base, match_id):
         pd.read_pickle(_ruta_silver(base, tipo, match_id))
         for tipo in ("eventos", "alineacion", "cambio_tactico")
     )
-    cargar_metricas(engine, match_id, *calcular_metricas_partido(*silver))
+    rejilla = rejilla_gold(engine)
+    cargar_metricas(engine, match_id, *calcular_metricas_partido(*silver, rejilla))
+
+
+ORIGEN_XT = "Wyscout 2017/18, cinco grandes ligas"
+
+
+def entrenar_xt_gold(engine, base, forzar=False):
+    """Entrena la rejilla de xT con `<base>/wyscout` y la guarda en Gold.
+
+    Si Gold ya la tiene, no hace nada salvo con `forzar`. Si faltan los ficheros de
+    Wyscout, tampoco: las métricas ajustan el xT con cada partido. Devuelve el resumen
+    del entrenamiento o `None` si no ha entrenado.
+    """
+    if not forzar and rejilla_gold(engine) is not None:
+        return None
+    rutas = wyscout.ficheros(Path(base) / "wyscout")
+    if not rutas:
+        return None
+    rejilla, resumen = wyscout.entrenar_rejilla(rutas)
+    cargar_rejilla(engine, rejilla, ORIGEN_XT)
+    return resumen
 
 
 def cargar_estilos_gold(engine):
