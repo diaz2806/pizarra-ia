@@ -423,6 +423,53 @@ class _ConsultasInyectadas:
         return consultar
 
 
+def _numero(valor):
+    """Un número de Gold como int o float (Postgres devuelve `Decimal` en NUMERIC)."""
+    if isinstance(valor, Decimal):
+        return int(valor) if valor == valor.to_integral_value() else float(valor)
+    return valor
+
+
+def esperadas_de_gold(preguntas, engine):
+    """Las preguntas con las respuestas y hechos que salen hoy de Gold, y los cambios.
+
+    Cada `consulta_gold` se ejecuta contra `engine`: si Gold ha cambiado (por ejemplo,
+    al entrenar el xT con Wyscout), se evalúa contra lo que dice ahora, no contra el
+    valor escrito en el YAML. Devuelve `(preguntas, cambios)`, con cambios como
+    `(clave, antes, ahora)`.
+    """
+    from sqlalchemy import text
+
+    actualizadas, cambios = [], []
+    with engine.connect() as conexion:
+        if conexion.dialect.name == "postgresql":
+            conexion.execute(text("SET search_path TO gold, public"))
+
+        def valor(consulta, redondear):
+            dato = _numero(conexion.execute(text(consulta)).scalar_one())
+            return round(dato, 2) if redondear and isinstance(dato, float) else dato
+
+        for pregunta in preguntas:
+            pregunta = dict(pregunta)
+            if pregunta["categoria"] == "dato" and pregunta.get("consulta_gold"):
+                ahora = valor(pregunta["consulta_gold"], redondear=False)
+                if ahora != pregunta["respuesta_esperada"]:
+                    cambios.append((pregunta["id"], pregunta["respuesta_esperada"], ahora))
+                    pregunta["respuesta_esperada"] = ahora
+            if pregunta["categoria"] == "tactica":
+                hechos = []
+                for numero, hecho in enumerate(pregunta["hechos"], start=1):
+                    hecho = dict(hecho)
+                    ahora = valor(hecho["consulta_gold"], redondear=True)
+                    if ahora != hecho["valor"]:
+                        cambios.append((f"{pregunta['id']}#{numero}", hecho["valor"], ahora))
+                        hecho["valor"] = ahora
+                    hechos.append(hecho)
+                pregunta["hechos"] = hechos
+            actualizadas.append(pregunta)
+    return actualizadas, cambios
+
+
 def evaluar_caso(caso, llm, consultas, partido_id, reloj=time.perf_counter):
     """Pregunta un caso al Analista y devuelve todo lo que hay que guardar de él.
 

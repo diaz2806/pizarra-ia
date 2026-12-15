@@ -80,3 +80,19 @@ def test_calidad_detecta_un_partido_sin_eventos(engine):
 
     with pytest.raises(ValueError, match="no tiene eventos"):
         pipeline.comprobar_calidad(engine, partidos_esperados=1)
+
+
+def test_las_metricas_usan_la_rejilla_de_gold(engine, base):
+    from pizarra.gold import metricas as tablas
+    from pizarra.metricas.calcular import cargar_rejilla
+    from pizarra.metricas.xt import COLUMNAS, FILAS
+
+    xt_total = select(func.sum(tablas.xt_seleccion.c.xt))
+    pipeline.cargar_metricas_silver(engine, base, FINAL)
+    assert ejecutar(engine, xt_total)[0][0] > 0
+
+    import numpy as np
+
+    cargar_rejilla(engine, np.zeros((COLUMNAS, FILAS)), "prueba")
+    pipeline.cargar_metricas_silver(engine, base, FINAL)
+    assert ejecutar(engine, xt_total)[0][0] == 0

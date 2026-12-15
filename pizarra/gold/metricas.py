@@ -10,6 +10,10 @@ Por partido (clave primaria con `partido_id`): `metrica_tramo`, `metrica_partido
 `red_pases_nodo`, `red_pases_arista`, `xt_jugador` y `xt_seleccion`. Cada partido
 se carga borrando e insertando sus filas, así que repetir la carga no duplica.
 
+Del modelo de xT: `xt_rejilla`, el valor de cada zona del campo, entrenado con
+Wyscout 2017/18 (`pizarra.ingesta.wyscout`). No depende de la Euro: se entrena una
+vez y las métricas de cada partido la usan.
+
 De todo el torneo: `estilo_seleccion`, una fila por selección con su grupo de
 estilo de juego (KMeans sobre las medias de sus métricas). No depende de un partido:
 se recalcula entera, tras cargar todos los partidos, y sustituye lo que hubiera.
@@ -91,9 +95,9 @@ red_pases_arista = Table(
     Column("pases", Integer, nullable=False),
 )
 
-# xT (amenaza esperada) generado en el partido; ver `pizarra.metricas.xt`.
-# La rejilla se ajusta con los eventos de cada partido, así que solo compara dentro
-# del mismo partido. `acciones` cuenta pases (también fallidos) y conducciones.
+# xT (amenaza esperada) generado en el partido; ver `pizarra.metricas.xt`. Con la
+# rejilla de `xt_rejilla`; si no está, la del propio partido, que solo compara dentro
+# de él. `acciones` cuenta pases (también fallidos) y conducciones.
 xt_jugador = Table(
     "xt_jugador",
     metadata,
@@ -128,4 +132,16 @@ estilo_seleccion = Table(
     Column("altura_recuperacion", Float),
     Column("field_tilt", Float),
     Column("pases", Float),  # pases completados por partido
+)
+
+# Rejilla de xT: una fila por zona del campo (12 x 8, ver `pizarra.metricas.xt`), con
+# `columna` de 0 (portería propia) a 11 y `fila` de 0 (banda izquierda del que ataca) a
+# 7. `origen` dice con qué datos se entrenó.
+xt_rejilla = Table(
+    "xt_rejilla",
+    metadata,
+    Column("columna", Integer, primary_key=True, autoincrement=False),
+    Column("fila", Integer, primary_key=True, autoincrement=False),
+    Column("xt", Float, nullable=False),
+    Column("origen", String, nullable=False),
 )

@@ -33,6 +33,7 @@ from pizarra.agentes.llm import crear_llm  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 from pizarra.evaluacion import (  # noqa: E402
     crear_juez,
+    esperadas_de_gold,
     evaluar_caso,
     evaluar_observador,
     informe_markdown,
@@ -109,6 +110,11 @@ def main(argumentos=None):
         consultas.partido(partido_id)
     except ValueError as error:
         raise SystemExit(f"{error} en Gold") from None
+    # Lo esperado es lo que dice Gold hoy: si ha cambiado (p. ej. el xT entrenado con
+    # Wyscout), se avisa y se evalúa contra el valor nuevo.
+    preguntas, cambios = esperadas_de_gold(preguntas, consultas.engine)
+    for clave, antes, ahora in cambios:
+        print(f"Gold ha cambiado en {clave}: {antes} → {ahora}", flush=True)
     llm = crear_llm()
     juez = crear_juez()
     if not os.environ.get("PIZARRA_JUEZ_MODELO"):

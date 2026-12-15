@@ -95,6 +95,11 @@ class Consultas:
             engine = create_engine(engine)
         self._engine = modelo.preparar_engine(engine)
 
+    @property
+    def engine(self):
+        """El `Engine` de Gold, para consultas que no pasan por estos métodos."""
+        return self._engine
+
     def _filas(self, consulta):
         with self._engine.connect() as conexion:
             return [dict(fila) for fila in conexion.execute(consulta).mappings()]

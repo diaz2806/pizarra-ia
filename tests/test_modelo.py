@@ -66,6 +66,7 @@ TABLAS_METRICAS = {
     "red_pases_arista",
     "xt_jugador",
     "xt_seleccion",
+    "xt_rejilla",
     "estilo_seleccion",
 }
 

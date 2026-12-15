@@ -330,3 +330,19 @@ def test_el_set_completo_con_llm_falso_incluye_las_tacticas(preguntas, consultas
     ]
     assert {c["resultado"] for c in casos} == {"pendiente"}
     assert resumir(casos)["categorias"]["tactica"]["casos"] == 10
+
+
+def test_lo_esperado_sale_de_gold_al_evaluar(gold, preguntas):
+    from pizarra.evaluacion import esperadas_de_gold
+
+    mismas, cambios = esperadas_de_gold(preguntas, gold)
+    assert cambios == []
+    assert mismas == preguntas
+
+    # Si Gold cambia (p. ej. el xT entrenado), se evalúa contra lo nuevo.
+    distinta = [dict(p) for p in preguntas]
+    d31 = next(p for p in distinta if p["id"] == "D31")
+    d31["respuesta_esperada"] = 9.99
+    actualizadas, cambios = esperadas_de_gold(distinta, gold)
+    assert cambios == [("D31", 9.99, 2.78)]
+    assert next(p for p in actualizadas if p["id"] == "D31")["respuesta_esperada"] == 2.78

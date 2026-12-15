@@ -75,18 +75,24 @@ Requisitos: Docker, Python 3.11+ y, para la app, Node 22.
    pip install -r requirements.txt
    ```
 
-4. Cargar los datos: en Airflow, activa y lanza el DAG `pizarra_ingesta` (no tiene
+4. Opcional, para el xT entrenado (ver [ADR 0006](docs/adr/0006-xt-entrenado-con-wyscout.md)):
+   descarga de figshare los eventos de Wyscout 2017/18
+   ([events.zip](https://figshare.com/articles/Events/7770599)) y descomprímelos en
+   `data/wyscout/` (`events_England.json`, `events_France.json`, `events_Germany.json`,
+   `events_Italy.json` y `events_Spain.json`). Sin ellos, el xT se ajusta con cada partido.
+
+5. Cargar los datos: en Airflow, activa y lanza el DAG `pizarra_ingesta` (no tiene
    programación; se ejecuta a mano). Comprueba que no hay errores de importación con
    `docker compose exec airflow airflow dags list-import-errors`.
 
-5. Define la conexión de solo lectura (ver [Servidor MCP](#servidor-mcp-pizarra-mcp)) y elige
+6. Define la conexión de solo lectura (ver [Servidor MCP](#servidor-mcp-pizarra-mcp)) y elige
    el modelo (ver [Analista](#analista)):
 
    ```bash
    export PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra"
    ```
 
-6. Arranca la API (ver [API](#api)) y la app (ver [App](#app)).
+7. Arranca la API (ver [API](#api)) y la app (ver [App](#app)).
 
 Para explorar los datos sin el pipeline: `jupyter lab notebooks/00_exploracion.ipynb`.
 
@@ -291,12 +297,18 @@ Datos de eventos y 360 de la Euro 2024 (competición 55, temporada 282, 51 parti
 es obligatorio citar a StatsBomb como fuente. Los datos en crudo (`data/`) no se versionan:
 se regeneran con el pipeline.
 
+La rejilla de xT se entrena con el dataset público de Wyscout de la temporada 2017/18 (cinco
+grandes ligas), de L. Pappalardo et al., «A public data set of spatio-temporal match events
+in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0.
+
 ## Límites conocidos
 
 - Los momentos clave están hechos a mano solo para la final (partido 3943043); las
   preguntas de regresión cubren además dos semifinales y el resto de partidos no tiene
   evaluación. Aún no hay una ejecución completa con el modelo real.
-- El xT ajusta su rejilla con cada partido: solo compara dentro del mismo partido.
+- La rejilla de xT se entrena con clubes de 2017/18 y solo con pases (Wyscout no tiene
+  conducciones). Sin los ficheros de Wyscout, se ajusta con cada partido y solo compara
+  dentro de él.
 - Los estilos de juego salen de un KMeans sobre las medias del torneo y hay que recalcularlos
   si se recarga algún partido.
 - El Crítico comprueba cifras contra Gold, no la interpretación táctica: conviene leer lo
