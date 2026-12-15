@@ -6,6 +6,7 @@ solo se leen ficheros que escribe este mismo módulo.
 """
 
 import json
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -20,6 +21,8 @@ from pizarra.ingesta.silver import (
     eventos_silver,
     partido_silver,
 )
+from pizarra import rag
+from pizarra.consultas import Consultas
 from pizarra.ingesta import wyscout
 from pizarra.metricas.calcular import (
     calcular_metricas_partido,
@@ -32,6 +35,8 @@ from pizarra.metricas.calcular import (
 # En el orden de los argumentos de `cargar_partido`.
 TABLAS_SILVER = ("partido", "eventos", "alineacion", "cambio_tactico")
 PARTIDOS_EURO_2024 = 51
+
+registro = logging.getLogger(__name__)
 
 
 def _ruta_silver(base, tipo, match_id):
@@ -99,6 +104,25 @@ def entrenar_xt_gold(engine, base, forzar=False):
     rejilla, resumen = wyscout.entrenar_rejilla(rutas)
     cargar_rejilla(engine, rejilla, ORIGEN_XT)
     return resumen
+
+
+def indexar_rag_gold(engine, carpeta_informes=None, embebedor=None):
+    """Rehace el índice del RAG (`gold.fragmento`): fichas de los partidos de Gold e
+    informes de `carpeta_informes`, con sus embeddings.
+
+    Necesita pgvector en PostgreSQL y el modelo de embeddings en Ollama. Si Ollama no
+    responde, avisa y no indexa: el resto del pipeline no depende del RAG. Devuelve el
+    resumen de `pizarra.rag.indexar` o `None`.
+    """
+    rag.crear_tablas_rag(engine)
+    try:
+        embebedor = embebedor or rag.Embebedor()
+        return rag.indexar(engine, Consultas(engine), embebedor, carpeta_informes)
+    except Exception as error:  # noqa: BLE001  (sin Ollama no hay índice, pero sí datos)
+        if type(error).__module__.startswith(("openai", "httpx", "httpcore")):
+            registro.warning("RAG sin indexar: no responde el modelo de embeddings (%s)", error)
+            return None
+        raise
 
 
 def cargar_estilos_gold(engine):

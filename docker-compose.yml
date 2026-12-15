@@ -2,7 +2,8 @@ name: pizarra-ia
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # PostgreSQL 16 con la extensión pgvector, para el RAG (ADR 0007).
+    image: pgvector/pgvector:pg16
     container_name: pizarra-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-pizarra}
@@ -32,13 +33,18 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW_CONN_PIZARRA_DB: postgresql://${POSTGRES_USER:-pizarra}:${POSTGRES_PASSWORD}@postgres:5432/pizarra
       # Cómodo para desarrollo; para producción se construye una imagen propia.
-      _PIP_ADDITIONAL_REQUIREMENTS: "statsbombpy pandera scikit-learn"
+      _PIP_ADDITIONAL_REQUIREMENTS: "statsbombpy pandera scikit-learn openai"
+      # Embeddings del RAG con el Ollama de tu PC (fuera del contenedor).
+      PIZARRA_EMBED_URL: ${PIZARRA_EMBED_URL:-http://host.docker.internal:11434/v1}
     ports:
       - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"   # cambia AIRFLOW_PORT en .env si el 8080 está ocupado
     volumes:
       - ./dags:/opt/airflow/dags
       - ./pizarra:/opt/airflow/pizarra
       - ./data:/opt/airflow/data
+      - ./informes:/opt/airflow/informes:ro   # informes verificados, para el RAG
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # en Linux; Docker Desktop ya lo trae
     depends_on:
       postgres:
         condition: service_healthy

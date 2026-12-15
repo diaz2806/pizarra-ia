@@ -16,6 +16,7 @@ import unicodedata
 
 from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 
+from pizarra import rag
 from pizarra.gold import metricas, modelo
 from pizarra.metricas.dominio import TRAMOS
 from pizarra.metricas.lectura import lectura_partido, lectura_tramos, lectura_xt
@@ -89,11 +90,16 @@ def _con_seleccion(tabla):
 
 
 class Consultas:
-    def __init__(self, engine):
-        """`engine` es un `Engine` o la URL de conexión."""
+    def __init__(self, engine, embebedor=None):
+        """`engine` es un `Engine` o la URL de conexión.
+
+        `embebedor` calcula los embeddings de `buscar_en_informes` (ver `pizarra.rag`);
+        si no se pasa, se crea el de Ollama la primera vez que hace falta.
+        """
         if isinstance(engine, str):
             engine = create_engine(engine)
         self._engine = modelo.preparar_engine(engine)
+        self._embebedor = embebedor
 
     @property
     def engine(self):
@@ -124,6 +130,51 @@ class Consultas:
         if not filas:
             raise ValueError(f"No existe la selección {seleccion!r}")
         return filas[0]["id"]
+
+    def buscar_en_informes(self, pregunta, seleccion=None, partido_id=None, limite=5):
+        """Fragmentos de las fichas e informes de la Euro más parecidos a `pregunta`.
+
+        Busca por significado (RAG, ver `pizarra.rag`) en todos los partidos, o solo en
+        los de `seleccion` (en inglés o en español) o en `partido_id`. Cada fragmento
+        trae su partido (`partido_id`, `fecha`, `fase`), `seccion`, `texto` y las cifras
+        que respaldan su texto.
+        """
+        limite = max(1, min(int(limite), rag.MAX_FRAGMENTOS))
+        partidos = {p["id"]: p for p in self.listar_partidos()["datos"]}
+        ids = None
+        if partido_id is not None:
+            self._comprobar_partido(partido_id)
+            ids = [partido_id]
+        elif seleccion is not None:
+            nombre = self._nombre_seleccion(seleccion)
+            ids = [i for i, p in partidos.items() if nombre in (p["local"], p["visitante"])]
+        if self._embebedor is None:
+            self._embebedor = rag.Embebedor()
+        filas = rag.buscar(self._engine, self._embebedor, pregunta, ids, limite)
+        for fila in filas:
+            partido = partidos.get(fila["partido_id"], {})
+            fila["fecha"], fila["fase"] = partido.get("fecha"), partido.get("fase")
+        return _respuesta(
+            filas,
+            rag.fragmento,
+            pregunta=pregunta,
+            seleccion=seleccion,
+            partido_id=partido_id,
+            limite=limite,
+        )
+
+    def _nombre_seleccion(self, seleccion):
+        """El nombre en Gold de una selección pedida en inglés, en español o por id."""
+        from pizarra.agentes.critico import selecciones_nombradas
+
+        texto = str(seleccion).strip()
+        if not texto.isdecimal():
+            nombradas = selecciones_nombradas(texto)
+            if len(nombradas) == 1:
+                texto = nombradas.pop()
+        seleccion_id = self._seleccion_id(texto)
+        tabla = modelo.seleccion.c
+        return self._filas(select(tabla.nombre).where(tabla.id == seleccion_id))[0]["nombre"]
 
     def listar_partidos(self, fase=None):
         """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…)."""

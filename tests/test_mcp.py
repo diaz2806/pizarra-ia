@@ -18,6 +18,7 @@ from pizarra.herramientas import MAX_EVENTOS, TIPOS_EVENTO
 from pizarra.ingesta import pipeline
 from pizarra.ingesta.bronze import ruta_bronze
 from pizarra.mcp import servidor as modulo
+from tests.embebedor_falso import EmbebedorFalso
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
@@ -37,6 +38,7 @@ LLAMADAS = {
     "xt_selecciones": {"partido_id": FINAL},
     "goles_y_ocasiones": {"partido_id": FINAL},
     "estadisticas_jugadores": {"partido_id": FINAL, "jugador": "Laporte"},
+    "buscar_en_informes": {"pregunta": "¿Quién presionó más?", "seleccion": "Spain"},
 }
 # Sin datos con una sola partida en Gold: los estilos agrupan varias selecciones.
 SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego"}
@@ -61,7 +63,9 @@ def servidor(tmp_path_factory):
     pipeline.transformar_partido(base, FINAL)
     pipeline.cargar_silver(engine, base, FINAL)
     pipeline.cargar_metricas_silver(engine, base, FINAL)
-    yield modulo.crear_servidor(Consultas(engine))
+    embebedor = EmbebedorFalso()  # el RAG, sin Ollama
+    pipeline.indexar_rag_gold(engine, embebedor=embebedor)
+    yield modulo.crear_servidor(Consultas(engine, embebedor=embebedor))
     engine.dispose()
 
 

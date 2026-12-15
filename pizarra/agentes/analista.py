@@ -94,6 +94,9 @@ Cifras:
   `goles_y_ocasiones`; lo que hizo un jugador o quién hizo más de algo, a
   `estadisticas_jugadores`, con el nombre del jugador tal como lo escribe la
   pregunta. `eventos` solo para una jugada concreta.
+- Lo que va más allá de este partido (otros partidos, el torneo de una selección,
+  comparar partidos) se busca con `buscar_en_informes`; cita la fase y la fecha del
+  partido de cada dato que saques de ahí.
 - Si un dato no está, dilo sin dar ninguna cifra.
 
 Interpretación:

@@ -7,6 +7,7 @@ una llamada contra ese schema y `ejecutar` la lanza; los dos fallan con un
 """
 
 from pizarra.consultas import MAX_JUGADORES
+from pizarra.rag import MAX_FRAGMENTOS
 
 MAX_EVENTOS = 100  # filas de `eventos` por llamada: el contexto es finito
 _MAX_ENTERO = 2**31 - 1  # los ids de Gold son `Integer`
@@ -117,6 +118,22 @@ HERRAMIENTAS = [
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,
         periodo=_PERIODO,
+    ),
+    _herramienta(
+        "buscar_en_informes",
+        "Busca por significado en las fichas y los informes de los 51 partidos de la "
+        "Euro 2024 (RAG) y devuelve los fragmentos más parecidos a `pregunta`: "
+        "`fecha`, `fase`, `seccion` (resultado, ataque, presion, dominio, sistema o una "
+        "sección de informe) y `texto`. Úsala para lo que va más allá de este partido: "
+        "otros partidos, el torneo de una selección o comparar partidos. Para cifras de "
+        "este partido, mejor las demás herramientas.",
+        ["pregunta"],
+        pregunta=_texto("Lo que se busca, en una frase."),
+        seleccion=_texto(
+            "Solo partidos de esta selección, en inglés (`Spain`) o en español."
+        ),
+        partido_id=_PARTIDO_ID,
+        limite=_entero(f"Fragmentos como mucho; el máximo es {MAX_FRAGMENTOS}.", 1),
     ),
     _herramienta(
         "goles_y_ocasiones",
