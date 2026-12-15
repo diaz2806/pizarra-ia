@@ -202,7 +202,8 @@ HERRAMIENTAS = [
         "Dominio por `tramo` de 15 minutos y selección: `pases_completados`, `tiros`, "
         "`xg` (goles esperados) y `field_tilt`: de los pases completados en el último "
         "tercio por las dos selecciones, % que son de esta (0 a 100). `lectura`: por "
-        "selección, el tramo de más y de menos dominio y si sube o baja en cada tramo.",
+        "selección, el tramo de más y de menos dominio y si sube o baja en cada tramo. "
+        "No trae PPDA ni altura de recuperación: están en `metricas_partido`.",
         ["partido_id"],
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,
