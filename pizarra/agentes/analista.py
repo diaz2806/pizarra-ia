@@ -83,7 +83,8 @@ Cifras:
   ejemplo, los cambios de sistema), nunca eventos sueltos.
 - Los totales de un partido o de una parte (`periodo` 1 o 2) se piden a
   `resumen_partido`; los de un tramo de 15 minutos (0-15, 15-30, 30-45+, 45-60, 60-75,
-  75-90+), a `metricas_tramos`; los goles, goleadores y ocasiones, a
+  75-90+), a `metricas_tramos`; el PPDA, la altura de recuperación y la formación
+  inicial, a `metricas_partido`; los goles, goleadores y ocasiones, a
   `goles_y_ocasiones`; lo que hizo un jugador o quién hizo más de algo, a
   `estadisticas_jugadores`, con el nombre del jugador tal como lo escribe la
   pregunta. `eventos` solo para una jugada concreta.
