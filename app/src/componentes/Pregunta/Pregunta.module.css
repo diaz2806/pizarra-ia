@@ -151,3 +151,62 @@
     min-height: 44px;
   }
 }
+
+/* Lo que va haciendo el Analista: los pasos hechos con un check; el actual, marcado. */
+.pasos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  margin: var(--espacio-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--texto-sm);
+}
+
+.paso,
+.pasoActual {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.paso {
+  color: var(--cal-tenue);
+}
+
+.paso svg {
+  color: var(--cesped-claro);
+  flex: none;
+}
+
+.pasoActual {
+  color: var(--cal);
+  font-weight: 600;
+}
+
+/* El paso actual late; quieto si se piden menos movimientos. */
+.punto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--amarilla);
+  animation: latido 1.2s ease-in-out infinite;
+}
+
+@keyframes latido {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .punto {
+    animation: none;
+  }
+}
+
+.guardada {
+  color: var(--cal-tenue);
+}

@@ -1,10 +1,11 @@
+import { Check } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
-import { api, type Partido, type Respuesta } from '../../api'
-import { nombreSeleccion } from '../../estilos/selecciones'
+import { api, type Partido, type PasoAnalista, type Respuesta } from '../../api'
 import Camiseta from '../Camiseta/Camiseta'
 import Sello from '../Vestuario/Sello'
 import estilos from './Pregunta.module.css'
+import propuestasJson from './propuestas.json'
 
 /** Mínimo de caracteres que acepta la API (se repite aquí para avisar antes de enviar). */
 export const MINIMO_PREGUNTA = 3
@@ -14,17 +15,45 @@ interface Turno {
   id: number
   pregunta: string
   estado: Estado
+  pasos: PasoAnalista[]
   respuesta?: Respuesta
 }
 
-/** Preguntas para empezar, sin tener que escribir. */
-export function propuestas(partido: Partido): string[] {
-  return [
-    '¿Quién dominó el último tramo?',
-    '¿Cómo presionó cada selección?',
-    `¿Cuál fue el mejor tramo de ${nombreSeleccion(partido.visitante)}?`,
-    '¿Qué cambió después del descanso?',
-  ]
+/**
+ * Preguntas para empezar, sin tener que escribir. Son las mismas para todos los
+ * partidos: `scripts/precalentar.py` las responde de antemano y llegan al momento.
+ */
+export const PROPUESTAS: string[] = propuestasJson
+
+/** Qué consulta cada herramienta del Analista, dicho para la grada. */
+const CONSULTAS: Record<string, string> = {
+  listar_partidos: 'la lista de partidos',
+  partido: 'los datos del partido',
+  resumen_partido: 'los totales del partido',
+  goles_y_ocasiones: 'los goles y las ocasiones',
+  estadisticas_jugadores: 'las estadísticas de los jugadores',
+  cambios_tacticos: 'los cambios de sistema',
+  alineaciones: 'las alineaciones',
+  metricas_partido: 'la presión y las formaciones',
+  metricas_tramos: 'el dominio por tramos',
+  eventos: 'las jugadas',
+  buscar_jugador: 'un jugador',
+  red_pases: 'la red de pases',
+  xt_jugadores: 'la amenaza (xT) de los jugadores',
+  xt_selecciones: 'la amenaza (xT) de cada selección',
+  estilo_juego: 'los estilos de juego',
+}
+
+/** Un paso del Analista en una frase. */
+export function describirPaso(paso: PasoAnalista): string {
+  switch (paso.paso) {
+    case 'herramienta':
+      return `Consulta ${CONSULTAS[paso.herramienta] ?? paso.herramienta.replaceAll('_', ' ')}`
+    case 'verificando':
+      return 'El Crítico comprueba cada cifra'
+    case 'reescribiendo':
+      return 'El Crítico rechaza un borrador: el Analista lo reescribe'
+  }
 }
 
 /** Chat con el Analista: cada respuesta lleva sus fuentes y el sello VAR del Crítico. */
@@ -56,11 +85,15 @@ export default function Pregunta({ partido }: { partido: Partido }) {
     setError('')
     setAnuncio('El Analista está mirando los datos.')
     const id = turnos.length
-    setTurnos((previos) => [...previos, { id, pregunta: limpia, estado: 'trabajando' }])
+    setTurnos((previos) => [...previos, { id, pregunta: limpia, estado: 'trabajando', pasos: [] }])
     setTexto('')
+    const alProgreso = (paso: PasoAnalista) =>
+      setTurnos((previos) =>
+        previos.map((turno) => (turno.id === id ? { ...turno, pasos: [...turno.pasos, paso] } : turno)),
+      )
     let final: Pick<Turno, 'estado' | 'respuesta'>
     try {
-      final = { estado: 'lista', respuesta: await api.preguntar(partido.id, limpia) }
+      final = { estado: 'lista', respuesta: await api.preguntar(partido.id, limpia, alProgreso) }
     } catch {
       final = { estado: 'error' }
     }
@@ -85,7 +118,7 @@ export default function Pregunta({ partido }: { partido: Partido }) {
       <h2>Pregunta al Analista</h2>
 
       <ul className={estilos.propuestas} aria-label="Preguntas propuestas">
-        {propuestas(partido).map((propuesta) => (
+        {PROPUESTAS.map((propuesta) => (
           <li key={propuesta}>
             <button
               type="button"
@@ -104,10 +137,33 @@ export default function Pregunta({ partido }: { partido: Partido }) {
           <li key={turno.id} className={estilos.turno}>
             <p className={estilos.tuya}>{turno.pregunta}</p>
             {turno.estado === 'trabajando' && (
-              <p className={estilos.quien}>
-                <Camiseta agente="analista" estado="trabajando" />
-                El Analista está mirando los datos…
-              </p>
+              <div className={estilos.respuesta}>
+                <p className={estilos.quien}>
+                  <Camiseta agente="analista" estado="trabajando" />
+                  El Analista está mirando los datos…
+                </p>
+                {turno.pasos.length > 0 && (
+                  <ol className={estilos.pasos} aria-label="Lo que está haciendo el Analista">
+                    {turno.pasos.map((paso, indice) => {
+                      const actual = indice === turno.pasos.length - 1
+                      return (
+                        <li
+                          key={indice}
+                          className={actual ? estilos.pasoActual : estilos.paso}
+                          aria-current={actual ? 'step' : undefined}
+                        >
+                          {actual ? (
+                            <span className={estilos.punto} aria-hidden="true" />
+                          ) : (
+                            <Check size={14} aria-hidden="true" />
+                          )}
+                          {describirPaso(paso)}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </div>
             )}
             {turno.estado === 'error' && (
               <p className={estilos.fallo}>
@@ -119,6 +175,9 @@ export default function Pregunta({ partido }: { partido: Partido }) {
                 <p className={estilos.quien}>
                   <Camiseta agente="analista" estado={turno.respuesta.verificada ? 'contento' : 'duda'} />
                   Analista
+                  {turno.respuesta.guardada && (
+                    <span className={estilos.guardada}>· respuesta ya revisada, al momento</span>
+                  )}
                 </p>
                 <p className={estilos.texto}>{turno.respuesta.texto}</p>
                 <Sello respuesta={turno.respuesta} />

@@ -136,6 +136,10 @@ async function pregunta(pagina, capturar) {
   await abrirPestana(pagina, 'Pregunta')
   await pagina.getByRole('button', { name: '¿Cómo presionó cada selección?' }).click()
   await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
+  // Mientras trabaja, cuenta qué consulta y cuándo revisa el Crítico.
+  await pagina.getByText('Consulta el dominio por tramos').waitFor()
+  await capturar('pregunta-trabajando', true)
+  await pagina.getByText('El Crítico comprueba cada cifra').waitFor()
   await pagina.getByText('Revisado: verificado').last().waitFor()
   const chat = pagina.getByLabel('Conversación')
   if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')

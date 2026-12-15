@@ -231,6 +231,16 @@ El informe se genera la primera vez, se guarda en `informes/` y después se sirv
 `GET /api/partidos/{id}/informe?regenerar=true` lo rehace. Las alertas que usa `explicar` se
 guardan en memoria: si vuelves a cargar los datos, reinicia la API.
 
+Las preguntas al Analista van por `POST /api/partidos/{id}/pregunta/flujo`, un flujo SSE que
+cuenta qué consulta en cada momento (`progreso`) y acaba con la `respuesta`. Las respuestas
+verificadas se guardan en `informes/respuestas/` y la misma pregunta, con el mismo modelo,
+se sirve al momento. Para que las cuatro preguntas propuestas de la app (en
+`app/src/componentes/Pregunta/propuestas.json`) respondan al instante desde el principio:
+
+```bash
+python scripts/precalentar.py --partido 3943043
+```
+
 ## Tests
 
 ```bash
