@@ -8,7 +8,9 @@ Arranca con ``uvicorn pizarra.api.app:app --reload``; la documentación está en
 
 Los informes generados se guardan en ``informes/`` (los de selección y los de Preparar
 rival, en ``informes/selecciones/`` y ``informes/rivales/``) y las alertas de cada partido, en
-memoria: si cambian los datos, hay que pedir ``?regenerar=true`` y reiniciar.
+memoria: si cambian los datos, hay que pedir ``?regenerar=true`` y reiniciar. Las
+respuestas verificadas del Analista, en ``informes/respuestas/`` (ver
+`pizarra.api.respuestas`): si cambian los datos, se borra esa carpeta.
 
 Los errores llegan al cliente como ``{"detail": ...}``, sin trazas ni rutas.
 """
@@ -16,7 +18,9 @@ Los errores llegan al cliente como ``{"detail": ...}``, sin trazas ni rutas.
 import json
 import logging
 import os
+import queue
 import tempfile
+import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -36,6 +40,7 @@ from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
 from pizarra.agentes.llm import crear_llm
 from pizarra.agentes.observador import Observador
 from pizarra.agentes.rival import preparar_rival
+from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
 from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta.pipeline import leer_eventos_silver
@@ -104,6 +109,7 @@ def crear_app(
     """
     app = FastAPI(title="TacticFox", description="Datos: StatsBomb Open Data.")
     recursos = {"consultas": consultas, "llm": llm}
+    guardadas = Respuestas(Path(informes) / "respuestas")
 
     def gold():
         if recursos["consultas"] is None:
@@ -114,10 +120,22 @@ def crear_app(
             recursos["consultas"] = Consultas(url)
         return recursos["consultas"]
 
-    def analista():
+    def modelo():
         if recursos["llm"] is None:
             recursos["llm"] = crear_llm()
-        return Analista(recursos["llm"], gold())
+        return recursos["llm"]
+
+    def analista(al_progreso=None):
+        return Analista(modelo(), gold(), al_progreso=al_progreso)
+
+    def responder(partido_id, texto, al_progreso=None):
+        """La respuesta guardada o una nueva, que se guarda si está verificada."""
+        guardada = guardadas.buscar(partido_id, texto, modelo().modelo)
+        if guardada is not None:
+            return {**guardada, "guardada": True}
+        respuesta = asdict(analista(al_progreso).responder(texto, partido_id))
+        guardadas.guardar(partido_id, texto, respuesta)
+        return {**respuesta, "guardada": False}
 
     def partido_o_404(partido_id):
         consultas = gold()  # fuera del `try`: sus errores no son un 404
@@ -227,7 +245,22 @@ def crear_app(
         """Respuesta del Analista a una pregunta, con fuentes y veredicto."""
         partido_o_404(partido_id)
         with _modelo_disponible():
-            return asdict(analista().responder(pregunta.texto, partido_id))
+            return responder(partido_id, pregunta.texto)
+
+    @app.post("/api/partidos/{partido_id}/pregunta/flujo")
+    def preguntar_en_flujo(partido_id: PartidoId, pregunta: Pregunta):
+        """La misma respuesta, como SSE: antes, lo que va haciendo el Analista.
+
+        Mensajes `progreso` (ver `Analista`), y al final `respuesta` o `error`.
+        """
+        partido_o_404(partido_id)
+        with _modelo_disponible():
+            modelo()  # sin modelo, el 502 llega antes de abrir el flujo
+        return StreamingResponse(
+            _en_flujo(lambda avisar: responder(partido_id, pregunta.texto, avisar)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.get("/api/partidos/{partido_id}/informe", response_class=PlainTextResponse)
     def informe(partido_id: PartidoId, regenerar: bool = False):
@@ -362,6 +395,29 @@ def _emitir(eventos, fuente):
         for alerta in observador.procesar(evento):
             yield _mensaje("alerta", asdict(alerta))
     yield _mensaje("fin", {})
+
+
+def _en_flujo(trabajo):
+    """Mensajes SSE de `trabajo(avisar)`, que corre en otro hilo.
+
+    Cada `avisar(paso)` sale como `progreso`; el resultado, como `respuesta`, y un
+    fallo, como `error` sin detalles internos.
+    """
+    cola = queue.Queue()
+
+    def correr():
+        try:
+            cola.put(("respuesta", trabajo(lambda paso: cola.put(("progreso", paso)))))
+        except Exception:
+            registro.exception("Ha fallado el Analista")
+            cola.put(("error", {"detail": "El Analista no está disponible"}))
+
+    threading.Thread(target=correr, daemon=True).start()
+    while True:
+        nombre, datos = cola.get()
+        yield _mensaje(nombre, datos)
+        if nombre != "progreso":
+            return
 
 
 def _mensaje(nombre, datos):

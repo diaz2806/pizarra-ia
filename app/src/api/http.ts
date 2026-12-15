@@ -1,4 +1,4 @@
-import type { ClienteApi } from './tipos'
+import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
 
 export function clienteHttp(base: string): ClienteApi {
   const url = (ruta: string) => `${base.replace(/\/$/, '')}/api/partidos${ruta}`
@@ -53,12 +53,49 @@ export function clienteHttp(base: string): ClienteApi {
       return () => flujo.close()
     },
     explicar: (id, alerta) => json(`/${id}/explicar`, alerta),
-    preguntar: (id, pregunta) => json(`/${id}/pregunta`, { texto: pregunta }),
+    async preguntar(id, pregunta, alProgreso) {
+      // POST con SSE: EventSource solo hace GET, así que el flujo se lee a mano.
+      const respuesta = await pedir(`/${id}/pregunta/flujo`, { texto: pregunta })
+      if (!respuesta.body) throw new Error('La API no ha devuelto el flujo')
+      for await (const [nombre, datos] of mensajesSse(respuesta.body)) {
+        if (nombre === 'progreso') alProgreso?.(datos as PasoAnalista)
+        else if (nombre === 'respuesta') return datos as Respuesta
+        else if (nombre === 'error') throw new Error('El Analista no está disponible')
+      }
+      throw new Error('El flujo se ha cortado sin respuesta')
+    },
     informe: async (id) => (await pedir(`/${id}/informe`)).text(),
     // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
     informeSeleccion: async (seleccion) =>
       (await pedirSeleccion(seleccion, 'informe'))?.text() ?? '',
     prepararRival: async (seleccion) => (await pedirSeleccion(seleccion, 'rival'))?.text() ?? '',
     estilo: async (seleccion) => (await pedirSeleccion(seleccion, 'estilo'))?.json() ?? null,
+  }
+}
+
+/** Pares (nombre, datos) de un flujo de Server-Sent Events, a medida que llegan. */
+export async function* mensajesSse(
+  cuerpo: ReadableStream<Uint8Array>,
+): AsyncGenerator<[string, unknown]> {
+  const lector = cuerpo.getReader()
+  const decodificador = new TextDecoder()
+  let pendiente = ''
+  for (;;) {
+    const { value, done } = await lector.read()
+    pendiente += decodificador.decode(value, { stream: !done }).replace(/\r\n/g, '\n')
+    let corte = pendiente.indexOf('\n\n')
+    while (corte !== -1) {
+      const bloque = pendiente.slice(0, corte)
+      pendiente = pendiente.slice(corte + 2)
+      let nombre = 'message'
+      const datos: string[] = []
+      for (const linea of bloque.split('\n')) {
+        if (linea.startsWith('event:')) nombre = linea.slice(6).trim()
+        else if (linea.startsWith('data:')) datos.push(linea.slice(5).trimStart())
+      }
+      if (datos.length) yield [nombre, JSON.parse(datos.join('\n'))]
+      corte = pendiente.indexOf('\n\n')
+    }
+    if (done) return
   }
 }

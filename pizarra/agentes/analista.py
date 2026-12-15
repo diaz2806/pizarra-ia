@@ -11,6 +11,7 @@ que el modelo no defina las métricas de memoria.
 
 import inspect
 import json
+import logging
 import os
 import time
 import uuid
@@ -42,6 +43,8 @@ MAX_LLAMADAS_TOTAL = 12  # por respuesta
 MAX_CARACTERES_HERRAMIENTA = 12000  # `PIZARRA_MAX_CARACTERES_HERRAMIENTA`
 CARPETA_LOGS = Path("logs") / "analista"  # `PIZARRA_LOGS` cambia la carpeta `logs`
 SIN_RESPUESTA = "No se ha podido redactar una respuesta."
+
+registro = logging.getLogger(__name__)
 
 # La definición de cada métrica es el docstring de la función que la calcula.
 GLOSARIO = "\n\n".join(
@@ -118,9 +121,18 @@ class Respuesta:
 
 
 class Analista:
-    def __init__(self, llm, consultas, carpeta_logs=None):
+    def __init__(self, llm, consultas, carpeta_logs=None, al_progreso=None):
+        """`al_progreso(paso)`, si se pasa, recibe lo que va haciendo el Analista:
+
+        - `{"paso": "herramienta", "herramienta": nombre}` antes de cada consulta;
+        - `{"paso": "verificando"}` cuando el Crítico revisa un borrador;
+        - `{"paso": "reescribiendo", "sin_respaldo": [...]}` si lo rechaza.
+
+        Sirve para enseñar el progreso en la app; un fallo suyo no para la respuesta.
+        """
         self._llm = llm
         self._consultas = consultas
+        self._al_progreso = al_progreso
         if carpeta_logs is None:
             raiz = os.environ.get("PIZARRA_LOGS")
             carpeta_logs = Path(raiz) / "analista" if raiz else CARPETA_LOGS
@@ -159,6 +171,7 @@ class Analista:
         conversacion = _Conversacion(peticion, hechos)
         for reescrituras in range(MAX_REESCRITURAS + 1):
             texto = sin_enlaces(self._redactar(conversacion))
+            self._avisar(paso="verificando")
             veredicto = critico.verificar(
                 texto,
                 conversacion.hechos,
@@ -167,6 +180,7 @@ class Analista:
             )
             if (texto and veredicto.ok) or reescrituras == MAX_REESCRITURAS:
                 break
+            self._avisar(paso="reescribiendo", sin_respaldo=veredicto.cifras_sin_respaldo)
             conversacion.nueva_pasada()
             conversacion.pedir(
                 "El revisor no encuentra en los datos estas cifras o selecciones: "
@@ -188,6 +202,20 @@ class Analista:
         )
         self._registrar(respuesta, conversacion, reescrituras, inicio)
         return respuesta
+
+    @property
+    def modelo(self):
+        """Nombre del modelo que responde."""
+        return self._llm.modelo
+
+    def _avisar(self, **paso):
+        """Pasa `paso` a `al_progreso`; si falla, queda en el registro y se sigue."""
+        if self._al_progreso is None:
+            return
+        try:
+            self._al_progreso(paso)
+        except Exception:  # noqa: BLE001  (el progreso nunca tumba una respuesta)
+            registro.exception("Ha fallado el aviso de progreso del Analista")
 
     def _selecciones_permitidas(self, peticion, partido_id):
         """Las selecciones del partido y las que nombra la petición.
@@ -289,6 +317,7 @@ class Analista:
         conversacion.llamadas_pasada += 1
         anotacion = {"nombre": llamada.nombre, "argumentos": argumentos}
         conversacion.registro.append(anotacion)
+        self._avisar(paso="herramienta", herramienta=llamada.nombre)
         try:
             with observabilidad.trazar(
                 f"herramienta.{llamada.nombre}", "tool", argumentos

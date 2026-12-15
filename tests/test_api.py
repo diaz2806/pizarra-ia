@@ -432,6 +432,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/replay",
         "/api/partidos/{partido_id}/explicar",
         "/api/partidos/{partido_id}/pregunta",
+        "/api/partidos/{partido_id}/pregunta/flujo",
         "/api/partidos/{partido_id}/informe",
         "/api/selecciones/{seleccion}/informe",
         "/api/selecciones/{seleccion}/rival",
@@ -452,3 +453,78 @@ def test_la_configuracion_llega_por_variables(monkeypatch, datos, tmp_path):
 
     assert cliente.get(URL).json()["datos"]["visitante"] == "England"
     assert cliente.get(f"{URL}/replay?desde=90").status_code == 200
+
+
+# Respuestas guardadas y pregunta en flujo (SSE con el progreso del Analista).
+
+from pizarra.agentes.llm import LlamadaHerramienta, RespuestaLLM  # noqa: E402
+
+
+def _guion_verificado():
+    """Consulta `resumen_partido` y responde con una cifra que el Crítico respalda."""
+    llamada = LlamadaHerramienta("1", "resumen_partido", {"partido_id": FINAL})
+    return [RespuestaLLM(llamadas=[llamada]), "España ganó 2-1."]
+
+
+def test_una_respuesta_verificada_se_guarda_y_se_reutiliza(crear):
+    llm = LLMFalso(_guion_verificado())
+    cliente = crear(llm=llm)
+
+    primera = cliente.post(f"{URL}/pregunta", json={"texto": "¿Quién ganó?"}).json()
+    segunda = cliente.post(f"{URL}/pregunta", json={"texto": "  ¿quién GANÓ? "}).json()
+
+    assert primera["verificada"] and not primera["guardada"]
+    assert segunda["guardada"]
+    assert segunda["texto"] == primera["texto"]
+    assert len(llm.peticiones) == 2  # la segunda no llama al modelo
+
+
+def test_una_respuesta_sin_verificar_no_se_guarda(crear):
+    llm = LLMFalso(["Hubo 99 tiros."] * 6)
+    cliente = crear(llm=llm)
+
+    for _ in range(2):
+        cuerpo = cliente.post(f"{URL}/pregunta", json={"texto": "¿Tiros?"}).json()
+        assert not cuerpo["guardada"]
+    assert len(llm.peticiones) == 6
+
+
+def test_la_pregunta_en_flujo_cuenta_lo_que_hace_el_analista(crear):
+    cliente = crear(llm=LLMFalso(_guion_verificado()))
+
+    respuesta = cliente.post(f"{URL}/pregunta/flujo", json={"texto": "¿Quién ganó?"})
+
+    assert respuesta.headers["content-type"].startswith("text/event-stream")
+    recibidos = mensajes(respuesta)
+    assert de(recibidos, "progreso") == [
+        {"paso": "herramienta", "herramienta": "resumen_partido"},
+        {"paso": "verificando"},
+    ]
+    [final] = de(recibidos, "respuesta")
+    assert final["verificada"] and final["texto"] == "España ganó 2-1."
+    assert recibidos[-1][0] == "respuesta"
+
+
+def test_la_pregunta_en_flujo_guardada_llega_sin_progreso(crear):
+    cliente = crear(llm=LLMFalso(_guion_verificado()))
+    cliente.post(f"{URL}/pregunta", json={"texto": "¿Quién ganó?"})
+
+    recibidos = mensajes(cliente.post(f"{URL}/pregunta/flujo", json={"texto": "¿Quién ganó?"}))
+
+    assert [nombre for nombre, _ in recibidos] == ["respuesta"]
+    assert recibidos[0][1]["guardada"]
+
+
+def test_si_el_modelo_falla_en_flujo_llega_un_error_sin_detalles(crear):
+    cliente = crear(llm=LLMFalso([]))
+
+    recibidos = mensajes(cliente.post(f"{URL}/pregunta/flujo", json={"texto": "¿Tiros?"}))
+
+    assert recibidos == [("error", {"detail": "El Analista no está disponible"})]
+
+
+def test_la_pregunta_en_flujo_valida_igual(crear):
+    cliente = crear()
+
+    assert cliente.post(f"{URL}/pregunta/flujo", json={"texto": "a"}).status_code == 422
+    assert cliente.post("/api/partidos/1/pregunta/flujo", json={"texto": "¿Tiros?"}).status_code == 404

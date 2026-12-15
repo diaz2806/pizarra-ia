@@ -3,7 +3,10 @@
 export interface Fuente {
   tabla: string
   filtros: Record<string, string | number>
+  /** La consulta devolvió más filas de las que se muestran. */
   truncado?: boolean
+  /** El Analista recibió el resultado recortado. */
+  recortado?: boolean
 }
 
 export interface Consulta<T> {
@@ -129,7 +132,15 @@ export interface Respuesta {
   fuentes: Fuente[]
   veredicto: Veredicto
   verificada: boolean
+  /** Ya estaba respondida y verificada: llega al momento, sin pasar por el modelo. */
+  guardada?: boolean
 }
+
+/** Lo que va haciendo el Analista mientras responde (`pizarra.agentes.analista`). */
+export type PasoAnalista =
+  | { paso: 'herramienta'; herramienta: string }
+  | { paso: 'verificando' }
+  | { paso: 'reescribiendo'; sin_respaldo: string[] }
 
 export interface OpcionesReplay {
   velocidad?: number
@@ -152,7 +163,12 @@ export interface ClienteApi {
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
   explicar(id: number, alerta: Alerta): Promise<Respuesta>
-  preguntar(id: number, pregunta: string): Promise<Respuesta>
+  /** `alProgreso` recibe cada paso del Analista antes de la respuesta. */
+  preguntar(
+    id: number,
+    pregunta: string,
+    alProgreso?: (paso: PasoAnalista) => void,
+  ): Promise<Respuesta>
   /** Markdown. */
   informe(id: number): Promise<string>
   /** Markdown del informe de selección (nombre en Gold o id). Vacío si aún no hay datos. */

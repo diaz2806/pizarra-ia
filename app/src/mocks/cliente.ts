@@ -8,6 +8,7 @@ import type {
   Metricas,
   Partido,
   RedPases,
+  PasoAnalista,
   Respuesta,
 } from '../api/tipos'
 import partidosJson from './datos/partidos.json'
@@ -186,12 +187,20 @@ export const clienteMock: ClienteApi = {
     return { ...explicar, fuentes: [fuente] }
   },
 
-  async preguntar(id) {
+  async preguntar(id, _pregunta, alProgreso) {
     const { pregunta } = await respuestas(id)
-    // Como el modelo real, tarda: así se ve a la camiseta del Analista trabajando.
-    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
+    // Como el modelo real, tarda y cuenta lo que hace: se ve al Analista trabajando.
+    const pasos: PasoAnalista[] = [
+      { paso: 'herramienta', herramienta: 'metricas_tramos' },
+      { paso: 'verificando' },
+    ]
+    for (const paso of pasos) {
+      await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
+      alProgreso?.(paso)
+    }
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
     const fuente = { tabla: 'gold.metrica_tramo', filtros: { partido_id: id } }
-    return { ...pregunta, fuentes: [fuente] }
+    return { ...pregunta, fuentes: [fuente], guardada: false }
   },
 
   async informeSeleccion(seleccion) {
