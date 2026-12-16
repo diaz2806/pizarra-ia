@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 
-import { api, type Alerta, type EventoReplay } from '../api'
+import { api, type Alerta, type EventoReplay, type Respuesta } from '../api'
 import { esGol, esTiro, TANDA } from './juego'
 
 export const VELOCIDADES = [1, 10, 30] as const
@@ -42,11 +42,17 @@ function flujoVacio() {
     jugadas: [] as Jugada[],
     tiros: [] as Jugada[],
     alertas: [] as AlertaDelReplay[],
+    /** Explicaciones que el Analista ha hecho solo, por `claveDeAlerta`. */
+    explicaciones: {} as Record<string, Respuesta>,
     desfase: 0,
     completo: false,
     cortado: false,
   }
 }
+
+/** Identifica una alerta como la API (`AlertaPedida`): minuto, segundo, tipo y selección. */
+export const claveDeAlerta = (alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>) =>
+  `${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
 
 /** Cuántos elementos, ordenados por `t`, han ocurrido ya. */
 function hasta(lista: { t: number }[], t: number): number {
@@ -96,6 +102,11 @@ export function useReplay(id: number) {
         },
         alAlerta: (alerta) =>
           datos.alertas.push({ ...alerta, t: ultimo()?.t ?? 0, periodo: ultimo()?.periodo ?? 1 }),
+        alExplicacion({ alerta, respuesta }) {
+          datos.explicaciones[claveDeAlerta(alerta)] = respuesta
+          // Puede llegar con el replay en pausa o terminado: hay que repintar.
+          setCierre((veces) => veces + 1)
+        },
         alCerrar(completo) {
           datos.completo = completo
           datos.cortado = !completo
@@ -193,6 +204,8 @@ export function useReplay(id: number) {
     tiros: tirados.filter((tiro) => tiro.periodo !== TANDA),
     goles: tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro)),
     alertas: alertas.slice(0, empezado ? hasta(alertas, t) : 0),
+    /** Lo que el Analista ya ha explicado solo, por `claveDeAlerta`. */
+    explicaciones: flujo.current.explicaciones,
     descargado: completo,
     cortado,
   }

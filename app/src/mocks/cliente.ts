@@ -124,12 +124,14 @@ export const clienteMock: ClienteApi = {
     return red
   },
 
-  replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alCerrar }) {
+  replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
     let parado = false
     let espera: number | undefined
+    const explicando: number[] = []
 
     async function reproducir() {
       soloLaFinal(id)
+      const { explicar } = await respuestas(id)
       const { default: datos } = await import('./datos/replay.json')
       const todos = datos as unknown as MensajeReplay[]
       const inicio = todos.findIndex((mensaje) => mensaje.datos.minuto >= desde)
@@ -146,7 +148,27 @@ export const clienteMock: ClienteApi = {
           const mensaje = mensajes[i]!
           i += 1
           if (mensaje.evento === 'evento') alEvento(mensaje.datos)
-          else alAlerta(mensaje.datos)
+          else {
+            const alerta = mensaje.datos as Alerta
+            alAlerta(alerta)
+            // Como el Analista proactivo: explica solo la alerta un rato después. La
+            // que el Crítico rechaza no se ofrece sola.
+            if (alerta.tipo !== TIPO_RECHAZADO) {
+              const fuente = { tabla: 'alerta del Observador', filtros: { tipo: alerta.tipo, minuto: alerta.minuto } }
+              const { minuto, segundo, tipo, seleccion } = alerta
+              explicando.push(
+                window.setTimeout(
+                  () =>
+                    !parado &&
+                    alExplicacion?.({
+                      alerta: { minuto, segundo, tipo, seleccion },
+                      respuesta: { ...explicar, fuentes: [fuente], guardada: false },
+                    }),
+                  ESPERA_EXPLICACION * 2,
+                ),
+              )
+            }
+          }
           // Como `ReplaySource`: entre una parte y la siguiente no se espera.
           const siguiente = mensajes[i]
           const salto = siguiente ? segundo(siguiente) - segundo(mensaje) : 0
@@ -166,6 +188,7 @@ export const clienteMock: ClienteApi = {
     return () => {
       parado = true
       window.clearTimeout(espera)
+      explicando.forEach((espera) => window.clearTimeout(espera))
     }
   },
 

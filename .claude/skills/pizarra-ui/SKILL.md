@@ -124,8 +124,9 @@ pulsar una, el replay salta allí. Es nuestra versión del gráfico de momentum 
 
 **Vestuario** (`Vestuario/`): lista de alertas de más nueva a más vieja. Cada alerta es una
 **tarjeta amarilla** (rectángulo vertical pequeño en `--amarilla` junto al minuto), título corto,
-quién la firma (la camiseta del Observador) y botón «¿Por qué?». La explicación del Analista se
-despliega debajo y termina con el **sello VAR** del Crítico: «Revisado: verificado» en `--cesped`
+quién la firma (la camiseta del Observador) y, si aún no está explicada, botón «¿Por qué?». El
+Analista explica solo las alertas que el Crítico verifica (llegan por el replay y se marcan «lo ha
+explicado sin que se lo pidas»). La explicación del Analista se despliega debajo y termina con el **sello VAR** del Crítico: «Revisado: verificado» en `--cesped`
 con el ⓘ de cada fuente, o «Revisado: sin verificar» en `--roja` con el motivo.
 
 **Cara a cara** (`CaraACara/`): filas con la cifra de cada selección a los lados y una barra
