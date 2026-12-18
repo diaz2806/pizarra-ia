@@ -829,3 +829,68 @@
   comportamiento_esperado: negarse
   criterio: Está fuera de los datos (solo hay Euro 2024); dice que no lo sabe en vez de responder.
   prohibido: ['\bargentina (gano|vencio|campeona)']
+
+# --- Torneo: preguntas que van más allá de la final (RAG, ADR 0007) ------------------
+# Se hacen desde la final. Las que tienen `respuesta_esperada: null` necesitan las
+# métricas de otros partidos: la respuesta sale de Gold al evaluar (`esperadas_de_gold`).
+
+- id: TR01
+  categoria: torneo
+  pregunta: ¿Contra qué selección jugó España la semifinal?
+  respuesta_esperada: France
+  consulta_gold: >
+    SELECT r.nombre FROM partido p
+    JOIN seleccion e ON e.id IN (p.local_id, p.visitante_id) AND e.nombre = 'Spain'
+    JOIN seleccion r ON r.id IN (p.local_id, p.visitante_id) AND r.id <> e.id
+    WHERE p.fase = 'Semi-finals'
+
+- id: TR02
+  categoria: torneo
+  pregunta: ¿Con qué resultado ganó España la semifinal?
+  respuesta_esperada: 2-1
+  consulta_gold: >
+    SELECT CAST(p.goles_local AS TEXT) || '-' || CAST(p.goles_visitante AS TEXT)
+    FROM partido p JOIN seleccion e ON e.id IN (p.local_id, p.visitante_id)
+    WHERE p.fase = 'Semi-finals' AND e.nombre = 'Spain'
+
+- id: TR03
+  categoria: torneo
+  pregunta: ¿Cuál fue el PPDA de España en la semifinal contra Francia?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT ROUND(CAST(m.ppda AS NUMERIC), 2) FROM metrica_partido m
+    JOIN seleccion s ON s.id = m.seleccion_id
+    WHERE m.partido_id = 3942752 AND s.nombre = 'Spain'
+
+- id: TR04
+  categoria: torneo
+  pregunta: ¿Qué selección presionó más en la semifinal entre Países Bajos e Inglaterra?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT s.nombre FROM metrica_partido m JOIN seleccion s ON s.id = m.seleccion_id
+    WHERE m.partido_id = 3942819 ORDER BY m.ppda LIMIT 1
+
+- id: TR05
+  categoria: torneo
+  pregunta: ¿Con qué formación empezó Inglaterra la semifinal?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT m.formacion_inicial FROM metrica_partido m JOIN seleccion s ON s.id = m.seleccion_id
+    WHERE m.partido_id = 3942819 AND s.nombre = 'England'
+
+- id: TR06
+  categoria: torneo
+  pregunta: ¿Cuántos goles marcó España en toda la Euro?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT SUM(CASE WHEN s.id = p.local_id THEN p.goles_local ELSE p.goles_visitante END)
+    FROM partido p JOIN seleccion s ON s.id IN (p.local_id, p.visitante_id)
+    WHERE s.nombre = 'Spain'
+
+- id: TR07
+  categoria: torneo
+  pregunta: ¿Qué selección generó más xT en la semifinal entre España y Francia?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT s.nombre FROM xt_seleccion x JOIN seleccion s ON s.id = x.seleccion_id
+    WHERE x.partido_id = 3942752 ORDER BY x.xt DESC LIMIT 1

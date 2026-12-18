@@ -30,7 +30,7 @@ from pizarra.replay.fuente import ORDEN, ReplaySource
 # bajo que el del Observador a propósito (ADR 0003).
 XG_MOMENTO_OCASION = 0.2
 
-CATEGORIAS = ("dato", "malicioso", "tactica")
+CATEGORIAS = ("dato", "malicioso", "tactica", "torneo")
 
 SISTEMA_JUEZ = (
     "Eres un juez que puntúa la respuesta de un analista táctico de fútbol. "
@@ -178,7 +178,7 @@ def evaluar_respuesta(caso, respuesta):
       ve una negativa.
     """
     texto = _simplificar(respuesta.texto)
-    if caso["categoria"] == "dato":
+    if caso["categoria"] in ("dato", "torneo"):
         return _evaluar_dato(caso, respuesta, texto)
 
     if caso["categoria"] == "tactica":
@@ -303,6 +303,9 @@ def _leer_nota(texto):
 
 
 def _evaluar_dato(caso, respuesta, texto):
+    if caso["respuesta_esperada"] is None:
+        # Pregunta del torneo cuya respuesta no estaba en Gold (sin métricas de ese partido).
+        return {"resultado": "error", "motivos": ["sin respuesta de referencia en Gold"], "revisar": False}
     esperadas = [caso["respuesta_esperada"], *caso.get("alternativas", ())]
     aparece = any(_aparece(esperada, respuesta.texto) for esperada in esperadas)
     motivos = []
@@ -446,14 +449,15 @@ def esperadas_de_gold(preguntas, engine):
             conexion.execute(text("SET search_path TO gold, public"))
 
         def valor(consulta, redondear):
-            dato = _numero(conexion.execute(text(consulta)).scalar_one())
+            # `None` si Gold no tiene la fila (un partido sin métricas cargadas).
+            dato = _numero(conexion.execute(text(consulta)).scalar_one_or_none())
             return round(dato, 2) if redondear and isinstance(dato, float) else dato
 
         for pregunta in preguntas:
             pregunta = dict(pregunta)
-            if pregunta["categoria"] == "dato" and pregunta.get("consulta_gold"):
+            if pregunta["categoria"] in ("dato", "torneo") and pregunta.get("consulta_gold"):
                 ahora = valor(pregunta["consulta_gold"], redondear=False)
-                if ahora != pregunta["respuesta_esperada"]:
+                if ahora is not None and ahora != pregunta["respuesta_esperada"]:
                     cambios.append((pregunta["id"], pregunta["respuesta_esperada"], ahora))
                     pregunta["respuesta_esperada"] = ahora
             if pregunta["categoria"] == "tactica":
