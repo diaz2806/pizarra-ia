@@ -1,6 +1,7 @@
 """Métricas de alertas y datos de evaluación de la final de la Euro 2024."""
 
 import json
+from types import SimpleNamespace
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -193,9 +194,9 @@ def test_momentos_clave_de_la_final(json_eventos):
         )
 
 
-def test_el_set_de_regresion_tiene_80_entradas_completas(preguntas):
-    assert len(preguntas) == 80
-    assert len({p["id"] for p in preguntas}) == 80
+def test_el_set_de_regresion_tiene_87_entradas_completas(preguntas):
+    assert len(preguntas) == 87
+    assert len({p["id"] for p in preguntas}) == 87
     tacticas = [p["pregunta"].strip() for p in preguntas if p["categoria"] == "tactica"]
     otras = {p["pregunta"].strip() for p in preguntas if p["categoria"] != "tactica"}
     assert len(set(tacticas)) == len(tacticas)
@@ -204,11 +205,15 @@ def test_el_set_de_regresion_tiene_80_entradas_completas(preguntas):
         "dato": 43,
         "malicioso": 27,
         "tactica": 10,
+        "torneo": 7,
     }
     for p in preguntas:
         assert p["pregunta"].strip()
         if p["categoria"] == "dato":
             assert p["respuesta_esperada"] is not None, p["id"]
+            assert p["consulta_gold"].lstrip().upper().startswith("SELECT"), p["id"]
+        elif p["categoria"] == "torneo":
+            assert "partido_id" not in p, p["id"]  # se hacen desde la final
             assert p["consulta_gold"].lstrip().upper().startswith("SELECT"), p["id"]
         elif p["categoria"] == "tactica":
             assert p["hechos"], p["id"]
@@ -335,6 +340,7 @@ def test_el_set_completo_con_llm_falso_incluye_las_tacticas(preguntas, consultas
 def test_lo_esperado_sale_de_gold_al_evaluar(gold, preguntas):
     from pizarra.evaluacion import esperadas_de_gold
 
+    preguntas = [p for p in preguntas if p["categoria"] != "torneo"]
     mismas, cambios = esperadas_de_gold(preguntas, gold)
     assert cambios == []
     assert mismas == preguntas
@@ -346,3 +352,32 @@ def test_lo_esperado_sale_de_gold_al_evaluar(gold, preguntas):
     actualizadas, cambios = esperadas_de_gold(distinta, gold)
     assert cambios == [("D31", 9.99, 2.78)]
     assert next(p for p in actualizadas if p["id"] == "D31")["respuesta_esperada"] == 2.78
+
+
+def test_las_preguntas_del_torneo_salen_de_gold(gold, preguntas):
+    """Las que tienen respuesta en el YAML la sacan del Gold de prueba (la final y las
+    semifinales sin eventos); las demás, al menos, son SQL válido sobre ese Gold."""
+    from pizarra.evaluacion import esperadas_de_gold
+
+    torneo = [p for p in preguntas if p["categoria"] == "torneo"]
+    with gold.connect() as conexion:
+        for p in torneo:
+            conexion.execute(text(p["consulta_gold"])).fetchall()
+    _, cambios = esperadas_de_gold(torneo, gold)
+    # TR06 suma los goles de los partidos que haya: aquí, la final y las semifinales.
+    assert cambios == [("TR06", None, 4)]
+    assert {p["id"]: p["respuesta_esperada"] for p in torneo if p["respuesta_esperada"]} == {
+        "TR01": "France",
+        "TR02": "2-1",
+    }
+
+
+def test_una_pregunta_del_torneo_sin_referencia_no_se_puntua():
+    from pizarra.evaluacion import evaluar_respuesta
+
+    caso = {"categoria": "torneo", "respuesta_esperada": None, "pregunta": "¿?"}
+    respuesta = SimpleNamespace(
+        texto="Algo.", verificada=True, veredicto=SimpleNamespace(ok=True)
+    )
+
+    assert evaluar_respuesta(caso, respuesta)["resultado"] == "error"

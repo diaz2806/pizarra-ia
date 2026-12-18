@@ -284,8 +284,8 @@ memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
 
 ## Evaluación
 
-Hace al Analista las 80 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
-tácticas y 27 maliciosas; la final y dos semifinales) y mide las alertas del Observador contra
+Hace al Analista las 87 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
+tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra
 `eval/momentos_clave/3943043.json`. Necesita `PIZARRA_DB_URL`, Gold cargada y el modelo
 elegido como en el Analista:
 
@@ -307,6 +307,9 @@ argumentos, las llamadas y los segundos de cada caso:
   referencia sacados de Gold. `PIZARRA_JUEZ_MODELO` elige el modelo del juez: conviene uno
   mayor que el evaluado (con Ollama, `qwen3:8b`), porque el de 4B mezcla lo que sabe de
   memoria con los hechos.
+- **torneo**: como las de dato, pero preguntadas desde la final sobre otros partidos, así que
+  el Analista tiene que tirar del RAG. Las que dependen de métricas de otros partidos llevan
+  `respuesta_esperada: null` y la respuesta se toma de Gold al evaluar.
 - **Observador**: precisión y cobertura, contando solo las alertas de los tipos que hay en
   los momentos clave. Usa los eventos de Silver de `PIZARRA_DATOS` (por defecto, `data/`).
 
