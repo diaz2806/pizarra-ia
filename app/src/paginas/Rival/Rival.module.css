@@ -1,0 +1,129 @@
+.pagina {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.volver::before {
+  content: '←';
+  margin-right: var(--espacio-sm);
+}
+
+.volver:focus-visible,
+.campo select:focus-visible {
+  outline: var(--foco-ancho) solid var(--foco);
+  outline-offset: var(--foco-separacion);
+}
+
+.titulo {
+  margin: 0 0 var(--espacio-sm);
+}
+
+.selectores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-lg);
+  margin: var(--espacio-lg) 0;
+  padding: var(--espacio-xl);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.campo label {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.campo select {
+  min-height: 44px;
+  padding: 0 var(--espacio-md);
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  font: inherit;
+  font-size: var(--texto-md);
+}
+
+.comparativa {
+  margin-bottom: var(--espacio-lg);
+  padding: var(--espacio-xl);
+}
+
+.comparativa h2 {
+  margin: 0 0 var(--espacio-md);
+}
+
+.etiqueta {
+  max-width: 70ch;
+  margin: 0 0 var(--espacio-lg);
+  font-size: var(--texto-md);
+}
+
+.tabla {
+  overflow-x: auto;
+  margin-bottom: var(--espacio-md);
+}
+
+.tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-md);
+}
+
+.tabla th,
+.tabla td {
+  padding: var(--espacio-sm) var(--espacio-md);
+  border-bottom: 1px solid var(--linea);
+  text-align: left;
+}
+
+.tabla thead th {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-weight: 400;
+}
+
+.tabla tbody th {
+  font-weight: 400;
+}
+
+.tabla td {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .selectores {
+    grid-template-columns: 1fr;
+    padding: var(--espacio-lg);
+  }
+
+  .comparativa {
+    padding: var(--espacio-lg);
+  }
+}

@@ -1,0 +1,1 @@
+{"texto":"Respuesta del modelo falso: no hay lectura táctica.","fuentes":[{"tabla":"alerta del Observador","filtros":{"tipo":"cambio_dominio","minuto":20}}],"veredicto":{"ok":true,"cifras_sin_respaldo":[],"cifras_respaldadas":[]},"verificada":true}

@@ -1,0 +1,175 @@
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
+
+import { api, type Consulta, type Partido as DatosPartido } from '../../api'
+import Campo from '../../componentes/Campo/Campo'
+import CaraACara from '../../componentes/CaraACara/CaraACara'
+import Hueco from '../../componentes/Hueco/Hueco'
+import Controles from '../../componentes/Marcador/Controles'
+import Marcador from '../../componentes/Marcador/Marcador'
+import Momentum from '../../componentes/Momentum/Momentum'
+import Pregunta from '../../componentes/Pregunta/Pregunta'
+import Vestuario from '../../componentes/Vestuario/Vestuario'
+import { useReplay } from '../../replay/useReplay'
+import { useConsulta } from '../../useConsulta'
+import estilos from './Partido.module.css'
+
+// En móvil se ve una cada vez; en pantallas mayores, todas.
+const PESTANAS = ['Directo', 'Vestuario', 'Datos', 'Pregunta'] as const
+type Pestana = (typeof PESTANAS)[number]
+const PANELES: Record<Pestana, string> = {
+  Directo: 'panel-campo panel-momentum',
+  Vestuario: 'panel-vestuario',
+  Datos: 'panel-datos',
+  Pregunta: 'panel-pregunta',
+}
+
+export default function Partido() {
+  const id = Number(useParams().id)
+  const { datos: partido, error, reintentar } = useConsulta(() => api.partido(id), id)
+
+  if (error)
+    return (
+      <main>
+        <h1 className="solo-lectores">Partido</h1>
+        <Hueco
+          estado="error"
+          texto={`No se ha podido cargar el partido. ${error}.`}
+          alReintentar={reintentar}
+        >
+          <Link to="/">Elegir otro partido</Link>
+        </Hueco>
+      </main>
+    )
+  if (!partido)
+    return (
+      <main>
+        <h1 className="solo-lectores">Partido</h1>
+        <Hueco texto="Cargando el partido…" />
+      </main>
+    )
+
+  // La clave reinicia el replay al cambiar de partido.
+  return <Centro key={id} partido={partido} />
+}
+
+function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
+  const [pestana, setPestana] = useState<Pestana>('Directo')
+  const replay = useReplay(partido.datos.id)
+  const {
+    datos: metricas,
+    error: errorMetricas,
+    reintentar,
+  } = useConsulta(() => api.metricas(partido.datos.id), partido.datos.id)
+  const huecoMetricas = errorMetricas ? (
+    <Hueco
+      estado="error"
+      texto={`No se han podido cargar las métricas. ${errorMetricas}.`}
+      alReintentar={reintentar}
+    />
+  ) : (
+    <Hueco texto="Cargando las métricas…" />
+  )
+
+  const zona = (nombre: string, de: Pestana, panel = true) =>
+    `${panel ? 'panel ' : ''}${nombre} ${pestana === de ? '' : estilos.oculta}`
+  // Cada panel enlaza con su pestaña; Directo tiene dos (campo y momentum).
+  const panelDe = (id: string, de: Pestana) => ({
+    id: `panel-${id}`,
+    role: 'tabpanel' as const,
+    'aria-labelledby': `pestana-${de}`,
+  })
+
+  const botones = useRef<Record<string, HTMLButtonElement | null>>({})
+  // Flechas, Inicio y Fin: la pestaña activa es la única en el orden de tabulación.
+  const alTeclear = (evento: KeyboardEvent, i: number) => {
+    const ultimo = PESTANAS.length - 1
+    const destino =
+      evento.key === 'ArrowRight'
+        ? (i + 1) % PESTANAS.length
+        : evento.key === 'ArrowLeft'
+          ? (i + ultimo) % PESTANAS.length
+          : evento.key === 'Home'
+            ? 0
+            : evento.key === 'End'
+              ? ultimo
+              : -1
+    if (destino < 0) return
+    evento.preventDefault()
+    const nombre = PESTANAS[destino]!
+    setPestana(nombre)
+    botones.current[nombre]?.focus()
+  }
+
+  return (
+    <>
+      <Marcador partido={partido} replay={replay} />
+      <Controles replay={replay} />
+
+      <main className={estilos.rejilla}>
+        <section className={zona(estilos.campo!, 'Directo')} {...panelDe('campo', 'Directo')}>
+          <Campo partido={partido.datos} replay={replay} />
+        </section>
+        <section
+          className={zona(estilos.momentum!, 'Directo')}
+          {...panelDe('momentum', 'Directo')}
+        >
+          {metricas ? (
+            <Momentum partido={partido.datos} tramos={metricas.tramos} replay={replay} />
+          ) : (
+            <>
+              <h2>Quién mandó en cada tramo</h2>
+              {huecoMetricas}
+            </>
+          )}
+        </section>
+        <div
+          className={zona(estilos.vestuario!, 'Vestuario', false)}
+          {...panelDe('vestuario', 'Vestuario')}
+        >
+          <Vestuario partidoId={partido.datos.id} replay={replay} className="panel" />
+        </div>
+        <section className={zona(estilos.caraACara!, 'Datos')} {...panelDe('datos', 'Datos')}>
+          {metricas ? (
+            <CaraACara partido={partido.datos} metricas={metricas} />
+          ) : (
+            <>
+              <h2>Cara a cara</h2>
+              {huecoMetricas}
+            </>
+          )}
+          <Link to={`/partido/${partido.datos.id}/informe`} className={estilos.informe}>
+            Leer el informe del partido
+          </Link>
+        </section>
+        <section
+          className={zona(estilos.pregunta!, 'Pregunta')}
+          {...panelDe('pregunta', 'Pregunta')}
+        >
+          <Pregunta partido={partido.datos} />
+        </section>
+      </main>
+
+      <div className={estilos.pestanas} role="tablist" aria-label="Secciones">
+        {PESTANAS.map((nombre, i) => (
+          <button
+            key={nombre}
+            ref={(el) => {
+              botones.current[nombre] = el
+            }}
+            id={`pestana-${nombre}`}
+            type="button"
+            role="tab"
+            aria-selected={pestana === nombre}
+            aria-controls={PANELES[nombre]}
+            tabIndex={pestana === nombre ? 0 : -1}
+            onClick={() => setPestana(nombre)}
+            onKeyDown={(evento) => alTeclear(evento, i)}
+          >
+            {nombre}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}

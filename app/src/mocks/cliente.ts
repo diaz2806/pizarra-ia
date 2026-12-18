@@ -1,0 +1,253 @@
+/** La API de mentira, con los datos que genera `scripts/generar_mocks.py`. */
+import type {
+  Alerta,
+  ClienteApi,
+  Consulta,
+  EstiloJuego,
+  EventoReplay,
+  Metricas,
+  Partido,
+  RedPases,
+  PasoAnalista,
+  Respuesta,
+} from '../api/tipos'
+import partidosJson from './datos/partidos.json'
+
+const FINAL = 3943043
+const partidos = partidosJson as unknown as Consulta<Partido[]>
+
+/** Milisegundos que tarda el Analista de mentira. */
+const ESPERA_EXPLICACION = 1200
+/** Las alertas de este tipo salen «sin verificar», como muestra del sello rojo. */
+const TIPO_RECHAZADO = 'cambio_sistema'
+
+const FALLA_UNA_VEZ = 'pizarra:falla-una-vez'
+const CARGA_LENTA = 'pizarra:carga-lenta'
+
+type MensajeReplay =
+  | { evento: 'evento'; datos: EventoReplay }
+  | { evento: 'alerta'; datos: Alerta }
+
+function soloLaFinal(id: number) {
+  if (id !== FINAL) throw new Error('Los datos de ejemplo solo incluyen la final')
+}
+
+async function respuestas(id: number) {
+  soloLaFinal(id)
+  const { default: datos } = await import('./datos/respuestas.json')
+  return datos as unknown as { explicar: Respuesta; pregunta: Respuesta }
+}
+
+/** Las marcas de prueba de `captura.mjs`: fallar una vez o no responder nunca. */
+async function marcasDePrueba(recurso: string) {
+  if (sessionStorage.getItem(FALLA_UNA_VEZ) === recurso) throw new Error('Fallo de prueba')
+  if (sessionStorage.getItem(CARGA_LENTA) === recurso) await new Promise<never>(() => {})
+}
+
+const fuenteEstilo = (seleccion: string) => ({
+  tabla: 'gold.estilo_seleccion',
+  filtros: { seleccion },
+})
+
+const SIMILARES = ['Germany', 'France', 'Portugal']
+const estiloDe = (
+  seleccion: string,
+  etiqueta: string,
+  rasgos: Pick<EstiloJuego, 'ppda' | 'altura_recuperacion' | 'field_tilt' | 'pases'>,
+  similares: string[],
+): Consulta<EstiloJuego> => ({
+  datos: { seleccion_id: 0, seleccion, grupo: 0, etiqueta, partidos: 7, ...rasgos, similares },
+  fuente: fuenteEstilo(seleccion),
+})
+
+const cita = '\n\nDatos: StatsBomb Open Data (Euro 2024).'
+const informeDe = (nombre: string, ppda: string, tilt: string) =>
+  `# Informe de selección: ${nombre}\n\n` +
+  `Datos de ejemplo, sin conexión con la API.\n\n` +
+  `## Cómo jugó\n\n` +
+  `Presionó con un PPDA medio de ${ppda} y dominó el campo rival con un field tilt de ${tilt} %.\n\n` +
+  `| Métrica | Media por partido |\n| --- | --- |\n| PPDA | ${ppda} |\n| Field tilt | ${tilt} % |` +
+  cita
+const rivalDe = (nombre: string) =>
+  `# Preparar rival: ${nombre}\n\n` +
+  `Datos de ejemplo, sin conexión con la API.\n\n` +
+  `## Qué hacer\n\n- Presionar alto en la salida de balón.\n- Vigilar las recuperaciones en campo contrario.` +
+  cita
+
+/** Solo España e Inglaterra: el resto de selecciones enseña el estado vacío. */
+const DATOS_SELECCION: Record<
+  string,
+  { informe: string; rival: string; estilo: Consulta<EstiloJuego> }
+> = {
+  Spain: {
+    informe: informeDe('España', '8,4', '62,1'),
+    rival: rivalDe('España'),
+    estilo: estiloDe(
+      'Spain',
+      'presiona mucho, recupera arriba, domina el campo rival, circula mucho el balón',
+      { ppda: 8.4, altura_recuperacion: 47.2, field_tilt: 62.1, pases: 548 },
+      SIMILARES,
+    ),
+  },
+  England: {
+    informe: informeDe('Inglaterra', '10,9', '54,3'),
+    rival: rivalDe('Inglaterra'),
+    estilo: estiloDe(
+      'England',
+      'domina el campo rival, circula mucho el balón',
+      { ppda: 10.9, altura_recuperacion: 43.8, field_tilt: 54.3, pases: 489 },
+      ['Netherlands', 'Italy'],
+    ),
+  },
+}
+
+export const clienteMock: ClienteApi = {
+  partidos: async () => partidos,
+
+  async partido(id) {
+    const datos = partidos.datos.find((partido) => partido.id === id)
+    if (!datos) throw new Error(`No existe el partido ${id}`)
+    return { datos, fuente: { ...partidos.fuente, filtros: { id } } }
+  },
+
+  async metricas(id) {
+    soloLaFinal(id)
+    return (await import('./datos/metricas.json')).default as unknown as Metricas
+  },
+
+  async redPases(id, seleccion) {
+    soloLaFinal(id)
+    const { default: datos } = await import('./datos/red-pases.json')
+    const redes = datos as unknown as Record<string, Consulta<RedPases>>
+    const red = redes[seleccion]
+    if (!red) throw new Error(`No existe la selección ${seleccion}`)
+    return red
+  },
+
+  replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
+    let parado = false
+    let espera: number | undefined
+    const explicando: number[] = []
+
+    async function reproducir() {
+      soloLaFinal(id)
+      const { explicar } = await respuestas(id)
+      const { default: datos } = await import('./datos/replay.json')
+      const todos = datos as unknown as MensajeReplay[]
+      const inicio = todos.findIndex((mensaje) => mensaje.datos.minuto >= desde)
+      const mensajes = inicio < 0 ? [] : todos.slice(inicio)
+      const segundo = ({ datos }: MensajeReplay) => datos.minuto * 60 + datos.segundo
+
+      let i = 0
+      // La hora a la que toca cada mensaje se cuenta desde el principio: los
+      // temporizadores del navegador no bajan de unos milisegundos y, a mucha
+      // velocidad, esperar evento a evento acumularía retraso.
+      let toca = performance.now()
+      const avanzar = () => {
+        while (!parado && i < mensajes.length) {
+          const mensaje = mensajes[i]!
+          i += 1
+          if (mensaje.evento === 'evento') alEvento(mensaje.datos)
+          else {
+            const alerta = mensaje.datos as Alerta
+            alAlerta(alerta)
+            // Como el Analista proactivo: explica solo la alerta un rato después. La
+            // que el Crítico rechaza no se ofrece sola.
+            if (alerta.tipo !== TIPO_RECHAZADO) {
+              const fuente = { tabla: 'alerta del Observador', filtros: { tipo: alerta.tipo, minuto: alerta.minuto } }
+              const { minuto, segundo, tipo, seleccion } = alerta
+              explicando.push(
+                window.setTimeout(
+                  () =>
+                    !parado &&
+                    alExplicacion?.({
+                      alerta: { minuto, segundo, tipo, seleccion },
+                      respuesta: { ...explicar, fuentes: [fuente], guardada: false },
+                    }),
+                  ESPERA_EXPLICACION * 2,
+                ),
+              )
+            }
+          }
+          // Como `ReplaySource`: entre una parte y la siguiente no se espera.
+          const siguiente = mensajes[i]
+          const salto = siguiente ? segundo(siguiente) - segundo(mensaje) : 0
+          if (salto > 0) toca += (salto * 1000) / velocidad
+          const falta = toca - performance.now()
+          if (salto > 0 && falta > 0) {
+            espera = window.setTimeout(avanzar, falta)
+            return
+          }
+        }
+        if (!parado) alCerrar?.(true)
+      }
+      if (!parado) avanzar()
+    }
+
+    reproducir().catch(() => alCerrar?.(false))
+    return () => {
+      parado = true
+      window.clearTimeout(espera)
+      explicando.forEach((espera) => window.clearTimeout(espera))
+    }
+  },
+
+  async explicar(id, alerta) {
+    const { explicar } = await respuestas(id)
+    // El modelo real tarda: así se ve a la camiseta del Analista trabajando.
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
+    // Como `Analista.explicar`: la fuente es la propia alerta.
+    const fuente = { tabla: 'alerta del Observador', filtros: { tipo: alerta.tipo, minuto: alerta.minuto } }
+    // Un caso rechazado por el Crítico, para ver el sello rojo.
+    if (alerta.tipo === TIPO_RECHAZADO) {
+      return {
+        texto: 'Con el cambio de sistema, el PPDA de la selección bajó a 6,2.',
+        fuentes: [fuente],
+        veredicto: { ok: false, cifras_sin_respaldo: ['6,2'], cifras_respaldadas: [] },
+        verificada: false,
+      }
+    }
+    return { ...explicar, fuentes: [fuente] }
+  },
+
+  async preguntar(id, _pregunta, alProgreso) {
+    const { pregunta } = await respuestas(id)
+    // Como el modelo real, tarda y cuenta lo que hace: se ve al Analista trabajando.
+    const pasos: PasoAnalista[] = [
+      { paso: 'herramienta', herramienta: 'metricas_tramos' },
+      { paso: 'verificando' },
+    ]
+    for (const paso of pasos) {
+      await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
+      alProgreso?.(paso)
+    }
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
+    const fuente = { tabla: 'gold.metrica_tramo', filtros: { partido_id: id } }
+    return { ...pregunta, fuentes: [fuente], guardada: false }
+  },
+
+  async informeSeleccion(seleccion) {
+    await marcasDePrueba('seleccion')
+    return DATOS_SELECCION[seleccion]?.informe ?? ''
+  },
+
+  async prepararRival(seleccion) {
+    await marcasDePrueba('seleccion')
+    return DATOS_SELECCION[seleccion]?.rival ?? ''
+  },
+
+  async estilo(seleccion) {
+    await marcasDePrueba('seleccion')
+    return DATOS_SELECCION[seleccion]?.estilo ?? null
+  },
+
+  async informe(id) {
+    soloLaFinal(id)
+    // Para comprobar «Reintentar»: mientras exista esta marca, el informe falla.
+    // La prueba (captura.mjs) la quita al ver el error; así el reintento acierta.
+    if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'informe') throw new Error('Fallo de prueba')
+    // Para fotografiar el estado de carga: con esta marca el informe no llega nunca.
+    if (sessionStorage.getItem(CARGA_LENTA) === 'informe') await new Promise<never>(() => {})
+    return (await import('./datos/informe.json')).default.markdown
+  },
+}

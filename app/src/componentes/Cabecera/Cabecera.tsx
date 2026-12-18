@@ -1,0 +1,28 @@
+import { ArrowLeftRight } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+
+import estilos from './Cabecera.module.css'
+
+export default function Cabecera() {
+  const enPartido = useLocation().pathname.startsWith('/partido/')
+
+  return (
+    <header className={estilos.cabecera}>
+      <Link to="/" className={estilos.marca}>
+        <img src="/tacticfox-logo-128.png" alt="" width="32" height="32" className={estilos.logo} />
+        <span>
+          Tactic<span className={estilos.fox}>Fox</span>
+        </span>
+      </Link>
+      <nav className={estilos.selector} aria-label="Partido">
+        <span>Euro 2024</span>
+        {enPartido && (
+          <Link to="/" className={estilos.cambiar}>
+            <ArrowLeftRight size={16} aria-hidden="true" />
+            Cambiar partido
+          </Link>
+        )}
+      </nav>
+    </header>
+  )
+}

@@ -1,0 +1,104 @@
+import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
+
+export function clienteHttp(base: string): ClienteApi {
+  const url = (ruta: string) => `${base.replace(/\/$/, '')}/api/partidos${ruta}`
+
+  async function pedir(ruta: string, cuerpo?: unknown): Promise<Response> {
+    const respuesta = await fetch(
+      url(ruta),
+      cuerpo === undefined
+        ? undefined
+        : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cuerpo),
+          },
+    )
+    if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+    return respuesta
+  }
+
+  async function pedirSeleccion(seleccion: string, recurso: string): Promise<Response | null> {
+    const respuesta = await fetch(
+      `${base.replace(/\/$/, '')}/api/selecciones/${encodeURIComponent(seleccion)}/${recurso}`,
+    )
+    if (respuesta.status === 404) return null
+    if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+    return respuesta
+  }
+
+  const json = async <T>(ruta: string, cuerpo?: unknown): Promise<T> =>
+    (await pedir(ruta, cuerpo)).json() as Promise<T>
+
+  return {
+    partidos: () => json(''),
+    partido: (id) => json(`/${id}`),
+    metricas: (id) => json(`/${id}/metricas`),
+    redPases: (id, seleccion) => json(`/${id}/red-pases/${encodeURIComponent(seleccion)}`),
+    replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
+      const flujo = new EventSource(url(`/${id}/replay?velocidad=${velocidad}&desde=${desde}`))
+      const evento = (mensaje: MessageEvent<string>) => alEvento(JSON.parse(mensaje.data))
+      flujo.addEventListener('message', evento)
+      flujo.addEventListener('evento', evento)
+      flujo.addEventListener('alerta', (mensaje: MessageEvent<string>) =>
+        alAlerta(JSON.parse(mensaje.data)),
+      )
+      flujo.addEventListener('explicacion', (mensaje: MessageEvent<string>) =>
+        alExplicacion?.(JSON.parse(mensaje.data)),
+      )
+      // Al cerrarse el flujo, EventSource reconectaría y repetiría el partido.
+      const terminar = (completo: boolean) => {
+        flujo.close()
+        alCerrar?.(completo)
+      }
+      flujo.addEventListener('fin', () => terminar(true))
+      flujo.onerror = () => terminar(false)
+      return () => flujo.close()
+    },
+    explicar: (id, alerta) => json(`/${id}/explicar`, alerta),
+    async preguntar(id, pregunta, alProgreso) {
+      // POST con SSE: EventSource solo hace GET, así que el flujo se lee a mano.
+      const respuesta = await pedir(`/${id}/pregunta/flujo`, { texto: pregunta })
+      if (!respuesta.body) throw new Error('La API no ha devuelto el flujo')
+      for await (const [nombre, datos] of mensajesSse(respuesta.body)) {
+        if (nombre === 'progreso') alProgreso?.(datos as PasoAnalista)
+        else if (nombre === 'respuesta') return datos as Respuesta
+        else if (nombre === 'error') throw new Error('El Analista no está disponible')
+      }
+      throw new Error('El flujo se ha cortado sin respuesta')
+    },
+    informe: async (id) => (await pedir(`/${id}/informe`)).text(),
+    // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
+    informeSeleccion: async (seleccion) =>
+      (await pedirSeleccion(seleccion, 'informe'))?.text() ?? '',
+    prepararRival: async (seleccion) => (await pedirSeleccion(seleccion, 'rival'))?.text() ?? '',
+    estilo: async (seleccion) => (await pedirSeleccion(seleccion, 'estilo'))?.json() ?? null,
+  }
+}
+
+/** Pares (nombre, datos) de un flujo de Server-Sent Events, a medida que llegan. */
+export async function* mensajesSse(
+  cuerpo: ReadableStream<Uint8Array>,
+): AsyncGenerator<[string, unknown]> {
+  const lector = cuerpo.getReader()
+  const decodificador = new TextDecoder()
+  let pendiente = ''
+  for (;;) {
+    const { value, done } = await lector.read()
+    pendiente += decodificador.decode(value, { stream: !done }).replace(/\r\n/g, '\n')
+    let corte = pendiente.indexOf('\n\n')
+    while (corte !== -1) {
+      const bloque = pendiente.slice(0, corte)
+      pendiente = pendiente.slice(corte + 2)
+      let nombre = 'message'
+      const datos: string[] = []
+      for (const linea of bloque.split('\n')) {
+        if (linea.startsWith('event:')) nombre = linea.slice(6).trim()
+        else if (linea.startsWith('data:')) datos.push(linea.slice(5).trimStart())
+      }
+      if (datos.length) yield [nombre, JSON.parse(datos.join('\n'))]
+      corte = pendiente.indexOf('\n\n')
+    }
+    if (done) return
+  }
+}

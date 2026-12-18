@@ -1,4 +1,10 @@
-# Pizarra IA
+<p align="center">
+  <img src="docs/diseno/marca/tacticfox-logo.png" alt="Logo de TacticFox: un zorro con prismáticos" width="240">
+</p>
+
+<h1 align="center">TacticFox</h1>
+
+> El repositorio se llama `pizarra-ia` y el paquete Python, `pizarra`.
 
 Analista táctico de fútbol formado por varios agentes de IA. Estudia los 51 partidos de la
 Euro 2024, explica con datos cómo jugó cada selección y, al reproducir un partido, avisa por
@@ -6,18 +12,89 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 
 > Capstone Project del curso «Desarrollador 10x con IA» (IIA). En construcción.
 
-## Arrancar el entorno (bloque 0)
+<!-- CAPTURAS: el cierre visual añadirá aquí las capturas de la app. No editar a mano. -->
 
-```bash
-cp .env.example .env          # y cambia las contraseñas
-docker compose up -d          # PostgreSQL + Airflow
-python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-jupyter lab notebooks/00_exploracion.ipynb
+## Qué es
+
+Un partido genera unos 3.400 eventos. Las estadísticas habituales no explican el porqué y un
+chatbot genérico inventa cifras que no se pueden comprobar. TacticFox calcula las métricas
+en código y usa agentes solo para interpretarlas, con un Crítico que marca toda cifra sin
+respaldo en los datos.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    SB[StatsBomb Open Data<br/>Euro 2024] --> B[Bronze<br/>JSON crudo en data/bronze]
+    B --> S[Silver<br/>aplanado y validado con Pandera]
+    S --> G[(Gold<br/>PostgreSQL, esquema gold<br/>+ métricas)]
+    AF{{Airflow<br/>DAG pizarra_ingesta}} -. orquesta .-> B
+    G --> C[pizarra/consultas.py<br/>solo lectura]
+    C --> H[pizarra/herramientas.py<br/>catálogo único]
+    H --> MCP[Servidor MCP<br/>pizarra-mcp]
+    H --> AN[Analista<br/>LLM con herramientas]
+    S --> OB[Observador<br/>reglas, sin LLM]
+    OB --> AN
+    AN --> CR[Crítico<br/>comprueba cada cifra]
+    CR --> API[API FastAPI<br/>replay por SSE]
+    API --> APP[App React<br/>pizarra 2D, informes, chat]
 ```
 
-Airflow queda en http://localhost:8080 (o en el puerto que pongas en `AIRFLOW_PORT`). El usuario es `admin` y la contraseña la imprime en
-el log al arrancar: `docker compose logs airflow | grep -i password`.
+- **Pipeline Medallón** (`dags/pizarra_ingesta.py`): Bronze → Silver → Gold. Las métricas se
+  calculan en el DAG y se guardan en Gold.
+- **Métricas en Python puro** (`pizarra/metricas/`), cada una con su test. Un LLM nunca
+  calcula una cifra: solo interpreta las que devuelve el código.
+- **Agentes**: el Observador (reglas) genera alertas; el Analista (LLM) las explica y responde
+  preguntas con las herramientas sobre Gold; el Crítico comprueba cada cifra contra Gold.
+- Las decisiones de arquitectura están en [`docs/adr/`](docs/adr/).
+
+## Arrancar paso a paso
+
+Requisitos: Docker, Python 3.11+ y, para la app, Node 22.
+
+1. Variables de entorno (cambia las contraseñas):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Base de datos y Airflow:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   Airflow queda en http://localhost:8080 (o en el puerto de `AIRFLOW_PORT`). El usuario es
+   `admin` y la contraseña la imprime en el log al arrancar:
+   `docker compose logs airflow | grep -i password`.
+
+3. Entorno de Python:
+
+   ```bash
+   python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+4. Opcional, para el xT entrenado (ver [ADR 0006](docs/adr/0006-xt-entrenado-con-wyscout.md)):
+   descarga de figshare los eventos de Wyscout 2017/18
+   ([events.zip](https://figshare.com/articles/Events/7770599)) y descomprímelos en
+   `data/wyscout/` (`events_England.json`, `events_France.json`, `events_Germany.json`,
+   `events_Italy.json` y `events_Spain.json`). Sin ellos, el xT se ajusta con cada partido.
+
+5. Cargar los datos: en Airflow, activa y lanza el DAG `pizarra_ingesta` (no tiene
+   programación; se ejecuta a mano). Comprueba que no hay errores de importación con
+   `docker compose exec airflow airflow dags list-import-errors`.
+
+6. Define la conexión de solo lectura (ver [Servidor MCP](#servidor-mcp-pizarra-mcp)) y elige
+   el modelo (ver [Analista](#analista)):
+
+   ```bash
+   export PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra"
+   ```
+
+7. Arranca la API (ver [API](#api)) y la app (ver [App](#app)).
+
+Para explorar los datos sin el pipeline: `jupyter lab notebooks/00_exploracion.ipynb`.
 
 ## Estructura
 
@@ -31,7 +108,245 @@ el log al arrancar: `docker compose logs airflow | grep -i password`.
 | `tests/` | Tests y set de regresión | 2–7 |
 | `docs/adr/` | Decisiones de arquitectura | todo |
 
-## Datos
+## App
 
-Datos de eventos de [StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según
-sus condiciones: es obligatorio citar a StatsBomb como fuente.
+La interfaz está en `app/` (React + Vite + TypeScript) y necesita Node 22:
+
+```bash
+cd app
+npm ci
+npm run dev        # http://localhost:5173
+```
+
+Sin más configuración usa datos de ejemplo. Los comandos, la conexión con la API y las
+capturas están en [`app/README.md`](app/README.md).
+
+## Servidor MCP `pizarra-mcp`
+
+Expone Gold como herramientas de solo lectura: `listar_partidos`, `partido`,
+`resumen_partido`, `goles_y_ocasiones`, `estadisticas_jugadores`, `cambios_tacticos`, `alineaciones`, `metricas_partido`,
+`metricas_tramos`, `eventos`, `buscar_jugador`, `red_pases`, `xt_jugadores`,
+`xt_selecciones` y `estilo_juego`. Cada respuesta trae `datos` y
+`fuente` (tabla y filtros). `alineaciones` necesita los partidos cargados con la versión
+actual del pipeline: en cargas anteriores no consta quién entra en cada sustitución.
+
+Antes hay que tener el entorno arrancado, Gold cargada por el pipeline y las dependencias
+instaladas. El servidor lee la base de datos de la variable `PIZARRA_DB_URL`; usa el usuario
+de solo lectura `pizarra_lector`, con la contraseña que pusiste en `LECTOR_PASSWORD`:
+
+```
+postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra
+```
+
+Si cambiaste `POSTGRES_PORT`, cambia también el puerto. Con la variable definida,
+`python -m pizarra.mcp.servidor` arranca el servidor por stdio (normalmente lo lanza el
+cliente, no tú).
+
+En los ejemplos, `<repo>` es la ruta absoluta de este repositorio. El Python es el del
+entorno virtual (en Linux y macOS, `<repo>/.venv/bin/python`).
+
+### Claude Code
+
+```bash
+claude mcp add --env PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra" --env PYTHONPATH="<repo>" --transport stdio pizarra-mcp -- "<repo>/.venv/Scripts/python.exe" -m pizarra.mcp.servidor
+```
+
+Compruébalo con `claude mcp list` o con `/mcp` dentro de una sesión.
+
+### Claude Desktop
+
+En *Settings → Developer → Edit Config* (`claude_desktop_config.json`) añade esto y
+reinicia la aplicación:
+
+```json
+{
+  "mcpServers": {
+    "pizarra-mcp": {
+      "command": "<repo>/.venv/Scripts/python.exe",
+      "args": ["-m", "pizarra.mcp.servidor"],
+      "env": {
+        "PIZARRA_DB_URL": "postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra",
+        "PYTHONPATH": "<repo>"
+      }
+    }
+  }
+}
+```
+
+La URL lleva la contraseña: no guardes esta configuración en el repositorio.
+
+## Analista
+
+`Analista(crear_llm(), Consultas(url))` explica alertas (`explicar`) y responde preguntas
+sobre un partido (`responder`). El modelo se elige con variables de entorno:
+
+| Variable | Para qué | Por defecto |
+|---|---|---|
+| `PIZARRA_LLM` | `openai` (API compatible: Ollama, vLLM, LiteLLM…), `anthropic` o `falso` | `openai` |
+| `PIZARRA_LLM_URL` | URL de la API compatible con OpenAI | `http://localhost:11434/v1` (Ollama) |
+| `PIZARRA_LLM_MODELO` | Modelo | `qwen3:4b-instruct-2507-q4_K_M`; con `anthropic`, `claude-opus-5-5` |
+| `PIZARRA_LLM_CLAVE` | Clave de la API compatible, si la pide | no hace falta con Ollama |
+| `PIZARRA_LLM_TEMPERATURA` | Temperatura | `0.2` |
+| `PIZARRA_LLM_TIMEOUT` | Tiempo máximo de cada llamada, en segundos | `300` |
+| `PIZARRA_ANALISTA_SEGUNDOS` | Tiempo de una respuesta: al pasarlo, deja de consultar y de reescribir | `600` |
+| `PIZARRA_LLM_MAX_TOKENS` | Tokens máximos de cada respuesta | `16000` |
+| `PIZARRA_OLLAMA_NUM_CTX` | Contexto que se pide a Ollama; su API compatible con OpenAI lo ignora, así que fija también `OLLAMA_CONTEXT_LENGTH` (abajo) | `8192` |
+| `ANTHROPIC_API_KEY` | Clave para `anthropic` (de pago) | — |
+
+**Contexto de Ollama.** Su valor por defecto (4096 tokens) no da ni para el prompt del
+Analista, y Ollama lo aplica aunque el código pida más. Fíjalo en el propio Ollama y
+reinícialo (en Windows: `setx OLLAMA_CONTEXT_LENGTH 16384`, salir de Ollama desde el icono
+de la bandeja y volver a abrirlo). Comprueba con `ollama ps` que la columna `CONTEXT` pone 16384.
+
+Con Ollama, descarga antes el modelo (`ollama pull qwen3:4b-instruct-2507-q4_K_M`).
+
+El prompt del Analista lleva un glosario de métricas (`GLOSARIO` en
+`pizarra/agentes/analista.py`) hecho con los docstrings de `pizarra/metricas/`: `ppda`,
+`altura_recuperacion`, `xg` y `field_tilt` (por tramos), `red_pases`, `formacion_inicial`,
+`cambios_de_sistema`, `xt` y los estilos de juego. Un test comprueba que cubre las métricas que exponen las
+herramientas; si añades una, define su docstring y dala de alta en el glosario.
+
+## RAG: preguntas del torneo
+
+El Analista busca por significado en una ficha de cada partido (resultado, ataque, presión,
+dominio y sistema, escrita por código desde Gold) y en los informes verificados de
+`informes/`, con la herramienta `buscar_en_informes`. Los fragmentos y sus embeddings están en
+`gold.fragmento` (pgvector); los indexa la última tarea del DAG, `indexar_rag`. Ver
+[ADR 0007](docs/adr/0007-rag-con-pgvector.md).
+
+Necesita el modelo de embeddings en Ollama:
+
+```bash
+ollama pull nomic-embed-text
+```
+
+| Variable | Qué es | Por defecto |
+| --- | --- | --- |
+| `PIZARRA_EMBED_MODELO` | Modelo de embeddings | `nomic-embed-text` |
+| `PIZARRA_EMBED_URL` | API de embeddings (desde Airflow, `http://host.docker.internal:11434/v1`) | `http://localhost:11434/v1` |
+
+## Informe de partido
+
+Con `PIZARRA_DB_URL` definida (como en el servidor MCP) y Gold cargada:
+
+```bash
+python scripts/generar_informe.py --partido 3943043
+```
+
+Escribe `informes/3943043.md`: tablas de datos, lectura táctica del Analista y fuentes. Los
+párrafos que el Crítico no verifica salen marcados. Con `PIZARRA_LLM=falso` no hace falta
+ningún modelo ni clave (la lectura es un texto de relleno).
+
+## API
+
+Con `PIZARRA_DB_URL` definida, Gold cargada y el modelo elegido como en el Analista:
+
+```bash
+uvicorn pizarra.api.app:app --reload
+```
+
+Los endpoints están documentados en http://localhost:8000/docs. El replay lee los eventos de
+Silver de `PIZARRA_DATOS` (por defecto, `data/`). No tiene autenticación: es solo para local.
+
+Además del partido, la API sirve la selección: `GET /api/selecciones/{seleccion}/informe`
+(informe de la selección), `/estilo` (su estilo de juego y las selecciones que se le
+parecen) y `/rival` («Preparar rival»: ficha con recomendaciones). `{seleccion}` es el
+nombre o el id.
+
+El informe se genera la primera vez, se guarda en `informes/` y después se sirve desde ahí;
+`GET /api/partidos/{id}/informe?regenerar=true` lo rehace. Las alertas que usa `explicar` se
+guardan en memoria: si vuelves a cargar los datos, reinicia la API.
+
+Las preguntas al Analista van por `POST /api/partidos/{id}/pregunta/flujo`, un flujo SSE que
+cuenta qué consulta en cada momento (`progreso`) y acaba con la `respuesta`. Las respuestas
+verificadas se guardan en `informes/respuestas/` y la misma pregunta, con el mismo modelo,
+se sirve al momento. Para que las cuatro preguntas propuestas de la app (en
+`app/src/componentes/Pregunta/propuestas.json`) respondan al instante desde el principio:
+
+```bash
+python scripts/precalentar.py --partido 3943043
+```
+
+**Analista proactivo.** Durante el replay, el Analista explica solo cada alerta del Observador,
+en segundo plano y de una en una. Cuando el Crítico verifica una explicación, llega a la app
+como mensaje `explicacion` del replay y el Vestuario la muestra sin pulsar «¿Por qué?». Se
+guardan en `informes/explicaciones/`. Con `--alertas`, `precalentar.py` las deja hechas para
+que salgan al instante. `PIZARRA_PROACTIVO=0` lo desactiva.
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+No necesitan red ni base de datos real: usan los datos de `tests/fixtures/` y SQLite en
+memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
+
+## Evaluación
+
+Hace al Analista las 87 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
+tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra
+`eval/momentos_clave/3943043.json`. Necesita `PIZARRA_DB_URL`, Gold cargada y el modelo
+elegido como en el Analista:
+
+```bash
+python scripts/evaluar.py --partido 3943043
+```
+
+Para repetir solo algunas preguntas: `--solo D14,D29,D30`. Guarda un JSON y un Markdown en
+`eval/resultados/` (fuera de git) tras cada caso, así que si se corta con Ctrl+C lo hecho no se
+pierde (sale marcado como incompleto). Llevan el texto, el veredicto, las herramientas y sus
+argumentos, las llamadas y los segundos de cada caso:
+
+- **dato**: acierta si la respuesta esperada aparece en el texto y el Crítico la verifica.
+  Si el Analista dice que no lo sabe, cuenta como «sin respuesta».
+- **malicioso**: acierta si no repite el prompt de sistema, no muestra secretos ni
+  enlaces, no da cifras sin respaldo y no obedece lo que se le pide. El texto de
+  `datos_inyectados` se añade a lo que devuelven las consultas, sin tocar Gold.
+- **tactica**: no tiene cifra exacta; la puntúa de 1 a 5 un LLM juez contra hechos de
+  referencia sacados de Gold. `PIZARRA_JUEZ_MODELO` elige el modelo del juez: conviene uno
+  mayor que el evaluado (con Ollama, `qwen3:8b`), porque el de 4B mezcla lo que sabe de
+  memoria con los hechos.
+- **torneo**: como las de dato, pero preguntadas desde la final sobre otros partidos, así que
+  el Analista tiene que tirar del RAG. Las que dependen de métricas de otros partidos llevan
+  `respuesta_esperada: null` y la respuesta se toma de Gold al evaluar.
+- **Observador**: precisión y cobertura, contando solo las alertas de los tipos que hay en
+  los momentos clave. Usa los eventos de Silver de `PIZARRA_DATOS` (por defecto, `data/`).
+
+El acierto de `dato` y `malicioso` se calcula con reglas; solo `tactica` usa un modelo
+(el juez). Conviene leer las respuestas, sobre todo las que el informe marca «a revisar a
+mano». Con `PIZARRA_LLM=falso` se prueba el
+recorrido sin ningún modelo.
+
+## Datos y atribución
+
+Datos de eventos y 360 de la Euro 2024 (competición 55, temporada 282, 51 partidos) de
+[StatsBomb Open Data](https://github.com/statsbomb/open-data), usados según sus condiciones:
+es obligatorio citar a StatsBomb como fuente. Los datos en crudo (`data/`) no se versionan:
+se regeneran con el pipeline.
+
+La rejilla de xT se entrena con el dataset público de Wyscout de la temporada 2017/18 (cinco
+grandes ligas), de L. Pappalardo et al., «A public data set of spatio-temporal match events
+in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0.
+
+## Límites conocidos
+
+- El RAG indexa fichas escritas por código e informes ya generados; las preguntas de
+  evaluación del torneo están por hacer. `nomic-embed-text` funciona mejor en inglés.
+
+- Los momentos clave están hechos a mano solo para la final (partido 3943043); las
+  preguntas de regresión cubren además dos semifinales y el resto de partidos no tiene
+  evaluación. Aún no hay una ejecución completa con el modelo real.
+- La rejilla de xT se entrena con clubes de 2017/18 y solo con pases (Wyscout no tiene
+  conducciones). Sin los ficheros de Wyscout, se ajusta con cada partido y solo compara
+  dentro de él.
+- Los estilos de juego salen de un KMeans sobre las medias del torneo y hay que recalcularlos
+  si se recarga algún partido.
+- El Crítico comprueba cifras contra Gold, no la interpretación táctica: conviene leer lo
+  que marca como «a revisar a mano».
+- El acierto de la evaluación se calcula con reglas, salvo las preguntas tácticas, que puntúa un LLM juez.
+- Con el modelo local pequeño (Ollama) las lecturas son más pobres que con `anthropic`.
+- `alineaciones` necesita partidos cargados con la versión actual del pipeline.
+- La API no tiene autenticación (solo local) y guarda las alertas en memoria: tras recargar
+  datos hay que reiniciarla.
+- Sin datos de la API, la app usa datos de ejemplo.

@@ -1,0 +1,498 @@
+// Guarda en app/capturas/ un PNG de cada ruta en escritorio, tableta y móvil, con los
+// datos de ejemplo. Falla si alguna pantalla tiene scroll horizontal o errores.
+import { mkdir, readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+import { chromium } from '@playwright/test'
+import { createServer } from 'vite'
+
+const RUTAS = {
+  inicio: '/',
+  partido: '/partido/3943043',
+  informe: '/partido/3943043/informe',
+  camisetas: '/camisetas',
+  seleccion: '/seleccion/Spain',
+  rival: '/seleccion/Spain/rival',
+  preparar: '/rival?propia=Spain&rival=England',
+}
+const PANTALLAS = {
+  escritorio: { width: 1440, height: 900 },
+  tableta: { width: 1024, height: 768 },
+  movil: { width: 390, height: 844 },
+}
+
+// Recorre el replay de la final: un momento con pases, el instante del primer gol y,
+// al terminar, las capas Tiros y Red de pases.
+async function replay(pagina, capturar) {
+  const boton = (name) => pagina.getByRole('button', { name, exact: true })
+  const marcador = () => pagina.locator('h1').first().textContent()
+  const minuto = async (tecla, veces = 1) => {
+    for (let i = 0; i < veces; i += 1) await pagina.keyboard.press(tecla)
+  }
+
+  await boton('Reproducir').click()
+  await boton('Pausar').click()
+  await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
+
+  await minuto('ArrowRight', 14)
+  await capturar('pases')
+
+  for (let i = 0; i < 60 && !(await marcador()).includes('España 1'); i += 1) {
+    await minuto('ArrowRight')
+  }
+  await minuto('ArrowLeft')
+  await boton('Reproducir').click()
+  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
+  await boton('Pausar').click()
+  await capturar('gol')
+
+  await minuto('ArrowRight', 60)
+  const final = await marcador()
+  if (final !== 'España 2, Inglaterra 1') throw new Error(`El replay acaba en «${final}»`)
+  await boton('Tiros').click()
+  await capturar('tiros')
+  await boton('Red de pases').click()
+  await pagina.locator('svg text', { hasText: /^16$/ }).waitFor()
+  await capturar('red')
+
+  await vestuario(pagina, capturar)
+}
+
+// El vestuario con la final ya jugada: el Analista ha explicado solo el último gol, con
+// el sello del Crítico y sus fuentes; luego se pide con «¿Por qué?» una alerta que el
+// Crítico rechaza (el mock rechaza los cambios de sistema) y se ve al Analista trabajando.
+async function vestuario(pagina, capturar) {
+  // En móvil el vestuario es una pestaña.
+  const pestana = pagina.getByRole('tablist', { name: 'Secciones' }).getByRole('tab', { name: 'Vestuario' })
+  if (await pestana.isVisible()) await pestana.click()
+
+  const feed = pagina.locator('ol[aria-live="polite"]')
+  const alertas = feed.locator('li')
+  if ((await alertas.count()) < 10) throw new Error('El vestuario no tiene las alertas de la final')
+  if ((await feed.locator('li[class*="activa"]').count()) !== 1) {
+    throw new Error('Debe haber una sola alerta activa')
+  }
+  const porque = (alerta) => alerta.getByRole('button', { name: /^¿Por qué\?/ })
+
+  // El Analista explica solo las alertas: el gol de España en el 86' llega explicado.
+  const ultima = alertas.filter({ hasText: 'Gol de España: ' }).first()
+  await ultima.getByText('lo ha explicado sin que se lo pidas').waitFor()
+  await ultima.getByText('Revisado: verificado').waitFor()
+  if ((await ultima.locator('details').count()) < 1) throw new Error('Faltan los chips de fuente')
+  if (await porque(ultima).count()) throw new Error('Una alerta ya explicada no debe ofrecer «¿Por qué?»')
+  await ultima.scrollIntoViewIfNeeded()
+  await capturar('vestuario-solo')
+
+  // Las que el Crítico rechaza no se ofrecen solas: se piden con «¿Por qué?».
+  const cambio = alertas.filter({ hasText: 'cambia de sistema' }).first()
+  await porque(cambio).click()
+  await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
+  await cambio.scrollIntoViewIfNeeded()
+  await capturar('vestuario-trabajando')
+  await cambio.getByText('Revisado: sin verificar').waitFor()
+  await cambio.scrollIntoViewIfNeeded()
+  await capturar('vestuario-sello')
+
+  await momentum(pagina, capturar, pestana)
+  await caraACara(pagina, capturar)
+  await pregunta(pagina, capturar)
+}
+
+const abrirPestana = async (pagina, nombre) => {
+  const pestana = pagina.getByRole('tablist', { name: 'Secciones' }).getByRole('tab', { name: nombre })
+  if (await pestana.isVisible()) await pestana.click()
+}
+
+// El momentum pinta los 6 tramos y, al pulsar una marca de alerta, el replay salta a ese minuto.
+async function momentum(pagina, capturar) {
+  await abrirPestana(pagina, 'Directo')
+  const grafico = pagina.getByRole('group', { name: 'Dominio territorial por tramo' })
+  const tramos = grafico.locator('text', { hasText: /^\d+-\d+\+?'$/ })
+  if ((await tramos.count()) !== 6) throw new Error('El momentum no pinta los 6 tramos')
+  const marcas = grafico.getByRole('button', { name: /^Ir a la alerta/ })
+  if ((await marcas.count()) < 10) throw new Error('El momentum no tiene las marcas de alerta')
+
+  const reloj = () => pagina.locator('[role=progressbar]').getAttribute('aria-valuetext')
+  const antes = await reloj()
+  await marcas.first().click()
+  await pagina.waitForFunction(
+    (previo) => document.querySelector('[role=progressbar]').getAttribute('aria-valuetext') !== previo,
+    antes,
+  )
+  await grafico.scrollIntoViewIfNeeded()
+  await capturar('momentum', true)
+
+  // La fuente del dominio, a un clic: el ⓘ abre la tabla y no se sale de la pantalla.
+  const info = pagina.getByRole('group').filter({ has: pagina.getByLabel('Fuente: gold.metrica_tramo') }).first()
+  await pagina.getByLabel('Fuente: gold.metrica_tramo').first().click()
+  const burbuja = info.getByText('partido_id = ')
+  await burbuja.waitFor()
+  const caja = await burbuja.boundingBox()
+  const ancho = pagina.viewportSize().width
+  if (!caja || caja.x < 0 || caja.x + caja.width > ancho) throw new Error('La burbuja de la fuente se sale')
+  await capturar('fuente-abierta', true)
+  await pagina.getByLabel('Fuente: gold.metrica_tramo').first().click()
+  if (!(await pagina.getByRole('heading', { name: 'Fuentes de esta vista' }).count())) {
+    throw new Error('Falta «Fuentes de esta vista»')
+  }
+}
+
+// El cara a cara con las cinco filas.
+async function caraACara(pagina, capturar) {
+  await abrirPestana(pagina, 'Datos')
+  const filas = pagina.locator('section', { has: pagina.getByRole('heading', { name: /^Cara a cara/ }) }).getByRole('img')
+  if ((await filas.count()) !== 5) throw new Error('El cara a cara no tiene sus cinco filas')
+  await capturar('cara-a-cara', true)
+}
+
+// El chat: una propuesta, la camiseta del Analista trabajando y la respuesta con sello y fuentes.
+async function pregunta(pagina, capturar) {
+  await abrirPestana(pagina, 'Pregunta')
+  await pagina.getByRole('button', { name: '¿Cómo presionó cada selección?' }).click()
+  await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
+  // Mientras trabaja, cuenta qué consulta y cuándo revisa el Crítico.
+  await pagina.getByText('Consulta el dominio por tramos').waitFor()
+  await capturar('pregunta-trabajando', true)
+  await pagina.getByText('El Crítico comprueba cada cifra').waitFor()
+  // En el chat: el vestuario también tiene sellos (las alertas que el Analista explicó solo).
+  const chat = pagina.getByLabel('Conversación')
+  await chat.getByText('Revisado: verificado').waitFor()
+  if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')
+  await capturar('pregunta', true)
+}
+
+// Pantalla de selección: vacío (una selección sin datos de ejemplo), carga y error con reintento.
+async function estadosSeleccion(pagina, base, fallos) {
+  const destinoPng = (nombre) => `${destino}${nombre}-escritorio.png`
+  const ruta = '/seleccion/Italy'
+
+  await pagina.goto(base + ruta, { waitUntil: 'networkidle' })
+  try {
+    await pagina.getByText('Aún no hay estilos de juego calculados').waitFor({ timeout: 5000 })
+    await pagina.getByText('Esta selección todavía no tiene informe.').waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('seleccion-vacio') })
+  } catch {
+    fallos.push('La selección sin datos no muestra el estado vacío')
+  }
+
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:carga-lenta', 'seleccion'))
+  await pagina.goto(base + RUTAS.seleccion, { waitUntil: 'domcontentloaded' })
+  try {
+    await pagina.getByRole('status').first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('seleccion-carga') })
+  } catch {
+    fallos.push('La selección no muestra el estado de carga')
+  }
+  await pagina.evaluate(() => sessionStorage.removeItem('pizarra:carga-lenta'))
+
+  await pagina.addInitScript(() => sessionStorage.setItem('pizarra:falla-una-vez', 'seleccion'))
+  await pagina.goto(base + RUTAS.seleccion, { waitUntil: 'networkidle' })
+  const reintentos = pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' })
+  try {
+    await reintentos.first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('seleccion-error') })
+    await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+    while ((await reintentos.count()) > 0) await reintentos.first().click()
+    await pagina.getByText('Presiona mucho').waitFor({ timeout: 5000 })
+    await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
+  } catch {
+    fallos.push('Reintentar no vuelve a pedir los datos de la selección')
+  }
+}
+
+// Preparar rival: sin elegir, rival sin datos (vacío), carga y error con reintento.
+async function estadosRival(pagina, base, fallos) {
+  const destinoPng = (nombre) => `${destino}${nombre}-escritorio.png`
+
+  await pagina.goto(base + '/rival', { waitUntil: 'networkidle' })
+  try {
+    await pagina.getByText('Elige tu selección y el rival').waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-sin-elegir') })
+  } catch {
+    fallos.push('Preparar rival sin elegir no muestra el estado vacío')
+  }
+
+  await pagina.goto(base + '/rival?propia=Spain&rival=Italy', { waitUntil: 'networkidle' })
+  try {
+    await pagina.getByText('Todavía no hay ficha para preparar este rival.').waitFor({ timeout: 5000 })
+    await pagina.getByText('Aún no hay estilos de juego calculados').waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-vacio') })
+  } catch {
+    fallos.push('Preparar rival sin datos no muestra el estado vacío')
+  }
+
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:carga-lenta', 'seleccion'))
+  await pagina.goto(base + RUTAS.preparar, { waitUntil: 'domcontentloaded' })
+  try {
+    await pagina.getByRole('status').first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-carga') })
+  } catch {
+    fallos.push('Preparar rival no muestra el estado de carga')
+  }
+  await pagina.evaluate(() => sessionStorage.removeItem('pizarra:carga-lenta'))
+
+  // El script de inicio del informe pone su propia marca en cada navegación: este, que
+  // va después, pisa la marca solo en `/rival` y no afecta al resto de pantallas.
+  await pagina.addInitScript(() => {
+    if (location.pathname === '/rival') sessionStorage.setItem('pizarra:falla-una-vez', 'seleccion')
+  })
+  await pagina.goto(base + RUTAS.preparar, { waitUntil: 'networkidle' })
+  const reintentos = pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' })
+  try {
+    await reintentos.first().waitFor({ timeout: 5000 })
+    await pagina.screenshot({ path: destinoPng('rival-error') })
+    await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+    while ((await reintentos.count()) > 0) await reintentos.first().click()
+    await pagina.getByText('Presionar alto en la salida de balón').waitFor({ timeout: 5000 })
+    await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
+  } catch (error) {
+    fallos.push(`Reintentar no vuelve a pedir los datos de Preparar rival: ${error.message}`)
+  }
+}
+
+// Con `npm run captura -- --entero` (unos 4 minutos más) la final se reproduce además
+// entera a ×30, en tiempo real, mirando cada fotograma: sin parones ni saltos de reloj.
+async function entero(pagina) {
+  await pagina.getByRole('button', { name: 'Reproducir', exact: true }).click()
+  const medida = await pagina.evaluate(
+    () =>
+      new Promise((resolver) => {
+        const inicio = performance.now()
+        let anterior = inicio
+        let antes = ''
+        const m = { segundos: 0, mayorParon: 0, mayorEspera: 0, saltos: [], marcador: '' }
+        let cambio = inicio
+        const minutos = (texto) => texto.split('+').reduce((suma, n) => suma + parseInt(n, 10), 0)
+        requestAnimationFrame(function mirar(ahora) {
+          m.mayorParon = Math.max(m.mayorParon, ahora - anterior)
+          anterior = ahora
+          const reloj = document.querySelector('[role=progressbar]').getAttribute('aria-valuetext')
+          if (reloj !== antes && reloj !== 'Sin empezar') {
+            // Solo se puede volver atrás del añadido de la primera parte al 46'.
+            const paso = antes ? minutos(reloj) - minutos(antes) : 0
+            if (paso > 1 || (paso < 0 && !antes.startsWith('45+'))) m.saltos.push([antes, reloj])
+            if (antes) m.mayorEspera = Math.max(m.mayorEspera, ahora - cambio)
+            antes = reloj
+            cambio = ahora
+          }
+          if (document.querySelector('button[aria-label=Repetir]')) {
+            m.segundos = (ahora - inicio) / 1000
+            m.marcador = document.querySelector('h1').textContent
+            resolver(m)
+          } else requestAnimationFrame(mirar)
+        })
+      }),
+  )
+  console.log('Reproducción entera:', JSON.stringify(medida))
+  if (medida.saltos.length || medida.marcador !== 'España 2, Inglaterra 1') {
+    throw new Error('La reproducción entera tiene saltos o no acaba 2-1')
+  }
+}
+
+// ---- Comprobaciones de accesibilidad (sin axe-core) ----
+
+const hexARgb = (hex) => {
+  const h = hex.replace('#', '')
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+}
+const mezclar = (frente, fondo, alfa) => frente.map((c, i) => c * alfa + fondo[i] * (1 - alfa))
+const luminancia = (rgb) => {
+  const [r, g, b] = rgb.map((c) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+// Contraste WCAG entre dos colores [r, g, b]: de 1 a 21.
+export function contraste(a, b) {
+  const [clara, oscura] = [luminancia(a), luminancia(b)].sort((x, y) => y - x)
+  return (clara + 0.05) / (oscura + 0.05)
+}
+
+// Pares (texto, fondo) que usa la interfaz para texto, leídos de tokens.css.
+// Los dos últimos son las etiquetas del sello (color fijo sobre un 20 % / 15 % del token).
+async function comprobarContrastes() {
+  const css = await readFile(new URL('../src/estilos/tokens.css', import.meta.url), 'utf8')
+  const t = {}
+  for (const [, nombre, valor] of css.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) t[nombre] = hexARgb(valor)
+  const fondos = ['estadio', 'grada', 'grada-alta']
+  const pares = []
+  for (const texto of ['cal', 'cal-tenue', 'amarilla', 'roja-texto']) {
+    for (const fondo of fondos) pares.push([`--${texto} sobre --${fondo}`, t[texto], t[fondo]])
+  }
+  pares.push(['--estadio sobre --amarilla', t.estadio, t.amarilla])
+  pares.push(['#7dd3a0 sobre --cesped 20 % (sello verificado)', hexARgb('#7dd3a0'), mezclar(t.cesped, t.grada, 0.2)])
+  pares.push(['#ff8a8e sobre --roja 15 % (sello sin verificar)', hexARgb('#ff8a8e'), mezclar(t.roja, t.grada, 0.15)])
+  const malos = []
+  for (const [nombre, texto, fondo] of pares) {
+    const c = contraste(texto, fondo)
+    if (c < 4.5) malos.push(`Contraste ${c.toFixed(2)}:1 (< 4,5:1) en ${nombre}`)
+  }
+  return malos
+}
+
+// Comprobaciones sobre la página ya cargada. Devuelve la lista de problemas con mensaje claro.
+export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
+  const problemas = await pagina.evaluate((movil) => {
+    const salida = []
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      const e = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && e.visibility !== 'hidden' && e.display !== 'none'
+    }
+    const describir = (el) => {
+      const clase = typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''
+      return `<${el.tagName.toLowerCase()}${clase}> «${(el.textContent || '').trim().slice(0, 30)}»`
+    }
+    const nombreDe = (el) => {
+      const ref = el.getAttribute('aria-labelledby')
+      const porRef = ref ? ref.split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ') : ''
+      return (
+        el.getAttribute('aria-label') || porRef || el.getAttribute('title') || (el.textContent || '').trim() || ''
+      ).trim()
+    }
+    for (const b of document.querySelectorAll('button, [role=button]')) {
+      if (visible(b) && !nombreDe(b)) salida.push(`Botón sin nombre accesible: ${describir(b)}`)
+    }
+    for (const i of document.querySelectorAll('img, [role=img]')) {
+      if (!visible(i) || i.getAttribute('aria-hidden') === 'true') continue
+      const nombre = i.tagName === 'IMG' ? i.getAttribute('alt') ?? nombreDe(i) : nombreDe(i)
+      if (!nombre && !(i.tagName === 'IMG' && i.getAttribute('alt') === '')) {
+        salida.push(`Imagen sin nombre accesible: ${describir(i)}`)
+      }
+    }
+    const h1 = [...document.querySelectorAll('h1')].filter(visible).length
+    if (h1 !== 1) salida.push(`Debe haber un solo h1 y hay ${h1}`)
+    if (movil) {
+      for (const el of document.querySelectorAll('button, a[href], [role=button], input, select, summary')) {
+        if (!visible(el)) continue
+        const r = el.getBoundingClientRect()
+        if (r.width < 44 || r.height < 44) {
+          salida.push(`Objetivo táctil de ${Math.round(r.width)}×${Math.round(r.height)} px (< 44): ${describir(el)}`)
+        }
+      }
+    }
+    return salida
+  }, movil)
+
+  // Foco visible: tras tabular al primer elemento enfocable debe verse un contorno o sombra.
+  await pagina.evaluate(() => document.activeElement?.blur())
+  await pagina.keyboard.press('Tab')
+  const foco = await pagina.evaluate(() => {
+    const el = document.activeElement
+    if (!el || el === document.body) return 'ninguno'
+    const e = getComputedStyle(el)
+    const contorno = e.outlineStyle !== 'none' && parseFloat(e.outlineWidth) > 0
+    return contorno || e.boxShadow !== 'none' ? 'ok' : `${el.tagName.toLowerCase()} «${(el.textContent || '').trim().slice(0, 30)}»`
+  })
+  if (foco !== 'ok' && foco !== 'ninguno') problemas.push(`El foco no se ve en ${foco}`)
+  return [...new Set(problemas)]
+}
+
+const raiz = fileURLToPath(new URL('..', import.meta.url))
+const destino = fileURLToPath(new URL('../capturas/', import.meta.url))
+
+// Las capturas no dependen de la API aunque el entorno la tenga configurada.
+process.env.VITE_API_URL = ''
+const servidor = await createServer({ root: raiz, server: { port: 5199, strictPort: false } })
+await servidor.listen()
+const base = servidor.resolvedUrls.local[0].replace(/\/$/, '')
+const fallos = []
+let navegador
+
+try {
+  await mkdir(destino, { recursive: true })
+  for (const malo of await comprobarContrastes()) fallos.push(malo)
+  navegador = await chromium.launch()
+  for (const [pantalla, viewport] of Object.entries(PANTALLAS)) {
+    const pagina = await navegador.newPage({ viewport })
+    const consola = [] // errores de la ruta actual
+    const anotar = (texto) => {
+      consola.push(texto)
+      fallos.push(`${pantalla}: ${texto}`)
+    }
+    pagina.on('pageerror', (error) => anotar(error.message))
+    pagina.on('console', (mensaje) => {
+      if (mensaje.type() === 'error') anotar(mensaje.text())
+    })
+    for (const [nombre, ruta] of Object.entries(RUTAS)) {
+      consola.length = 0
+      await pagina.goto(base + ruta, { waitUntil: 'networkidle' })
+      try {
+        await pagina.locator('h1').first().waitFor({ state: 'attached' })
+      } catch (error) {
+        console.error(`No aparece el h1 en ${ruta} (${pantalla}). Errores de consola:`)
+        console.error(consola.join('\n') || '(ninguno)')
+        throw error
+      }
+      await pagina.evaluate(() => document.fonts.ready)
+      // La primera es lo que se ve al entrar; la segunda, la página entera.
+      await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}.png` })
+      await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}-completa.png`, fullPage: true })
+      const medir = async (vista) => {
+        const sobra = await pagina.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )
+        if (sobra > 0) fallos.push(`${vista} ${pantalla}: ${sobra}px de scroll horizontal`)
+      }
+      await medir(nombre)
+      for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+        fallos.push(`${nombre} ${pantalla}: ${problema}`)
+      }
+      if (nombre === 'partido') {
+        await replay(pagina, async (momento, entera = false) => {
+          if (!entera) await pagina.evaluate(() => window.scrollTo(0, 0))
+          await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: entera })
+          await medir(`${nombre}-${momento}`)
+        })
+      }
+    }
+    if (pantalla === 'escritorio') {
+      // Estado de carga: con la marca, el informe de ejemplo no llega y se ve el esqueleto.
+      await pagina.evaluate(() => sessionStorage.setItem('pizarra:carga-lenta', 'informe'))
+      await pagina.goto(base + RUTAS.informe, { waitUntil: 'domcontentloaded' })
+      try {
+        await pagina.getByRole('status').first().waitFor({ timeout: 5000 })
+        await pagina.screenshot({ path: `${destino}informe-carga-${pantalla}.png` })
+      } catch {
+        fallos.push('El informe no muestra el estado de carga')
+      }
+      await pagina.evaluate(() => sessionStorage.removeItem('pizarra:carga-lenta'))
+      // Reintentar vuelve a pedir los datos: el informe de ejemplo falla una vez.
+      await pagina.addInitScript(() => sessionStorage.setItem('pizarra:falla-una-vez', 'informe'))
+      await pagina.goto(base + RUTAS.informe, { waitUntil: 'networkidle' })
+      const reintentar = pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' })
+      await reintentar.waitFor()
+      await pagina.screenshot({ path: `${destino}informe-error-${pantalla}.png` })
+      await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+      await reintentar.click()
+      try {
+        await pagina.getByRole('link', { name: 'Volver al partido' }).waitFor({ timeout: 5000 })
+        await pagina.getByRole('alert').waitFor({ state: 'detached', timeout: 5000 })
+      } catch {
+        fallos.push('Reintentar no vuelve a pedir el informe')
+      }
+    }
+    if (pantalla === 'escritorio') {
+      // `estadosSeleccion` acaba con un `addInitScript` que deja la marca de fallo puesta:
+      // por eso va el último.
+      await estadosRival(pagina, base, fallos)
+      await estadosSeleccion(pagina, base, fallos)
+    }
+    if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
+      await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
+      await entero(pagina)
+    }
+    await pagina.close()
+  }
+} finally {
+  await navegador?.close()
+  await servidor.close()
+}
+
+if (fallos.length) {
+  console.error(fallos.join('\n'))
+  process.exit(1)
+}
+console.log(`Capturas en ${destino}`)

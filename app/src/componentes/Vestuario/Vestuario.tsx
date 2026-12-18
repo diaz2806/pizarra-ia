@@ -1,0 +1,144 @@
+import { useState } from 'react'
+
+import { api, type Respuesta } from '../../api'
+import { minutoDeJuego } from '../../replay/juego'
+import { claveDeAlerta, type AlertaDelReplay, type Replay } from '../../replay/useReplay'
+import Camiseta from '../Camiseta/Camiseta'
+import ChipFuente from '../ChipFuente/ChipFuente'
+import Sello from './Sello'
+import { tituloAlerta } from './titulo'
+import estilos from './Vestuario.module.css'
+
+type Explicacion =
+  | { estado: 'trabajando' }
+  | { estado: 'error' }
+  | { estado: 'lista'; respuesta: Respuesta; sola?: boolean }
+
+/**
+ * El Analista explica solo las alertas (llegan por el replay); «¿Por qué?» lo pide
+ * para las que aún no tienen explicación, de una en una.
+ */
+const clave = (alerta: AlertaDelReplay) =>
+  `${alerta.periodo}-${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
+
+/** Alertas del Observador, de más nueva a más vieja, con la explicación y el sello. */
+export default function Vestuario({
+  partidoId,
+  replay,
+  className = '',
+}: {
+  partidoId: number
+  replay: Replay
+  /** Colocación en la página (rejilla y pestañas del móvil). */
+  className?: string
+}) {
+  const [explicaciones, setExplicaciones] = useState<Record<string, Explicacion>>({})
+  const alertas = replay.alertas
+  const ocupado = Object.values(explicaciones).some((e) => e.estado === 'trabajando')
+
+  async function explicar(alerta: AlertaDelReplay) {
+    if (ocupado) return
+    const id = clave(alerta)
+    setExplicaciones((previas) => ({ ...previas, [id]: { estado: 'trabajando' } }))
+    // Se envía la alerta tal cual la emitió la API, sin lo que añade el replay.
+    const { t: _t, periodo: _periodo, ...pedida } = alerta
+    let nueva: Explicacion
+    try {
+      nueva = { estado: 'lista', respuesta: await api.explicar(partidoId, pedida) }
+    } catch {
+      nueva = { estado: 'error' }
+    }
+    setExplicaciones((previas) => ({ ...previas, [id]: nueva }))
+  }
+
+  return (
+    <aside className={`${className} ${estilos.vestuario}`} aria-label="Vestuario">
+      <div className="con-fuente">
+        <h2>
+          Vestuario
+          <span className="sub">
+            {alertas.length === 1 ? '1 alerta' : `${alertas.length} alertas`}
+          </span>
+        </h2>
+        <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: partidoId } }} />
+      </div>
+
+      <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
+        {alertas
+          .map((alerta, i) => ({ alerta, activa: i === alertas.length - 1 }))
+          .reverse()
+          .map(({ alerta, activa }) => {
+            const id = clave(alerta)
+            const sola = replay.explicaciones[claveDeAlerta(alerta)]
+            const explicacion: Explicacion | undefined =
+              explicaciones[id] ?? (sola && { estado: 'lista', respuesta: sola, sola: true })
+            const titulo = tituloAlerta(alerta)
+            return (
+              <li key={id} className={`${estilos.alerta} ${activa ? estilos.activa : ''}`}>
+                <div className={estilos.cab}>
+                  <span className={estilos.tarjeta} aria-hidden="true" />
+                  <span className={estilos.minuto}>{minutoDeJuego(alerta)}</span>
+                  <div className={estilos.texto}>
+                    <h3>{titulo}</h3>
+                    <p className={estilos.firma}>
+                      <span aria-hidden="true">
+                        <Camiseta agente="observador" tamano={20} />
+                      </span>
+                      Observador
+                    </p>
+                  </div>
+                  {(!explicacion || explicacion.estado === 'error') && (
+                    <button
+                      type="button"
+                      className={estilos.porque}
+                      aria-disabled={ocupado}
+                      aria-label={`¿Por qué? Explicar la alerta del ${minutoDeJuego(alerta)}`}
+                      onClick={() => explicar(alerta)}
+                    >
+                      {explicacion ? 'Reintentar' : '¿Por qué?'}
+                    </button>
+                  )}
+                </div>
+
+                {explicacion?.estado === 'trabajando' && (
+                  <p className={estilos.escribiendo}>
+                    <Camiseta agente="analista" estado="trabajando" />
+                    El Analista está mirando la jugada…
+                  </p>
+                )}
+                {explicacion?.estado === 'error' && (
+                  <p className={estilos.fallo}>
+                    No se ha podido obtener la explicación. Vuelve a intentarlo en unos segundos.
+                  </p>
+                )}
+                {explicacion?.estado === 'lista' && (
+                  <div className={estilos.explicacion}>
+                    <p className={estilos.quien}>
+                      <Camiseta
+                        agente="analista"
+                        estado={explicacion.respuesta.verificada ? 'contento' : 'duda'}
+                      />
+                      Analista
+                      {explicacion.sola && (
+                        <span className={estilos.sola}>· lo ha explicado sin que se lo pidas</span>
+                      )}
+                    </p>
+                    <p className={estilos.lectura}>{explicacion.respuesta.texto}</p>
+                    <Sello respuesta={explicacion.respuesta} />
+                  </div>
+                )}
+              </li>
+            )
+          })}
+      </ol>
+
+      {alertas.length === 0 && (
+        <p className={estilos.vacio}>
+          {replay.estado === 'sin-empezar'
+            ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
+            : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
+        </p>
+      )}
+    </aside>
+  )
+}

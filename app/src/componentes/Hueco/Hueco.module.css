@@ -1,0 +1,62 @@
+.hueco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-sm);
+  min-height: 120px;
+  margin-top: var(--espacio-md);
+  padding: var(--espacio-lg);
+  border: 1px dashed var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  text-align: center;
+}
+
+.texto,
+.detalle {
+  margin: 0;
+}
+
+.detalle {
+  max-width: 48ch;
+  font-size: var(--texto-xs);
+}
+
+.error {
+  border-style: solid;
+}
+
+.esqueleto {
+  width: min(240px, 70%);
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--linea) 25%, transparent 50%, var(--linea) 75%) 0 0 / 200% 100%;
+  animation: brillo 1.4s linear infinite;
+}
+
+@keyframes brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Sin animación el esqueleto queda como una barra fija. */
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto {
+    animation: none;
+    background: var(--linea);
+  }
+}
+
+.reintentar {
+  min-height: 44px;
+  padding: var(--espacio-sm) var(--espacio-xl);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--grada-alta);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

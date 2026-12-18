@@ -1,0 +1,142 @@
+.marcador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+}
+
+.equipo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 24px;
+  border-left: 4px solid transparent;
+}
+
+.visitante {
+  flex-direction: row-reverse;
+  text-align: right;
+  border-left: 0;
+  border-right: 4px solid transparent;
+}
+
+.sigla {
+  display: block;
+  font: 700 40px/1 var(--cond);
+}
+
+.equipo > div {
+  min-width: 0;
+}
+
+.nombre {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--cal-tenue);
+  font-size: 14px;
+}
+
+.centro {
+  padding: 10px 36px;
+  text-align: center;
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  font: 700 64px/1 var(--cond);
+}
+
+.guion {
+  color: var(--cal-tenue);
+  font-size: 40px;
+}
+
+.pie {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.contexto {
+  color: var(--cal-tenue);
+  font-size: 14px;
+}
+
+.reloj {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 600 20px var(--cond);
+}
+
+.vivo {
+  width: 8px;
+  height: 8px;
+  background: var(--amarilla);
+  border-radius: 50%;
+  animation: late 1.4s ease-in-out infinite;
+}
+
+@keyframes late {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.giro {
+  animation: giro 0.5s ease-out;
+}
+
+@keyframes giro {
+  from {
+    transform: rotateX(90deg);
+    color: var(--amarilla);
+  }
+}
+
+.goleadores {
+  padding: 0;
+  list-style: none;
+  color: var(--cal-tenue);
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .marcador {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .equipo {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .sigla {
+    font-size: 28px;
+  }
+
+  .nombre,
+  .goleadores,
+  .contexto {
+    display: none;
+  }
+
+  .centro {
+    padding: 8px;
+  }
+
+  .resultado {
+    gap: 10px;
+    font-size: 40px;
+  }
+}
