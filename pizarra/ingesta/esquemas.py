@@ -81,3 +81,31 @@ ESQUEMA_TACTICA = pa.DataFrameSchema(
     coerce=True,
     unique=["evento_id", "jugador_id"],
 )
+
+
+# Eventos de Wyscout ya pasados al campo de StatsBomb, para entrenar la rejilla de xT.
+ESQUEMA_WYSCOUT = pa.DataFrameSchema(
+    {
+        "tipo": pa.Column(str, pa.Check.isin(["Pass", "Shot"])),
+        "x": pa.Column(float, pa.Check.in_range(0, 120)),
+        "y": pa.Column(float, pa.Check.in_range(0, 80)),
+        "fin_x": pa.Column(float, pa.Check.in_range(0, 120), nullable=True),
+        "fin_y": pa.Column(float, pa.Check.in_range(0, 80), nullable=True),
+        "pass_outcome": pa.Column(object, pa.Check.isin(["Incomplete"]), nullable=True),
+        "shot_outcome": pa.Column(object, pa.Check.isin(["Goal"]), nullable=True),
+    },
+    checks=[
+        pa.Check(
+            lambda e: (e["tipo"] != "Pass") | (e["fin_x"].notna() & e["fin_y"].notna()),
+            ignore_na=False,
+            error="un pase necesita posición de fin",
+        ),
+        pa.Check(
+            lambda e: (e["tipo"] != "Shot") | e["pass_outcome"].isna(),
+            ignore_na=False,
+            error="un tiro no tiene resultado de pase",
+        ),
+    ],
+    coerce=True,
+    strict=True,
+)
