@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from pizarra.ingesta.esquemas import ESQUEMA_WYSCOUT
 from pizarra.metricas.xt import rejilla_de_lotes
 
 LIGAS = ("England", "France", "Germany", "Italy", "Spain")
@@ -35,6 +36,10 @@ TAG_PRECISO = 1801
 LARGO, ANCHO = 120.0, 80.0
 
 registro = logging.getLogger(__name__)
+
+
+def _en_campo(posicion):
+    return 0 <= posicion.get("x", -1) <= 100 and 0 <= posicion.get("y", -1) <= 100
 
 
 def _punto(posicion):
@@ -46,13 +51,20 @@ def eventos_wyscout(registros):
 
     Devuelve `tipo` (Pass o Shot), `x`, `y`, `fin_x`, `fin_y`, `pass_outcome`
     (nulo si el pase llegó, "Incomplete" si no) y `shot_outcome` ("Goal" o nulo).
-    Un pase sin posición de fin queda fuera.
+    Un pase sin posición de fin queda fuera, y también el evento con alguna posición
+    fuera del campo (Wyscout da porcentajes de 0 a 100): se cuenta en el log. El
+    resultado se valida con `ESQUEMA_WYSCOUT`.
     """
     filas = []
+    fuera = 0
     for evento in registros:
         tipo = evento.get("eventName")
         posiciones = evento.get("positions") or []
         if tipo not in ("Pass", "Shot") or not posiciones:
+            continue
+        usadas = posiciones[:2] if tipo == "Pass" else posiciones[:1]
+        if not all(_en_campo(posicion) for posicion in usadas):
+            fuera += 1
             continue
         etiquetas = {tag.get("id") for tag in evento.get("tags") or []}
         x, y = _punto(posiciones[0])
@@ -83,10 +95,13 @@ def eventos_wyscout(registros):
                     "shot_outcome": "Goal" if TAG_GOL in etiquetas else None,
                 }
             )
-    return pd.DataFrame(
+    if fuera:
+        registro.warning("xT: %d eventos de Wyscout con posiciones fuera del campo", fuera)
+    eventos = pd.DataFrame(
         filas,
         columns=["tipo", "x", "y", "fin_x", "fin_y", "pass_outcome", "shot_outcome"],
     )
+    return ESQUEMA_WYSCOUT.validate(eventos)
 
 
 def ficheros(carpeta, ligas=LIGAS):

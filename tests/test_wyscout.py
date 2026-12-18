@@ -57,6 +57,34 @@ def test_sin_todas_las_ligas_no_entrena(tmp_path):
     assert ficheros(tmp_path) == []
 
 
+def test_descarta_posiciones_fuera_del_campo():
+    raros = [pase(50, 50, 101, 50), tiro(-1, 50, gol=False), pase(50, 50, 100, 100)]
+
+    eventos = eventos_wyscout(raros)
+
+    assert len(eventos) == 1
+    assert (eventos.iloc[0]["fin_x"], eventos.iloc[0]["fin_y"]) == (120, 80)
+
+
+def test_sin_eventos_utiles_devuelve_una_tabla_vacia_valida():
+    eventos = eventos_wyscout([{"eventName": "Duel", "positions": [{"x": 1, "y": 1}]}])
+
+    assert eventos.empty
+    assert list(eventos.columns) == [
+        "tipo", "x", "y", "fin_x", "fin_y", "pass_outcome", "shot_outcome"
+    ]
+
+
+def test_el_esquema_rechaza_un_pase_sin_fin():
+    import pandera.errors
+
+    from pizarra.ingesta.esquemas import ESQUEMA_WYSCOUT
+
+    malo = eventos_wyscout(LIGA[:1]).assign(fin_x=None)
+    with pytest.raises(pandera.errors.SchemaError):
+        ESQUEMA_WYSCOUT.validate(malo)
+
+
 @pytest.fixture
 def carpeta(tmp_path):
     for liga in LIGAS:
