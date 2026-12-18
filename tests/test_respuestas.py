@@ -62,3 +62,24 @@ def test_precalentar_no_repite_lo_guardado(tmp_path, monkeypatch):
     assert precalentar(7, analista, guardadas, ["¿Una?", "Dos"], escribir=lambda _: None) == 1
     assert precalentar(7, analista, guardadas, ["¿Una?", "Dos"], escribir=lambda _: None) == 1
     assert analista.preguntas == ["¿Una?", "Dos", "Dos"]
+
+
+def test_precalentar_alertas_no_repite_lo_guardado(tmp_path, monkeypatch):
+    from pizarra.api import proactivo
+
+    monkeypatch.setattr("dataclasses.asdict", vars)
+    alerta = SimpleNamespace(minuto=46, segundo=9, tipo="gol", seleccion="Spain")
+
+    class Analista:
+        modelo = "m"
+        veces = 0
+
+        def explicar(self, alerta, partido_id):
+            Analista.veces += 1
+            return SimpleNamespace(texto="Gol de España.", verificada=True, modelo="m")
+
+    explicadas = Respuestas(tmp_path)
+    for _ in range(2):
+        hechas = proactivo.precalentar_alertas(7, Analista(), explicadas, [alerta], lambda _: None)
+        assert hechas == 1
+    assert Analista.veces == 1

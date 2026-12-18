@@ -2,16 +2,22 @@ import { useState } from 'react'
 
 import { api, type Respuesta } from '../../api'
 import { minutoDeJuego } from '../../replay/juego'
-import type { AlertaDelReplay, Replay } from '../../replay/useReplay'
+import { claveDeAlerta, type AlertaDelReplay, type Replay } from '../../replay/useReplay'
 import Camiseta from '../Camiseta/Camiseta'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Sello from './Sello'
 import { tituloAlerta } from './titulo'
 import estilos from './Vestuario.module.css'
 
-type Explicacion = { estado: 'trabajando' } | { estado: 'error' } | { estado: 'lista'; respuesta: Respuesta }
+type Explicacion =
+  | { estado: 'trabajando' }
+  | { estado: 'error' }
+  | { estado: 'lista'; respuesta: Respuesta; sola?: boolean }
 
-/** El Analista solo se llama bajo petición, y de una alerta cada vez. */
+/**
+ * El Analista explica solo las alertas (llegan por el replay); «¿Por qué?» lo pide
+ * para las que aún no tienen explicación, de una en una.
+ */
 const clave = (alerta: AlertaDelReplay) =>
   `${alerta.periodo}-${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
 
@@ -63,7 +69,9 @@ export default function Vestuario({
           .reverse()
           .map(({ alerta, activa }) => {
             const id = clave(alerta)
-            const explicacion = explicaciones[id]
+            const sola = replay.explicaciones[claveDeAlerta(alerta)]
+            const explicacion: Explicacion | undefined =
+              explicaciones[id] ?? (sola && { estado: 'lista', respuesta: sola, sola: true })
             const titulo = tituloAlerta(alerta)
             return (
               <li key={id} className={`${estilos.alerta} ${activa ? estilos.activa : ''}`}>
@@ -111,6 +119,9 @@ export default function Vestuario({
                         estado={explicacion.respuesta.verificada ? 'contento' : 'duda'}
                       />
                       Analista
+                      {explicacion.sola && (
+                        <span className={estilos.sola}>· lo ha explicado sin que se lo pidas</span>
+                      )}
                     </p>
                     <p className={estilos.lectura}>{explicacion.respuesta.texto}</p>
                     <Sello respuesta={explicacion.respuesta} />

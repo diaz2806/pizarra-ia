@@ -35,13 +35,16 @@ export function clienteHttp(base: string): ClienteApi {
     partido: (id) => json(`/${id}`),
     metricas: (id) => json(`/${id}/metricas`),
     redPases: (id, seleccion) => json(`/${id}/red-pases/${encodeURIComponent(seleccion)}`),
-    replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alCerrar }) {
+    replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
       const flujo = new EventSource(url(`/${id}/replay?velocidad=${velocidad}&desde=${desde}`))
       const evento = (mensaje: MessageEvent<string>) => alEvento(JSON.parse(mensaje.data))
       flujo.addEventListener('message', evento)
       flujo.addEventListener('evento', evento)
       flujo.addEventListener('alerta', (mensaje: MessageEvent<string>) =>
         alAlerta(JSON.parse(mensaje.data)),
+      )
+      flujo.addEventListener('explicacion', (mensaje: MessageEvent<string>) =>
+        alExplicacion?.(JSON.parse(mensaje.data)),
       )
       // Al cerrarse el flujo, EventSource reconectaría y repetiría el partido.
       const terminar = (completo: boolean) => {

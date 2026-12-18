@@ -58,9 +58,9 @@ async function replay(pagina, capturar) {
   await vestuario(pagina, capturar)
 }
 
-// El vestuario con la final ya jugada: se explica la última alerta, se ve a la camiseta
-// del Analista trabajando y después el sello del Crítico con sus fuentes; luego una
-// alerta que el Crítico rechaza (el mock rechaza los cambios de sistema).
+// El vestuario con la final ya jugada: el Analista ha explicado solo el último gol, con
+// el sello del Crítico y sus fuentes; luego se pide con «¿Por qué?» una alerta que el
+// Crítico rechaza (el mock rechaza los cambios de sistema) y se ve al Analista trabajando.
 async function vestuario(pagina, capturar) {
   // En móvil el vestuario es una pestaña.
   const pestana = pagina.getByRole('tablist', { name: 'Secciones' }).getByRole('tab', { name: 'Vestuario' })
@@ -74,21 +74,21 @@ async function vestuario(pagina, capturar) {
   }
   const porque = (alerta) => alerta.getByRole('button', { name: /^¿Por qué\?/ })
 
-  // El gol de España en el 86'.
+  // El Analista explica solo las alertas: el gol de España en el 86' llega explicado.
   const ultima = alertas.filter({ hasText: 'Gol de España: ' }).first()
-  await porque(ultima).click()
-  await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
-  // Mientras trabaja, las demás no se pueden pedir.
-  const otra = alertas.filter({ hasText: 'Gol de Inglaterra' })
-  if ((await porque(otra).getAttribute('aria-disabled')) !== 'true') {
-    throw new Error('Se puede pedir otra explicación mientras el Analista trabaja')
-  }
-  await capturar('vestuario-trabajando')
+  await ultima.getByText('lo ha explicado sin que se lo pidas').waitFor()
   await ultima.getByText('Revisado: verificado').waitFor()
   if ((await ultima.locator('details').count()) < 1) throw new Error('Faltan los chips de fuente')
+  if (await porque(ultima).count()) throw new Error('Una alerta ya explicada no debe ofrecer «¿Por qué?»')
+  await ultima.scrollIntoViewIfNeeded()
+  await capturar('vestuario-solo')
 
+  // Las que el Crítico rechaza no se ofrecen solas: se piden con «¿Por qué?».
   const cambio = alertas.filter({ hasText: 'cambia de sistema' }).first()
   await porque(cambio).click()
+  await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
+  await cambio.scrollIntoViewIfNeeded()
+  await capturar('vestuario-trabajando')
   await cambio.getByText('Revisado: sin verificar').waitFor()
   await cambio.scrollIntoViewIfNeeded()
   await capturar('vestuario-sello')
@@ -154,8 +154,9 @@ async function pregunta(pagina, capturar) {
   await pagina.getByText('Consulta el dominio por tramos').waitFor()
   await capturar('pregunta-trabajando', true)
   await pagina.getByText('El Crítico comprueba cada cifra').waitFor()
-  await pagina.getByText('Revisado: verificado').last().waitFor()
+  // En el chat: el vestuario también tiene sellos (las alertas que el Analista explicó solo).
   const chat = pagina.getByLabel('Conversación')
+  await chat.getByText('Revisado: verificado').waitFor()
   if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')
   await capturar('pregunta', true)
 }

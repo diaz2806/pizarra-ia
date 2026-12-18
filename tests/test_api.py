@@ -58,6 +58,7 @@ def crear(consultas, datos, tmp_path):
             "llm": LLMFalso(),
             "informes": tmp_path,
             "dormir": lambda segundos: None,
+            "proactivo": False,  # los tests de replay no llaman al modelo
             **opciones,
         }
         return TestClient(api.crear_app(**opciones))
@@ -528,3 +529,70 @@ def test_la_pregunta_en_flujo_valida_igual(crear):
 
     assert cliente.post(f"{URL}/pregunta/flujo", json={"texto": "a"}).status_code == 422
     assert cliente.post("/api/partidos/1/pregunta/flujo", json={"texto": "¿Tiros?"}).status_code == 404
+
+
+# El Analista proactivo: explica solo cada alerta del replay.
+
+from pizarra.api.proactivo import Explicador  # noqa: E402
+
+
+def test_el_replay_trae_la_explicacion_de_cada_alerta(crear):
+    llm = LLMFalso(["El Analista lo explica sin cifras."] * 20)
+    app = None
+
+    def explicar(partido_id, alerta):
+        # Lo mismo que hace la API: la explicación, por /explicar y con caché.
+        respuesta = app.post(
+            f"/api/partidos/{partido_id}/explicar",
+            json={c: getattr(alerta, c) for c in ("minuto", "segundo", "tipo", "seleccion")},
+        ).json()
+        return respuesta if respuesta["verificada"] else None
+
+    app = crear(llm=llm, proactivo=Explicador(explicar, en_hilo=False))
+
+    recibidos = mensajes(app.get(f"{URL}/replay"))
+
+    alertas = de(recibidos, "alerta")
+    explicaciones = de(recibidos, "explicacion")
+    assert alertas and len(explicaciones) == len(alertas)
+    # Cada explicación llega detrás de su alerta y dice de cuál es.
+    for alerta, explicacion in zip(alertas, explicaciones):
+        assert explicacion["alerta"] == {
+            c: alerta[c] for c in ("minuto", "segundo", "tipo", "seleccion")
+        }
+        assert explicacion["respuesta"]["verificada"]
+    nombres = [n for n, _ in recibidos]
+    assert nombres.index("explicacion") > nombres.index("alerta")
+
+
+def test_una_explicacion_se_guarda_y_no_se_repite(crear):
+    llm = LLMFalso(["El Analista lo explica sin cifras."])
+    cliente = crear(llm=llm)
+    alerta = alerta_de_gol(cliente)
+
+    primera = cliente.post(f"{URL}/explicar", json=alerta).json()
+    segunda = cliente.post(f"{URL}/explicar", json=alerta).json()
+
+    assert not primera["guardada"] and segunda["guardada"]
+    assert segunda["texto"] == primera["texto"]
+    assert len(llm.peticiones) == 1
+
+
+def test_el_explicador_no_repite_y_reintenta_si_falla():
+    from types import SimpleNamespace
+
+    llamadas = []
+
+    def explicar(partido_id, alerta):
+        llamadas.append(alerta.minuto)
+        return None if len(llamadas) == 1 else {"texto": "ok", "verificada": True}
+
+    explicador = Explicador(explicar, en_hilo=False)
+    alerta = SimpleNamespace(minuto=46, segundo=9, tipo="gol", seleccion="Spain")
+
+    explicador.pedir(FINAL, alerta)  # falla: se puede volver a pedir
+    assert explicador.lista(FINAL, alerta) is None
+    explicador.pedir(FINAL, alerta)
+    explicador.pedir(FINAL, alerta)  # ya está: no se repite
+    assert explicador.lista(FINAL, alerta) == {"texto": "ok", "verificada": True}
+    assert llamadas == [46, 46]

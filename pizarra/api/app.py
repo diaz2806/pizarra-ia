@@ -40,6 +40,7 @@ from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
 from pizarra.agentes.llm import crear_llm
 from pizarra.agentes.observador import Observador
 from pizarra.agentes.rival import preparar_rival
+from pizarra.api.proactivo import Explicador, clave_alerta
 from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
 from pizarra.ingesta.gold import resultado_eventos
@@ -100,7 +101,12 @@ class Pregunta(BaseModel):
 
 
 def crear_app(
-    consultas=None, datos=None, llm=None, informes=RAIZ / "informes", dormir=time.sleep
+    consultas=None,
+    datos=None,
+    llm=None,
+    informes=RAIZ / "informes",
+    dormir=time.sleep,
+    proactivo=None,
 ):
     """La aplicación. Sin argumentos, todo sale de las variables de entorno.
 
@@ -110,6 +116,7 @@ def crear_app(
     app = FastAPI(title="TacticFox", description="Datos: StatsBomb Open Data.")
     recursos = {"consultas": consultas, "llm": llm}
     guardadas = Respuestas(Path(informes) / "respuestas")
+    explicadas = Respuestas(Path(informes) / "explicaciones")
 
     def gold():
         if recursos["consultas"] is None:
@@ -127,6 +134,26 @@ def crear_app(
 
     def analista(al_progreso=None):
         return Analista(modelo(), gold(), al_progreso=al_progreso)
+
+    def explicar_alerta(partido_id, alerta):
+        """La explicación guardada de `alerta` o una nueva (se guarda si se verifica)."""
+        clave = clave_alerta(alerta)
+        guardada = explicadas.buscar(partido_id, clave, modelo().modelo)
+        if guardada is not None:
+            return {**guardada, "guardada": True}
+        respuesta = asdict(analista().explicar(alerta, partido_id))
+        explicadas.guardar(partido_id, clave, respuesta)
+        return {**respuesta, "guardada": False}
+
+    # `proactivo`: un `Explicador`, `False` para no explicar solo, o `None` para leer
+    # PIZARRA_PROACTIVO (por defecto, sí).
+    if proactivo is None:
+        proactivo = os.environ.get("PIZARRA_PROACTIVO", "1") != "0"
+    if proactivo is True:
+        proactivo = Explicador(
+            lambda partido_id, alerta: _solo_verificada(explicar_alerta(partido_id, alerta))
+        )
+    explicador = proactivo or None
 
     def responder(partido_id, texto, al_progreso=None):
         """La respuesta guardada o una nueva, que se guarda si está verificada."""
@@ -212,12 +239,14 @@ def crear_app(
 
         Envía un `evento` por cada evento, una `alerta` detrás del que la provoca y
         un `fin` al acabar: al recibirlo hay que cerrar la conexión, o `EventSource`
-        volverá a empezar.
+        volverá a empezar. Si el Analista es proactivo, explica solo cada alerta y,
+        cuando la explicación está verificada, la manda como `explicacion`
+        (`{"alerta": ..., "respuesta": ...}`).
         """
         eventos = eventos_o_404(partido_id)
         fuente = ReplaySource(eventos, velocidad, desde, dormir)
         return StreamingResponse(
-            _emitir(eventos, fuente),
+            _emitir(eventos, fuente, partido_id, explicador),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache"},
         )
@@ -238,7 +267,7 @@ def crear_app(
         if alerta is None:
             raise HTTPException(404, "No existe esa alerta en el partido")
         with _modelo_disponible():
-            return asdict(analista().explicar(alerta, partido_id))
+            return explicar_alerta(partido_id, alerta)
 
     @app.post("/api/partidos/{partido_id}/pregunta")
     def preguntar(partido_id: PartidoId, pregunta: Pregunta):
@@ -377,10 +406,15 @@ def _alertas(eventos):
         yield from observador.procesar(evento)
 
 
-def _emitir(eventos, fuente):
-    """Mensajes SSE de `fuente`, un tramo final del partido `eventos`."""
+def _emitir(eventos, fuente, partido_id=None, explicador=None):
+    """Mensajes SSE de `fuente`, un tramo final del partido `eventos`.
+
+    Con `explicador`, cada alerta se pide explicar y, tras cada evento, salen las
+    explicaciones que ya estén listas.
+    """
     observador = Observador()
     anteriores = ReplaySource(eventos, dormir=_no_esperar)
+    pendientes = []  # alertas de este replay sin explicación enviada
     for numero, evento in enumerate(fuente):
         if numero == 0:
             # El Observador necesita lo ya jugado para avisar igual que desde el 0.
@@ -394,7 +428,20 @@ def _emitir(eventos, fuente):
         )
         for alerta in observador.procesar(evento):
             yield _mensaje("alerta", asdict(alerta))
+            if explicador is not None:
+                explicador.pedir(partido_id, alerta)
+                pendientes.append(alerta)
+        for alerta in list(pendientes):
+            if (respuesta := explicador.lista(partido_id, alerta)) is not None:
+                pendientes.remove(alerta)
+                pedida = {c: getattr(alerta, c) for c in ("minuto", "segundo", "tipo", "seleccion")}
+                yield _mensaje("explicacion", {"alerta": pedida, "respuesta": respuesta})
     yield _mensaje("fin", {})
+
+
+def _solo_verificada(respuesta):
+    """La respuesta si el Crítico la verificó; una sin verificar no se ofrece sola."""
+    return respuesta if respuesta.get("verificada") else None
 
 
 def _en_flujo(trabajo):

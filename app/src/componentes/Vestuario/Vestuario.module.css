@@ -219,3 +219,9 @@
     min-height: 44px;
   }
 }
+
+/* La explicación que el Analista ha hecho solo, sin pulsar «¿Por qué?». */
+.sola {
+  color: var(--cal-tenue);
+  font-weight: 400;
+}

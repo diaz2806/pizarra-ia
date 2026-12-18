@@ -267,6 +267,12 @@ se sirve al momento. Para que las cuatro preguntas propuestas de la app (en
 python scripts/precalentar.py --partido 3943043
 ```
 
+**Analista proactivo.** Durante el replay, el Analista explica solo cada alerta del Observador,
+en segundo plano y de una en una. Cuando el Crítico verifica una explicación, llega a la app
+como mensaje `explicacion` del replay y el Vestuario la muestra sin pulsar «¿Por qué?». Se
+guardan en `informes/explicaciones/`. Con `--alertas`, `precalentar.py` las deja hechas para
+que salgan al instante. `PIZARRA_PROACTIVO=0` lo desactiva.
+
 ## Tests
 
 ```bash

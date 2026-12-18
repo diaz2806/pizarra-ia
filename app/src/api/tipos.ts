@@ -148,9 +148,17 @@ export interface OpcionesReplay {
   desde?: number
 }
 
+/** El Analista ha explicado solo una alerta del replay (Analista proactivo). */
+export interface ExplicacionReplay {
+  alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>
+  respuesta: Respuesta
+}
+
 export interface ManejadoresReplay {
   alEvento: (evento: EventoReplay) => void
   alAlerta: (alerta: Alerta) => void
+  /** Llega detrás de su alerta, cuando el Crítico ya la ha verificado. */
+  alExplicacion?: (explicacion: ExplicacionReplay) => void
   /** El flujo se ha cerrado: `completo` si llegó al fin, `false` si se cortó. */
   alCerrar?: (completo: boolean) => void
 }
