@@ -1,22 +1,29 @@
 # Pendiente para la entrega (28/01/2027)
 
-Estado a 13/12/2026 sobre `pre-deploy`.
+Estado a 20/12/2026 sobre `pre-deploy` (96 commits por delante de `main`).
 
-## Antes del 22/12 (memoria a pachi@iia.es)
-- [x] ADR 0002 (ampliado con las siete tablas de métricas) y 0003 aceptados el 13/12.
-- [ ] Revisar `docs/memoria.md` (cabe en 1-2 páginas) y enviarla.
+## Hecho
+- Memoria principal enviada y aceptada por el tutor (15/12).
+- Pipeline Bronze → Silver → Gold con Airflow; xT entrenado con Wyscout y guardado en Gold (ADR 0006), con validación Pandera.
+- Observador, Analista y Crítico; chat con progreso y caché; fuentes ⓘ por tarjeta.
+- RAG del torneo con pgvector (ADR 0007) y Analista proactivo en el replay.
+- Evaluación de regresión de 87 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
+- Hallazgos visuales medios cerrados y estilos migrados a tokens.
+
+## Sin probar con datos reales
+- [ ] DAG completo con la imagen de pgvector y la tarea `indexar_rag`; contar `gold.fragmento`.
+- [ ] `scripts/precalentar.py --alertas` (explicaciones proactivas).
+- [ ] Evaluación completa tras #127, #128 y #129. Última referencia parcial: dato 31/35 y tácticas unos 2,6/5.
 
 ## Fase 1 (10/01)
-- [ ] Hallazgos visuales abiertos de `docs/revision-visual.md`: nombres en español en el informe y pestaña activa en móvil.
-- [ ] Migrar `font-size` y espacios sueltos de los componentes a los tokens.
-- [ ] Probar el flujo completo (pipeline, API, app) con los 51 partidos y que Alberto lo pase a `main`.
+- [ ] Fusionar `pre-deploy` → `main` (PR #119) cuando la evaluación salga bien.
 
 ## Fase 2 (21/01)
-- [ ] Ejecutar `scripts/evaluar.py` con Ollama real y revisar al juez; guardar las cifras de acierto.
-- [ ] Ampliar los momentos clave a mano a más partidos (hoy solo la final) y medir el Observador.
-- [ ] RAG sobre los informes y despliegue (se recortan antes que nada de la fase 1).
+- [ ] Momentos clave a mano de al menos dos partidos más (hoy solo la final) y medir el Observador con ellos.
+- [ ] Decidir el despliegue: respuestas precalculadas sin modelo en vivo (recomendado), con la API de Claude para preguntas libres, o sin despliegue.
+- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md`, si sobra tiempo.
 
 ## Entrega (28/01)
-- [ ] Capturas en el README (la marca `CAPTURAS` la rellena el cierre visual).
+- [ ] Capturas en el README (marca `CAPTURAS`).
 - [ ] Vídeo de demostración y enlace en el README.
-- [ ] Repasar el README de arriba abajo con el estado final y las cifras de la evaluación.
+- [ ] Repasar el README con el estado final y las cifras de la evaluación.
