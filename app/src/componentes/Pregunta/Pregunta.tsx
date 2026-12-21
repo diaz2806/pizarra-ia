@@ -25,6 +25,14 @@ interface Turno {
  */
 export const PROPUESTAS: string[] = propuestasJson
 
+/** Preguntas para empezar sobre todo el torneo (de la evaluación del RAG, `eval/regresion`). */
+export const PROPUESTAS_TORNEO: string[] = [
+  '¿Contra qué selección jugó España la semifinal?',
+  '¿Con qué resultado ganó España la semifinal?',
+  '¿Qué selección presionó más en la semifinal entre Países Bajos e Inglaterra?',
+  '¿Cuántos goles marcó España en toda la Euro?',
+]
+
 /** Qué consulta cada herramienta del Analista, dicho para la grada. */
 const CONSULTAS: Record<string, string> = {
   listar_partidos: 'la lista de partidos',
@@ -56,8 +64,13 @@ export function describirPaso(paso: PasoAnalista): string {
   }
 }
 
-/** Chat con el Analista: cada respuesta lleva sus fuentes y el sello VAR del Crítico. */
-export default function Pregunta({ partido }: { partido: Partido }) {
+/**
+ * Chat con el Analista: cada respuesta lleva sus fuentes y el sello VAR del Crítico.
+ * Sin `partido`, la pregunta es sobre todo el torneo.
+ */
+export default function Pregunta({ partido }: { partido?: Partido }) {
+  const propuestas = partido ? PROPUESTAS : PROPUESTAS_TORNEO
+  const ambito = partido ? 'el partido' : 'el torneo'
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [texto, setTexto] = useState('')
   const [error, setError] = useState('')
@@ -93,7 +106,10 @@ export default function Pregunta({ partido }: { partido: Partido }) {
       )
     let final: Pick<Turno, 'estado' | 'respuesta'>
     try {
-      final = { estado: 'lista', respuesta: await api.preguntar(partido.id, limpia, alProgreso) }
+      const respuesta = partido
+        ? await api.preguntar(partido.id, limpia, alProgreso)
+        : await api.preguntarDelTorneo(limpia, alProgreso)
+      final = { estado: 'lista', respuesta }
     } catch {
       final = { estado: 'error' }
     }
@@ -118,7 +134,7 @@ export default function Pregunta({ partido }: { partido: Partido }) {
       <h2>Pregunta al Analista</h2>
 
       <ul className={estilos.propuestas} aria-label="Preguntas propuestas">
-        {PROPUESTAS.map((propuesta) => (
+        {propuestas.map((propuesta) => (
           <li key={propuesta}>
             <button
               type="button"
@@ -189,7 +205,7 @@ export default function Pregunta({ partido }: { partido: Partido }) {
       {turnos.length === 0 && (
         <p className={estilos.vacio}>
           Aún no has preguntado nada. Elige una propuesta o escribe tu pregunta: el Analista responde con
-          datos del partido y el Crítico comprueba cada cifra antes de darla por buena.
+          datos de {ambito} y el Crítico comprueba cada cifra antes de darla por buena.
         </p>
       )}
       <p role="status" className="solo-lectores">
@@ -198,7 +214,7 @@ export default function Pregunta({ partido }: { partido: Partido }) {
 
       <form className={estilos.formulario} onSubmit={enviar} noValidate>
         <label htmlFor={idCampo} className={estilos.etiqueta}>
-          Tu pregunta sobre el partido
+          Tu pregunta sobre {ambito}
         </label>
         <div className={estilos.fila}>
           <input

@@ -104,7 +104,15 @@ Interpretación:
   xT o si el dominio sube o baja: no lo deduzcas tú comparando cifras.
 - No te limites a listar números: acompaña cada cifra de una frase sobre lo que
   significa en el partido.
-- Nombra solo las selecciones que juegan el partido.
+- Nombra solo las selecciones que juegan el partido (en una pregunta sobre todo el
+  torneo, las que nombre la pregunta o aparezcan en los datos).
+
+Preguntas sobre todo el torneo (la petición lo dice, sin `partido_id`):
+- Localiza el partido con `listar_partidos` (por `fase`) o con `buscar_en_informes`;
+  su `id` es el `partido_id` de las demás herramientas.
+- Para el torneo de una selección, `estilo_juego` y `buscar_en_informes`. Un total
+  del torneo solo si una herramienta lo devuelve ya calculado: nunca lo sumes.
+- Di de qué partido sale cada dato (fase y fecha).
 
 Preguntas tácticas (cómo, por qué, quién dominó o qué planteamiento):
 - Antes de escribir, reúne datos de al menos dos herramientas distintas (por ejemplo,
@@ -179,13 +187,20 @@ class Analista:
             peticion += f" Partido con partido_id {int(partido_id)}."
         return self._analizar(f"{peticion}\n{_marcar(datos)}", [hecho], partido_id)
 
-    def responder(self, pregunta, partido_id):
-        """Responde a una pregunta sobre un partido."""
-        return self._analizar(
-            f"Pregunta sobre el partido con partido_id {int(partido_id)}:\n{pregunta}",
-            [],
-            partido_id,
-        )
+    def responder(self, pregunta, partido_id=None):
+        """Responde a una pregunta sobre un partido o, sin `partido_id`, sobre el torneo.
+
+        Sin partido, el modelo localiza los partidos con `listar_partidos` y
+        `buscar_en_informes`, y el Crítico solo acepta las selecciones que nombre la
+        pregunta o traigan los datos consultados.
+        """
+        if partido_id is None:
+            peticion = f"Pregunta sobre todo el torneo (sin un partido concreto):\n{pregunta}"
+        else:
+            peticion = (
+                f"Pregunta sobre el partido con partido_id {int(partido_id)}:\n{pregunta}"
+            )
+        return self._analizar(peticion, [], partido_id)
 
     def _analizar(self, peticion, hechos, partido_id=None):
         inicio = time.perf_counter()

@@ -256,6 +256,27 @@ export const clienteMock: ClienteApi = {
     return { ...pregunta, fuentes: [fuente], guardada: false }
   },
 
+  async preguntarDelTorneo(_pregunta, alProgreso) {
+    const pasos: PasoAnalista[] = [
+      { paso: 'herramienta', herramienta: 'listar_partidos' },
+      { paso: 'verificando' },
+    ]
+    for (const paso of pasos) {
+      await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
+      alProgreso?.(paso)
+    }
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
+    const fuente = { tabla: 'gold.partido', filtros: { fase: 'Final' } }
+    return {
+      texto:
+        'España ganó la final 2-1 a Inglaterra. Es una respuesta de ejemplo, sin conexión con el Analista.',
+      fuentes: [fuente],
+      veredicto: { ok: true, cifras_sin_respaldo: [], cifras_respaldadas: [] },
+      verificada: true,
+      guardada: false,
+    }
+  },
+
   async informeSeleccion(seleccion) {
     await marcasDePrueba('seleccion')
     return DATOS_SELECCION[seleccion]?.informe ?? ''

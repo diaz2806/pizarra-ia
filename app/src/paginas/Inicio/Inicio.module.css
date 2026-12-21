@@ -102,6 +102,12 @@
   margin-top: var(--separacion);
 }
 
+/* Pregunta al Analista sobre todo el torneo: a todo el ancho, bajo los grupos. */
+.pregunta {
+  margin-top: var(--separacion);
+  font-size: var(--texto-sm);
+}
+
 .grupos ul {
   display: flex;
   flex-direction: column;
