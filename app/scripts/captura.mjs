@@ -530,12 +530,58 @@ export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const destino = fileURLToPath(new URL('../capturas/', import.meta.url))
 
+// Enlazar un momento (T903): `?minuto=73` abre la final en 1-1, con las alertas anteriores en el
+// Vestuario, y el botón de cada tarjeta copia un enlace con `?minuto=`. `ruta` es la del partido
+// (con `#` en modo estático).
+async function momentoEnlazado(navegador, url, etiqueta, fallos) {
+  const pagina = await navegador.newPage({ viewport: PANTALLAS.escritorio })
+  try {
+    // El portapapeles de Chromium sin permisos no deja leer: se anota lo que se escribe.
+    await pagina.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (texto) => void (window.__copiado = texto) },
+      })
+    })
+    await pagina.goto(url, { waitUntil: 'networkidle' })
+    await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
+    await pagina.waitForFunction(
+      () => document.querySelector('h1')?.textContent === 'España 1, Inglaterra 1',
+      undefined,
+      { timeout: 10_000 },
+    )
+    const vestuario = pagina.getByRole('complementary', { name: 'Vestuario' })
+    const tarjetas = vestuario.locator('li')
+    if ((await tarjetas.count()) === 0) fallos.push(`${etiqueta}: el Vestuario no trae alertas anteriores`)
+    const boton = vestuario.getByRole('button', { name: /^Copiar enlace a este momento/ }).first()
+    await boton.click()
+    const aviso = vestuario.getByText('Enlace copiado')
+    await aviso.waitFor({ timeout: 2000 })
+    await pagina.waitForTimeout(300)
+    await tarjetas.first().screenshot({ path: `${destino}enlace-aviso-${etiqueta}.png` })
+    await pagina.screenshot({ path: `${destino}enlace-${etiqueta}.png` })
+    const copiado = await pagina.evaluate(() => window.__copiado)
+    if (!/\?minuto=\d+$/.test(copiado ?? '')) fallos.push(`${etiqueta}: el enlace copiado no lleva ?minuto= (${copiado})`)
+    if (url.includes('#') !== (copiado ?? '').includes('#/partido/'))
+      fallos.push(`${etiqueta}: el enlace no respeta el router (${copiado})`)
+    await aviso.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {})
+    if (await pagina.getByText('Enlace copiado').count()) fallos.push(`${etiqueta}: «Enlace copiado» no se va`)
+    // Un minuto que no existe no rompe nada.
+    await pagina.goto(url.replace('minuto=73', 'minuto=abc'), { waitUntil: 'networkidle' })
+    await pagina.locator('h1').first().waitFor()
+  } catch (error) {
+    fallos.push(`enlace ${etiqueta}: ${error.message}`)
+  }
+  await pagina.close()
+}
+
 // Modo estático (demo de GitHub Pages, T702): el recorrido de `demo.mjs` con capturas de
 // cada paso, en escritorio y móvil, sobre una exportación de la final hecha con T701.
 async function variantEstatica(navegador, fallos) {
   const carpeta = exportarPrueba()
   const demo = await servirDemo(carpeta)
   try {
+    await momentoEnlazado(navegador, `${demo.base}/#/partido/3943043?minuto=73`, 'estatico', fallos)
     for (const pantalla of ['escritorio', 'movil']) {
       const pagina = await navegador.newPage({ viewport: PANTALLAS[pantalla] })
       try {
@@ -656,6 +702,9 @@ try {
       // por eso va el último.
       await estadosRival(pagina, base, fallos)
       await estadosSeleccion(pagina, base, fallos)
+    }
+    if (pantalla === 'escritorio') {
+      await momentoEnlazado(navegador, `${base}/partido/3943043?minuto=73`, 'normal', fallos)
     }
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })

@@ -1,5 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { api, type Consulta, type Partido as DatosPartido } from '../../api'
 import Campo from '../../componentes/Campo/Campo'
@@ -12,6 +12,7 @@ import MapaTiros from '../../componentes/MapaTiros/MapaTiros'
 import Momentum from '../../componentes/Momentum/Momentum'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
+import { leerMinuto } from '../../replay/enlace'
 import { useReplay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Partido.module.css'
@@ -58,6 +59,13 @@ export default function Partido() {
 function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
   const [pestana, setPestana] = useState<Pestana>('Directo')
   const replay = useReplay(partido.datos.id)
+  // `?minuto=73` abre el replay en ese minuto (T903). Con HashRouter va dentro del hash.
+  const minutoPedido = leerMinuto(useSearchParams()[0].get('minuto'))
+  const { abrirEn } = replay
+  useEffect(() => {
+    if (minutoPedido !== undefined) abrirEn(minutoPedido)
+    // Solo cuando cambia el minuto de la URL: `abrirEn` se recrea en cada render.
+  }, [minutoPedido])
   const {
     datos: metricas,
     error: errorMetricas,

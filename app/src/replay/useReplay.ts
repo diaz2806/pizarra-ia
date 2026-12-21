@@ -98,6 +98,8 @@ export function useReplay(id: number) {
   const [, setCierre] = useState(0)
   // Cuenta los saltos del usuario: tras uno, la cola de goles se vacía (T802).
   const [salto, setSalto] = useState(0)
+  // Minuto pedido por `abrirEn` (T903) que aún espera a que llegue el flujo.
+  const apertura = useRef<number | null>(null)
 
   // El reloj del balón (T803): React solo repinta cada 50 ms, así que el balón se extrapola
   // desde la última marca con su propio `requestAnimationFrame`, sin renderizar.
@@ -116,6 +118,14 @@ export function useReplay(id: number) {
     setT(nuevo)
   }
 
+  /** Deja el reloj en `destino` como un salto del usuario y en pausa (o al final). */
+  function cerrarApertura(destino: number, final: boolean) {
+    apertura.current = null
+    mover(destino)
+    setSalto((veces) => veces + 1)
+    setEstado(final ? 'terminado' : 'pausa')
+  }
+
   function descargar() {
     parar.current?.()
     const datos = (flujo.current = flujoVacio())
@@ -126,6 +136,9 @@ export function useReplay(id: number) {
       {
         alEvento(evento) {
           const anterior = ultimo()
+          // El primer evento del minuto pedido o posterior: el reloj queda en el anterior.
+          if (apertura.current !== null && evento.minuto >= apertura.current)
+            cerrarApertura(anterior?.t ?? 0, false)
           const segundo = evento.minuto * 60 + evento.segundo
           if (anterior && evento.periodo !== anterior.periodo) datos.desfase = anterior.t - segundo
           const jugada = {
@@ -148,6 +161,12 @@ export function useReplay(id: number) {
           datos.cortado = !completo
           // Si se ha saltado más allá de lo que había, el reloj vuelve al último evento.
           const fin = ultimo()?.t
+          // El minuto pedido supera el final de lo recibido: se abre al final.
+          if (apertura.current !== null) {
+            cerrarApertura(fin ?? 0, completo)
+            setCierre((veces) => veces + 1)
+            return
+          }
           if (fin !== undefined && reloj.current >= fin) {
             mover(fin)
             if (completo) setEstado('terminado')
@@ -224,6 +243,20 @@ export function useReplay(id: number) {
     saltar(destino - reloj.current)
   }
 
+  /**
+   * Abre el replay en pausa en el `minuto` de juego (el que se canta: el 73' incluye hasta
+   * el 73:59), con las alertas anteriores ya en el Vestuario. Pasado el final, abre al final.
+   */
+  function abrirEn(minuto: number) {
+    apertura.current = minuto
+    if (!parar.current) return descargar()
+    // Ya había una descarga: se resuelve con lo recibido, o espera a lo que falta.
+    const { jugadas, completo } = flujo.current
+    const i = jugadas.findIndex((jugada) => jugada.minuto >= minuto)
+    if (i >= 0) cerrarApertura(jugadas[i - 1]?.t ?? 0, false)
+    else if (completo) cerrarApertura(jugadas[jugadas.length - 1]?.t ?? 0, true)
+  }
+
   const { jugadas, tiros, alertas, completo, cortado } = flujo.current
   const empezado = estado !== 'sin-empezar'
   const jugados = empezado ? hasta(jugadas, t) : 0
@@ -242,6 +275,7 @@ export function useReplay(id: number) {
     alternar,
     saltar,
     saltarA,
+    abrirEn,
     /** Segundo de juego que marca el reloj. */
     t,
     ventana,
