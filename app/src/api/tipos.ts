@@ -109,6 +109,23 @@ export interface TiroDePartido {
   penalti: boolean
 }
 
+/**
+ * Un jugador del ranking de xT (`GET /api/partidos/{id}/xt-jugadores`): los 5 con más xT de
+ * cada selección, la local primero y cada grupo de más a menos.
+ */
+export interface XtDeJugador {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  xt: number
+  acciones: number
+  /** `null` si no fue titular. */
+  dorsal: number | null
+}
+
 /** Lo que se pinta en el mapa de un jugador; son las claves de `acciones_por_tipo`. */
 export type TipoAccion =
   | 'pase'
@@ -287,6 +304,7 @@ export interface ClienteApi {
   metricas(id: number): Promise<Metricas>
   redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
   tiros(id: number): Promise<Consulta<TiroDePartido[]>>
+  xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void

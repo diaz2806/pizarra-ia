@@ -1,0 +1,80 @@
+/* Dos columnas, una por selección; en un panel estrecho (móvil) se apilan. */
+.selecciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-md) var(--separacion);
+  margin-top: var(--espacio-md);
+}
+
+.seleccion {
+  margin: 0 0 var(--espacio-sm);
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.filas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Camiseta · apellido · xT; la barra fina, debajo. */
+.fila {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'camiseta nombre cifra'
+    'camiseta barra barra';
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  text-decoration: none;
+}
+
+.fila:hover {
+  background: var(--grada-alta);
+}
+
+.fila > svg {
+  grid-area: camiseta;
+}
+
+.nombre {
+  grid-area: nombre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cifra {
+  grid-area: cifra;
+  color: var(--cal-tenue);
+  font: 600 16px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.barra {
+  grid-area: barra;
+  height: 4px;
+  background: var(--linea);
+  border-radius: var(--radio-dato);
+  overflow: hidden;
+}
+
+.relleno {
+  display: block;
+  height: 100%;
+  transition: width 300ms ease-out; /* base.css la detiene con prefers-reduced-motion */
+}
+
+@media (max-width: 768px) {
+  .selecciones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -184,6 +184,15 @@ async function caraACara(pagina, capturar) {
   if ((await filas.count()) !== 5) throw new Error('El cara a cara no tiene sus cinco filas')
   await capturar('cara-a-cara', true)
 
+  // «Quién generó más peligro»: 5 jugadores por selección, cada uno con enlace a su página.
+  const peligro = pagina.locator('section', { has: pagina.getByRole('heading', { name: 'Quién generó más peligro' }) })
+  await peligro.getByRole('link', { name: /Ver su página$/ }).first().waitFor({ timeout: 5000 })
+  if ((await peligro.getByRole('link', { name: /Ver su página$/ }).count()) !== 10) {
+    throw new Error('El ranking de xT no tiene 5 jugadores por selección')
+  }
+  await peligro.scrollIntoViewIfNeeded()
+  await capturar('jugadores-xt', true)
+
   // El mapa de tiros de la final: 3 goles y tiros de las dos selecciones.
   const mapa = pagina.getByRole('img', { name: /^Mapa de tiros: \d+ tiros y 3 goles/ })
   await mapa.waitFor({ timeout: 5000 })

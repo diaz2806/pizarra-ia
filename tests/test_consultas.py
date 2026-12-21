@@ -428,6 +428,42 @@ def test_xt_filtra_por_seleccion_y_recorta(consultas):
     assert fila["seleccion"] == "England"
 
 
+def test_xt_con_dorsales_no_cambia_el_orden_ni_las_cifras(consultas):
+    sin = consultas.xt_jugadores(FINAL, "Spain", limite=5)
+    con = consultas.xt_jugadores(FINAL, "Spain", limite=5, dorsales=True)
+
+    assert all("dorsal" not in f for f in sin["datos"])
+    assert [f["jugador_id"] for f in con["datos"]] == [f["jugador_id"] for f in sin["datos"]]
+    assert [f["xt"] for f in con["datos"]] == [f["xt"] for f in sin["datos"]]
+    assert all({"apodo", "dorsal"} <= set(f) for f in con["datos"])
+    assert con["fuente"]["tabla"] == "gold.xt_jugador, gold.alineacion"
+
+
+def test_ranking_de_xt_del_partido(consultas):
+    ranking = consultas.xt_ranking(FINAL)
+    filas = ranking["datos"]
+    [partido] = [consultas.partido(FINAL)["datos"]]
+
+    # Cinco por selección, la local primero y cada grupo de más a menos xT.
+    assert [f["seleccion"] for f in filas] == (
+        [partido["local"]] * 5 + [partido["visitante"]] * 5
+    )
+    for grupo in (filas[:5], filas[5:]):
+        xts = [f["xt"] for f in grupo]
+        assert xts == sorted(xts, reverse=True)
+    # Son los mismos que da `xt_jugadores` seleccion a seleccion.
+    espana = consultas.xt_jugadores(FINAL, "Spain", limite=5, dorsales=True)["datos"]
+    assert [f for f in filas if f["seleccion"] == "Spain"] == espana
+    assert ranking["fuente"]["filtros"] == {"partido_id": FINAL, "por_seleccion": 5}
+    assert ranking["fuente"]["truncado"] is True
+    json.dumps(ranking)
+
+
+def test_ranking_de_xt_de_un_partido_inexistente_es_un_error(consultas):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        consultas.xt_ranking(123)
+
+
 @pytest.mark.parametrize("funcion", ["xt_jugadores", "xt_selecciones"])
 def test_xt_de_un_partido_o_seleccion_inexistente_es_un_error(consultas, funcion):
     with pytest.raises(ValueError, match="No existe el partido 123"):

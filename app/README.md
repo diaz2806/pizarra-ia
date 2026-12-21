@@ -56,6 +56,9 @@ pero métricas, eventos y respuestas solo de la final.
 
 - `GET /api/partidos`, `/api/partidos/{id}` y `.../red-pases/{seleccion}`:
   `{datos, fuente}`, como `pizarra.consultas`. Los nodos de la red llevan `dorsal`.
+- `GET .../xt-jugadores`: `{datos, fuente}` con los 5 jugadores de cada selección con más xT
+  (la local primero, cada grupo de más a menos), con `apodo` y `dorsal`. Es la tarjeta
+  «Quién generó más peligro»; el modo estático lee `xt-jugadores.json` del partido.
 - `GET .../metricas`: `{partido: {datos, fuente}, tramos: {datos, fuente}}`.
 - `GET .../replay`: mensajes SSE `evento`, `alerta` (con los campos de `Alerta` del
   Observador) y `fin`, tras el que se cierra la conexión. Cada evento lleva su `periodo`.
