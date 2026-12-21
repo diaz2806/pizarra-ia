@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
-import { usaMocks } from './api'
+import { modoDemo, usaMocks } from './api'
 import Cabecera from './componentes/Cabecera/Cabecera'
+import FranjaDemo from './componentes/FranjaDemo/FranjaDemo'
 import FuentesVista, { ProveedorFuentes } from './componentes/FuentesVista/FuentesVista'
 import Splash from './componentes/Splash/Splash'
 import Camisetas from './paginas/Camisetas/Camisetas'
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <div className="app">
       <Splash />
+      {modoDemo && <FranjaDemo />}
       <Cabecera />
       <ProveedorFuentes>
         <Routes>

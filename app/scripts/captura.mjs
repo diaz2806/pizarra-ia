@@ -1,10 +1,13 @@
 // Guarda en app/capturas/ un PNG de cada ruta en escritorio, tableta y móvil, con los
 // datos de ejemplo. Falla si alguna pantalla tiene scroll horizontal o errores.
+import { rmSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
+
+import { exportarPrueba, recorrer, servirDemo } from './demo.mjs'
 
 const RUTAS = {
   inicio: '/',
@@ -438,6 +441,37 @@ export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const destino = fileURLToPath(new URL('../capturas/', import.meta.url))
 
+// Modo estático (demo de GitHub Pages, T702): el recorrido de `demo.mjs` con capturas de
+// cada paso, en escritorio y móvil, sobre una exportación de la final hecha con T701.
+async function variantEstatica(navegador, fallos) {
+  const carpeta = exportarPrueba()
+  const demo = await servirDemo(carpeta)
+  try {
+    for (const pantalla of ['escritorio', 'movil']) {
+      const pagina = await navegador.newPage({ viewport: PANTALLAS[pantalla] })
+      try {
+        await recorrer(pagina, demo.base, async (momento) => {
+          await pagina.waitForTimeout(300)
+          await pagina.screenshot({ path: `${destino}estatico-${momento}-${pantalla}.png`, fullPage: true })
+          const sobra = await pagina.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          )
+          if (sobra > 0) fallos.push(`estatico-${momento} ${pantalla}: ${sobra}px de scroll horizontal`)
+          for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+            fallos.push(`estatico-${momento} ${pantalla}: ${problema}`)
+          }
+        })
+      } catch (error) {
+        fallos.push(`estático ${pantalla}: ${error.message}`)
+      }
+      await pagina.close()
+    }
+  } finally {
+    await demo.servidor.close()
+    rmSync(carpeta, { recursive: true, force: true })
+  }
+}
+
 // Las capturas no dependen de la API aunque el entorno la tenga configurada.
 process.env.VITE_API_URL = ''
 const servidor = await createServer({ root: raiz, server: { port: 5199, strictPort: false } })
@@ -539,6 +573,7 @@ try {
     }
     await pagina.close()
   }
+  await variantEstatica(navegador, fallos)
 } finally {
   await navegador?.close()
   await servidor.close()
