@@ -10,6 +10,8 @@ const RUTAS = {
   inicio: '/',
   partido: '/partido/3943043',
   informe: '/partido/3943043/informe',
+  // Oyarzabal: suplente de España que marcó el gol de la victoria.
+  jugador: '/partido/3943043/jugador/6685',
   camisetas: '/camisetas',
   seleccion: '/seleccion/Spain',
   rival: '/seleccion/Spain/rival',
@@ -54,8 +56,37 @@ async function replay(pagina, capturar) {
   await boton('Red de pases').click()
   await pagina.locator('svg text', { hasText: /^16$/ }).waitFor()
   await capturar('red')
+  // Cada jugador de la red lleva a su página del partido.
+  const enlaces = pagina.getByRole('list', { name: /^Jugadores de / }).getByRole('link')
+  if ((await enlaces.count()) < 11) throw new Error('La red de pases no enlaza a sus jugadores')
+  if (!(await enlaces.first().getAttribute('href'))?.match(/^\/partido\/3943043\/jugador\/\d+$/)) {
+    throw new Error('El enlace del jugador no apunta a su página')
+  }
 
   await vestuario(pagina, capturar)
+}
+
+// La página de jugador: cabecera, tarjetas de cifras con su fuente y el mapa de acciones,
+// que se filtra por tipo.
+async function paginaJugador(pagina, capturar) {
+  const titulo = await pagina.locator('h1').first().textContent()
+  if (!titulo?.includes('Oyarzabal')) throw new Error(`La página de jugador enseña «${titulo}»`)
+  const tarjetas = pagina.getByRole('heading', { level: 3 })
+  if ((await tarjetas.count()) !== 8) throw new Error('El jugador no tiene sus 8 tarjetas de cifras')
+  if ((await pagina.getByLabel(/^Fuente: /).count()) < 9) throw new Error('Faltan los chips de fuente')
+
+  const mapa = pagina.getByRole('img', { name: /^Mapa de acciones de .*Oyarzabal/ })
+  await mapa.waitFor({ timeout: 5000 })
+  const marcas = mapa.locator('title')
+  const todas = await marcas.count()
+  const pases = pagina.getByRole('button', { name: /^Pases \d+$/ })
+  await pases.click()
+  const sinPases = await marcas.count()
+  if (!(sinPases > 0 && sinPases < todas)) throw new Error('El filtro de pases no cambia el mapa')
+  await pases.click()
+  if ((await marcas.count()) !== todas) throw new Error('El filtro de pases no vuelve a mostrarlos')
+  await mapa.scrollIntoViewIfNeeded()
+  await capturar('mapa', true)
 }
 
 // El vestuario con la final ya jugada: el Analista ha explicado solo el último gol, con
@@ -447,6 +478,13 @@ try {
       await medir(nombre)
       for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
         fallos.push(`${nombre} ${pantalla}: ${problema}`)
+      }
+      if (nombre === 'jugador') {
+        await paginaJugador(pagina, async (momento) => {
+          await pagina.waitForTimeout(200)
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: true })
+          await medir(`${nombre}-${momento}`)
+        })
       }
       if (nombre === 'partido') {
         await replay(pagina, async (momento, entera = false) => {

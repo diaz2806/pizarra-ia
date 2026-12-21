@@ -75,6 +75,7 @@ CAMPOS_EVENTO = {
 CLAVE_TORNEO = 0
 
 PartidoId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
+JugadorId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
 # Nombre (`Spain`) o id de la selección.
 SeleccionRuta = Annotated[str, ParametroRuta(min_length=1, max_length=MAX_SELECCION)]
 
@@ -240,6 +241,15 @@ def crear_app(
         """Los tiros del partido con posición, xG y resultado, para el mapa de tiros."""
         partido_o_404(partido_id)
         return gold().tiros(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/jugadores/{jugador_id}")
+    def jugador_en_partido(partido_id: PartidoId, jugador_id: JugadorId):
+        """Un jugador en el partido: minutos, cifras, xT y sus acciones con posición."""
+        partido_o_404(partido_id)
+        try:
+            return gold().jugador_en_partido(partido_id, jugador_id)
+        except (ValueError, OverflowError):
+            raise HTTPException(404, "El jugador no jugó este partido") from None
 
     @app.get("/api/partidos/{partido_id}/replay", response_class=StreamingResponse)
     def replay(

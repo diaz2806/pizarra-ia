@@ -42,6 +42,16 @@ ESTADISTICAS_JUGADOR = (
     "faltas_cometidas",
     "faltas_recibidas",
 )
+# Acciones de un jugador que se pintan en su mapa (tipo de StatsBomb -> tipo de la API).
+ACCIONES_JUGADOR = {
+    "Pass": "pase",
+    "Shot": "tiro",
+    "Dribble": "regate",
+    "Ball Recovery": "recuperacion",
+    "Interception": "intercepcion",
+    "Pressure": "presion",
+    "Foul Committed": "falta",
+}
 ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
 TANDA_DE_PENALTIS = 5  # `periodo` que no forma parte del juego
 
@@ -998,4 +1008,152 @@ class Consultas:
             *tablas,
             partido_id=partido_id,
             seleccion_id=seleccion_id,
+        )
+
+    def jugador_en_partido(self, partido_id, jugador_id):
+        """Un jugador en un partido: quién es, cuánto jugó, sus cifras y sus acciones.
+
+        Reutiliza `estadisticas_jugadores` y `xt_jugadores`: no calcula ninguna métrica.
+        Los minutos salen de la alineación y de los cambios (y de una roja o una doble
+        amarilla): el titular entra en el 0 y el suplente cuando lo cambian; sale al ser
+        sustituido, al ser expulsado o al acabar el partido, que es el minuto del último
+        evento sin la tanda de penaltis (con la prórroga, si la hubo). Los minutos son
+        los de StatsBomb, que cuentan desde el inicio del partido.
+        `acciones` trae la posición de cada acción de `ACCIONES_JUGADOR`, para el mapa,
+        y `acciones_por_tipo` cuántas hay de cada tipo.
+        Lanza `ValueError` si el jugador no jugó el partido.
+        """
+        self._comprobar_partido(partido_id)
+        jugador_id = int(jugador_id)
+        once = modelo.alineacion.c
+        evento = modelo.evento.c
+        cambio_tactico = modelo.cambio_tactico.c
+
+        titular = self._filas(
+            select(once.seleccion_id, once.dorsal).where(
+                once.partido_id == partido_id, once.jugador_id == jugador_id
+            )
+        )
+        cambios = self._filas(
+            select(evento.seleccion_id, evento.minuto, evento.jugador_id)
+            .where(
+                evento.partido_id == partido_id,
+                evento.tipo == "Substitution",
+                or_(evento.jugador_id == jugador_id, evento.receptor_id == jugador_id),
+            )
+            .order_by(evento.periodo, evento.indice)
+        )
+        # En una `Substitution`, `jugador_id` es quien sale y `receptor_id` quien entra.
+        entrada = next((c for c in cambios if c["jugador_id"] != jugador_id), None)
+        if not titular and entrada is None:
+            raise ValueError(f"El jugador {jugador_id} no jugó el partido {partido_id}")
+        seleccion_id = (titular or [entrada])[0]["seleccion_id"]
+
+        salidas = [c["minuto"] for c in cambios if c["jugador_id"] == jugador_id]
+        [expulsion] = self._filas(
+            select(func.min(evento.minuto).label("minuto")).where(
+                evento.partido_id == partido_id,
+                evento.jugador_id == jugador_id,
+                evento.tipo.in_(["Foul Committed", "Bad Behaviour"]),
+                evento.resultado.in_(["Red Card", "Second Yellow"]),
+            )
+        )
+        if expulsion["minuto"] is not None:
+            salidas.append(expulsion["minuto"])
+        [final] = self._filas(
+            select(func.max(evento.minuto).label("minuto")).where(
+                evento.partido_id == partido_id, evento.periodo < TANDA_DE_PENALTIS
+            )
+        )
+        desde = 0 if titular else entrada["minuto"]
+        hasta = min(salidas, default=final["minuto"])
+
+        dorsal = titular[0]["dorsal"] if titular else None
+        if dorsal is None:
+            # Un suplente no está en el once: su dorsal sale de un cambio de sistema
+            # posterior a su entrada, en el que ya está en el campo.
+            dorsales = self._filas(
+                select(cambio_tactico.dorsal)
+                .where(
+                    cambio_tactico.partido_id == partido_id,
+                    cambio_tactico.jugador_id == jugador_id,
+                    cambio_tactico.dorsal.is_not(None),
+                )
+                .order_by(cambio_tactico.periodo, cambio_tactico.minuto)
+            )
+            dorsal = dorsales[0]["dorsal"] if dorsales else None
+
+        [persona] = self._filas(
+            select(modelo.jugador.c.nombre, modelo.jugador.c.apodo).where(
+                modelo.jugador.c.id == jugador_id
+            )
+        )
+        [seleccion] = self._filas(
+            select(modelo.seleccion.c.nombre).where(modelo.seleccion.c.id == seleccion_id)
+        )
+        # Sin eventos (un suplente que no tocó el balón) no hay fila: todo a cero.
+        [estadisticas] = self.estadisticas_jugadores(
+            partido_id, seleccion=seleccion_id, jugador=jugador_id
+        )["datos"] or [{nombre: 0 for nombre in ESTADISTICAS_JUGADOR}]
+        xt = next(
+            (
+                {"xt": fila["xt"], "acciones": fila["acciones"]}
+                for fila in self.xt_jugadores(
+                    partido_id, seleccion=seleccion_id, limite=1000
+                )["datos"]
+                if fila["jugador_id"] == jugador_id
+            ),
+            None,
+        )
+
+        filas = self._filas(
+            select(
+                evento.tipo,
+                evento.periodo,
+                evento.minuto,
+                evento.segundo,
+                evento.x,
+                evento.y,
+                evento.fin_x,
+                evento.fin_y,
+                evento.xg,
+                evento.resultado,
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.jugador_id == jugador_id,
+                evento.periodo < TANDA_DE_PENALTIS,
+                evento.tipo.in_(list(ACCIONES_JUGADOR)),
+                evento.x.is_not(None),
+                evento.y.is_not(None),
+            )
+            .order_by(evento.periodo, evento.indice)
+        )
+        acciones = [{**fila, "tipo": ACCIONES_JUGADOR[fila["tipo"]]} for fila in filas]
+        por_tipo = {tipo: 0 for tipo in ACCIONES_JUGADOR.values()}
+        for accion in acciones:
+            por_tipo[accion["tipo"]] += 1
+
+        return _respuesta(
+            {
+                "jugador_id": jugador_id,
+                "jugador": persona["nombre"],
+                "apodo": persona["apodo"],
+                "seleccion_id": seleccion_id,
+                "seleccion": seleccion["nombre"],
+                "titular": bool(titular),
+                "dorsal": dorsal,
+                "minutos": max(hasta - desde, 0),
+                "estadisticas": {n: estadisticas[n] for n in ESTADISTICAS_JUGADOR},
+                "xt": xt,
+                "acciones": acciones,
+                "acciones_por_tipo": por_tipo,
+            },
+            modelo.alineacion,
+            modelo.evento,
+            modelo.jugador,
+            modelo.cambio_tactico,
+            metricas.xt_jugador,
+            partido_id=partido_id,
+            jugador_id=jugador_id,
         )

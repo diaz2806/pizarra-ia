@@ -51,6 +51,7 @@ export function clienteHttp(base: string): ClienteApi {
     metricas: (id) => json(`/${id}/metricas`),
     redPases: (id, seleccion) => json(`/${id}/red-pases/${encodeURIComponent(seleccion)}`),
     tiros: (id) => json(`/${id}/tiros`),
+    jugador: (id, jugadorId) => json(`/${id}/jugadores/${jugadorId}`),
     replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
       const flujo = new EventSource(url(`/${id}/replay?velocidad=${velocidad}&desde=${desde}`))
       const evento = (mensaje: MessageEvent<string>) => alEvento(JSON.parse(mensaje.data))

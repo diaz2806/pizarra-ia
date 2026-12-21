@@ -8,6 +8,7 @@ import Splash from './componentes/Splash/Splash'
 import Camisetas from './paginas/Camisetas/Camisetas'
 import Inicio from './paginas/Inicio/Inicio'
 import Informe from './paginas/Informe/Informe'
+import Jugador from './paginas/Jugador/Jugador'
 import Partido from './paginas/Partido/Partido'
 import Rival from './paginas/Rival/Rival'
 import Seleccion from './paginas/Seleccion/Seleccion'
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/" element={<Inicio />} />
           <Route path="/partido/:id" element={<Partido />} />
           <Route path="/partido/:id/informe" element={<Informe />} />
+          <Route path="/partido/:id/jugador/:jid" element={<Jugador />} />
           <Route path="/seleccion/:nombre" element={<Seleccion vista="informe" />} />
           <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
           <Route path="/rival" element={<Rival />} />

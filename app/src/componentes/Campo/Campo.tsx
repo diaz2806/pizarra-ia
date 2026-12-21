@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
 import { api, type Partido } from '../../api'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
@@ -75,7 +76,9 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
           {capa === 'Jugadas' && <Jugadas replay={replay} lados={campo} />}
           {capa === 'Tiros' &&
             replay.tiros.map((tiro) => <Tiro key={tiro.n} tiro={tiro} lados={campo} />)}
-          {enRed && red.datos && <Red red={red.datos.datos} seleccion={deRed} lados={campo} />}
+          {enRed && red.datos && (
+            <Red red={red.datos.datos} partidoId={id} seleccion={deRed} lados={campo} />
+          )}
           {/* El destello del gol: solo cuando acaba de marcarse. */}
           {ultimoGol && replay.t - ultimoGol.t <= replay.ventana && (
             <rect key={ultimoGol.n} className={estilos.destello} width={120} height={80} />
@@ -136,6 +139,22 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
           </>
         )}
       </div>
+
+      {enRed && red.datos && (
+        <ul className={estilos.jugadores} aria-label={`Jugadores de ${nombreSeleccion(deRed)}`}>
+          {red.datos.datos.nodos.map((nodo) => (
+            <li key={nodo.jugador_id}>
+              <Link
+                to={`/partido/${id}/jugador/${nodo.jugador_id}`}
+                aria-label={`Ver a ${nodo.jugador} en el partido`}
+              >
+                <b>{nodo.dorsal}</b>
+                {nodo.jugador}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }

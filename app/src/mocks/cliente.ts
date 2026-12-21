@@ -5,6 +5,7 @@ import type {
   Consulta,
   EstiloJuego,
   EventoReplay,
+  JugadorEnPartido,
   Metricas,
   Partido,
   RedPases,
@@ -152,6 +153,16 @@ export const clienteMock: ClienteApi = {
         : [],
     )
     return { datos: tiros, fuente: { tabla: 'gold.evento, gold.jugador', filtros: { partido_id: id } } }
+  },
+
+  async jugador(id, jugadorId) {
+    soloLaFinal(id)
+    await marcasDePrueba('jugador')
+    const { default: datos } = await import('./datos/jugadores.json')
+    const jugadores = datos as unknown as Record<string, Consulta<JugadorEnPartido>>
+    const jugador = jugadores[jugadorId]
+    if (!jugador) throw new Error(`El jugador ${jugadorId} no jugó este partido`)
+    return jugador
   },
 
   replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {

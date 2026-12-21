@@ -8,7 +8,7 @@ import pytest
 import yaml
 from sqlalchemy import create_engine, event, select
 
-from pizarra.consultas import MAX_JUGADORES, Consultas
+from pizarra.consultas import ESTADISTICAS_JUGADOR, MAX_JUGADORES, Consultas
 from pizarra.gold import metricas, modelo
 from pizarra.herramientas import ejecutar, validar
 from pizarra.ingesta import pipeline
@@ -533,3 +533,115 @@ def test_estadisticas_ordenadas(consultas):
 def test_estadisticas_con_un_orden_que_no_existe(consultas):
     with pytest.raises(ValueError, match="ordenar"):
         consultas.estadisticas_jugadores(FINAL, ordenar_por="kilometros")
+
+
+def _goleadores(crudo):
+    """Los autores de los tres goles de la final, en orden: Williams, Palmer, Oyarzabal."""
+    return [
+        e["player"]["id"]
+        for e in _de_tipo(crudo, "Shot")
+        if e["shot"]["outcome"]["name"] == "Goal" and e["period"] < 5
+    ]
+
+
+def _final_del_partido(crudo):
+    return max(e["minute"] for e in crudo if e["period"] < 5)
+
+
+def test_jugador_titular_sustituido(consultas, crudo):
+    titulares = {
+        t["player"]["id"]
+        for t in _de_tipo(crudo, "Starting XI", "Spain")[0]["tactics"]["lineup"]
+    }
+    cambio = next(
+        e
+        for e in _de_tipo(crudo, "Substitution", "Spain")
+        if e["player"]["id"] in titulares
+    )
+    sustituido = cambio["player"]["id"]
+
+    respuesta = consultas.jugador_en_partido(FINAL, sustituido)
+    jugador = respuesta["datos"]
+
+    assert jugador["jugador"] == cambio["player"]["name"]
+    assert jugador["seleccion"] == "Spain"
+    assert jugador["titular"] is True
+    assert jugador["dorsal"] == next(
+        t["dorsal"]
+        for t in consultas.alineaciones(FINAL, "Spain")["datos"]["titulares"]
+        if t["jugador_id"] == sustituido
+    )
+    assert jugador["minutos"] == cambio["minute"] < _final_del_partido(crudo)
+    assert respuesta["fuente"]["filtros"] == {"partido_id": FINAL, "jugador_id": sustituido}
+    assert "gold.xt_jugador" in respuesta["fuente"]["tabla"]
+    json.dumps(respuesta)
+
+
+def test_jugador_suplente_que_marca(consultas, crudo):
+    oyarzabal = _goleadores(crudo)[2]
+    entrada = next(
+        e["minute"]
+        for e in _de_tipo(crudo, "Substitution")
+        if e["substitution"]["replacement"]["id"] == oyarzabal
+    )
+
+    jugador = consultas.jugador_en_partido(FINAL, oyarzabal)["datos"]
+
+    assert "Oyarzabal" in jugador["jugador"]
+    assert jugador["titular"] is False
+    assert jugador["minutos"] == _final_del_partido(crudo) - entrada
+    assert jugador["estadisticas"]["goles"] == 1
+    gol = [a for a in jugador["acciones"] if a["tipo"] == "tiro" and a["resultado"] == "Goal"]
+    assert [(a["minuto"], a["periodo"]) for a in gol] == [(85, 2)]
+
+
+def test_jugador_que_juega_todo_el_partido(consultas, crudo):
+    williams = _goleadores(crudo)[0]
+    assert williams not in {e["player"]["id"] for e in _de_tipo(crudo, "Substitution")}
+
+    jugador = consultas.jugador_en_partido(FINAL, williams)["datos"]
+
+    assert "Williams" in jugador["jugador"]
+    assert jugador["titular"] is True
+    assert jugador["minutos"] == _final_del_partido(crudo)
+    assert jugador["estadisticas"]["goles"] == 1
+
+
+def test_las_cifras_del_jugador_son_las_de_las_consultas_existentes(consultas, crudo):
+    for jugador_id in _goleadores(crudo):
+        datos = consultas.jugador_en_partido(FINAL, jugador_id)["datos"]
+        [fila] = consultas.estadisticas_jugadores(FINAL, jugador=jugador_id)["datos"]
+        [xt] = [
+            f
+            for f in consultas.xt_jugadores(FINAL, limite=1000)["datos"]
+            if f["jugador_id"] == jugador_id
+        ]
+
+        assert datos["jugador"] == fila["jugador"]
+        assert datos["estadisticas"] == {
+            nombre: fila[nombre] for nombre in ESTADISTICAS_JUGADOR
+        }
+        assert datos["xt"] == {"xt": xt["xt"], "acciones": xt["acciones"]}
+        # El mapa tiene una acción por cada una de las que cuentan sus estadísticas.
+        por_tipo = datos["acciones_por_tipo"]
+        for tipo, estadistica in (
+            ("pase", "pases"),
+            ("tiro", "tiros"),
+            ("recuperacion", "recuperaciones"),
+            ("intercepcion", "intercepciones"),
+            ("presion", "presiones"),
+            ("falta", "faltas_cometidas"),
+        ):
+            assert por_tipo[tipo] == fila[estadistica], tipo
+        assert por_tipo == {
+            tipo: sum(1 for a in datos["acciones"] if a["tipo"] == tipo) for tipo in por_tipo
+        }
+        assert all(a["x"] is not None and a["y"] is not None for a in datos["acciones"])
+        assert all(a["periodo"] < 5 for a in datos["acciones"])
+
+
+def test_jugador_que_no_jugo_o_partido_que_no_existe(consultas, crudo):
+    with pytest.raises(ValueError, match="no jugó"):
+        consultas.jugador_en_partido(FINAL, 1)
+    with pytest.raises(ValueError, match="No existe el partido"):
+        consultas.jugador_en_partido(1, _goleadores(crudo)[0])

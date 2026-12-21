@@ -86,6 +86,15 @@ def lista_partidos(consultas):
     return {"datos": filas, "fuente": consultas.listar_partidos()["fuente"]}
 
 
+def jugadores(consultas):
+    """`Consultas.jugador_en_partido` de cada titular y suplente de la final, por id."""
+    ids = []
+    for seleccion in ("Spain", "England"):
+        datos = consultas.alineaciones(FINAL, seleccion)["datos"]
+        ids += [f["jugador_id"] for f in datos["titulares"] + datos["suplentes"]]
+    return {str(i): consultas.jugador_en_partido(FINAL, i) for i in sorted(set(ids))}
+
+
 def replay(base):
     """Mensajes del replay en el orden en que los emitiría la API."""
     eventos = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")
@@ -134,6 +143,8 @@ def main():
                 for nombre in ("Spain", "England")
             },
         )
+        # Cada jugador que pisó el campo en la final, para la página de jugador.
+        guardar("jugadores.json", jugadores(consultas))
         mensajes, alertas = replay(base)
         guardar("replay.json", mensajes)
         gol = next(alerta for alerta in alertas if alerta.tipo == "gol")
