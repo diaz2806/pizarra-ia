@@ -42,6 +42,58 @@ async function replay(pagina, capturar) {
   await minuto('ArrowRight', 14)
   await capturar('pases')
 
+  // El balón (T803): a mitad del replay y con el replay en marcha (a ×10: la estela mide 5 s de juego).
+  await boton('×10').click()
+  await boton('Reproducir').click()
+  const etiqueta = pagina.locator('svg text[class*="etiquetaBalon"]')
+  await pagina.waitForFunction(
+    () => document.querySelector('svg text[class*="etiquetaBalon"]')?.textContent,
+    undefined,
+    { timeout: 10_000 },
+  )
+  // Espera a que el balón vaya de camino: una estela de al menos 4 tramos y 10 unidades de largo.
+  await pagina.waitForFunction(
+    () => {
+      const tramos = [...document.querySelectorAll('svg line[class*="estela"]')].filter(
+        (tramo) => Number(tramo.getAttribute('opacity')) > 0,
+      )
+      const largo = tramos.reduce(
+        (suma, tramo) =>
+          suma +
+          Math.hypot(
+            tramo.getAttribute('x2') - tramo.getAttribute('x1'),
+            tramo.getAttribute('y2') - tramo.getAttribute('y1'),
+          ),
+        0,
+      )
+      return tramos.length >= 4 && largo >= 10
+    },
+    undefined,
+    { polling: 'raf', timeout: 30_000 },
+  )
+  await capturar('balon', false, true)
+  if (!(await etiqueta.textContent())) throw new Error('El balón no lleva la etiqueta de quien lo tiene')
+  // Rendimiento a ×30: fotogramas por segundo durante 3 s y movimientos distintos del balón.
+  await boton('×30').click()
+  const medida = await pagina.evaluate(
+    () =>
+      new Promise((resolver) => {
+        const inicio = performance.now()
+        const posiciones = new Set()
+        let fotogramas = 0
+        requestAnimationFrame(function contar(ahora) {
+          fotogramas += 1
+          posiciones.add(document.querySelector('[data-balon]')?.getAttribute('transform'))
+          if (ahora - inicio < 3000) requestAnimationFrame(contar)
+          else resolver({ fps: (fotogramas * 1000) / (ahora - inicio), posiciones: posiciones.size })
+        })
+      }),
+  )
+  console.log(`Balón a ×30 (${pagina.viewportSize().width} px): ${medida.fps.toFixed(1)} fps, ${medida.posiciones} posiciones`)
+  if (medida.fps < 50) console.warn(`AVISO: el balón va a ${medida.fps.toFixed(1)} fps a ×30 (< 50)`)
+  if (medida.posiciones < 10) throw new Error('El balón no se mueve durante el replay')
+  await boton('Pausar').click()
+
   // Los saltos no reproducen la secuencia del gol: el marcador cambia al instante.
   for (let i = 0; i < 60 && !(await marcador()).includes('España 1'); i += 1) {
     await minuto('ArrowRight')
@@ -551,9 +603,10 @@ try {
         })
       }
       if (nombre === 'partido') {
-        await replay(pagina, async (momento, entera = false) => {
+        // `directa`: sin la espera, para fotografiar algo que dura menos (la estela del balón).
+        await replay(pagina, async (momento, entera = false, directa = false) => {
           if (!entera) await pagina.evaluate(() => window.scrollTo(0, 0))
-          await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
+          if (!directa) await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
           await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: entera })
           await medir(`${nombre}-${momento}`)
         })

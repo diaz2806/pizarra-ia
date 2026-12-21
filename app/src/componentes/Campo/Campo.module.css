@@ -219,6 +219,34 @@
   }
 }
 
+/* El balón (T803): lo mueve `Balon.tsx` con requestAnimationFrame, sin animaciones CSS. */
+.balon {
+  fill: var(--cal);
+  stroke: var(--estadio);
+  stroke-width: 0.4;
+}
+
+.estela {
+  stroke: var(--cal);
+  stroke-linecap: round;
+  stroke-width: 0.8;
+}
+
+.puntoEtiqueta {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.etiquetaBalon {
+  fill: var(--cal);
+  font: 600 3.4px var(--cond); /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--estadio);
+  stroke-linejoin: round;
+  stroke-width: 0.9;
+}
+
 .dorsal {
   font: 700 4.2px var(--cond);
   text-anchor: middle;
@@ -339,6 +367,14 @@
 
   .dorsal {
     font-size: 5.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  }
+
+  .balon {
+    r: 1.9;
+  }
+
+  .etiquetaBalon {
+    font-size: 4.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
   }
 
   /* Leyenda compacta: huecos pequeños y letra menor, para que quepa en dos líneas. */

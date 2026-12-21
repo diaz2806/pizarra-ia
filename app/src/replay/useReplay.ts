@@ -55,6 +55,27 @@ function flujoVacio() {
 export const claveDeAlerta = (alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>) =>
   `${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
 
+/** El reloj que lee el balón (`Balon.tsx`) en cada fotograma, sin pasar por React. */
+export interface RelojVivo {
+  /** Segundo de juego en la última `marca`. */
+  t: number
+  /** `performance.now()` de la última vez que se fijó `t`. */
+  marca: number
+  velocidad: number
+  reproduciendo: boolean
+  /** Lo descargado hasta ahora, ordenado por `t`. */
+  jugadas: () => Jugada[]
+}
+
+/** Como el reloj de `useReplay`: nunca más de 250 ms sin avisar y nunca más allá de lo descargado. */
+export function tiempoVivo(reloj: RelojVivo, ahora = performance.now()): number {
+  if (!reloj.reproduciendo) return reloj.t
+  const jugadas = reloj.jugadas()
+  const tope = jugadas[jugadas.length - 1]?.t ?? 0
+  const paso = (Math.min(ahora - reloj.marca, 250) / 1000) * reloj.velocidad
+  return Math.max(reloj.t, Math.min(reloj.t + paso, tope))
+}
+
 /** Cuántos elementos, ordenados por `t`, han ocurrido ya. */
 function hasta(lista: { t: number }[], t: number): number {
   let [bajo, alto] = [0, lista.length]
@@ -78,8 +99,20 @@ export function useReplay(id: number) {
   // Cuenta los saltos del usuario: tras uno, la cola de goles se vacía (T802).
   const [salto, setSalto] = useState(0)
 
+  // El reloj del balón (T803): React solo repinta cada 50 ms, así que el balón se extrapola
+  // desde la última marca con su propio `requestAnimationFrame`, sin renderizar.
+  const vivo = useRef<RelojVivo>({
+    t: 0,
+    marca: 0,
+    velocidad: 30,
+    reproduciendo: false,
+    jugadas: () => flujo.current.jugadas,
+  })
+
   function mover(nuevo: number) {
     reloj.current = nuevo
+    vivo.current.t = nuevo
+    vivo.current.marca = performance.now()
     setT(nuevo)
   }
 
@@ -132,6 +165,19 @@ export function useReplay(id: number) {
     },
     [],
   )
+
+  useEffect(() => {
+    const reloj = vivo.current
+    reloj.marca = performance.now()
+    reloj.velocidad = velocidad
+    reloj.reproduciendo = estado === 'reproduciendo'
+    // Al cambiar de velocidad o de estado, el reloj vivo conserva donde estaba.
+    return () => {
+      reloj.t = tiempoVivo(reloj)
+      reloj.marca = performance.now()
+      reloj.reproduciendo = false
+    }
+  }, [estado, velocidad])
 
   useEffect(() => {
     if (estado !== 'reproduciendo') return
@@ -214,6 +260,8 @@ export function useReplay(id: number) {
     golesVisibles: goles.filter((gol) => !secuencia.pendientes.has(gol.n)),
     /** La secuencia del gol: cuál se orquesta, cuál fue el último y cuáles esperan. */
     secuencia,
+    /** Reloj del balón: se lee en `requestAnimationFrame`, no cambia con cada render. */
+    vivo: vivo.current,
     alertas: alertas.slice(0, empezado ? hasta(alertas, t) : 0),
     /** Lo que el Analista ya ha explicado solo, por `claveDeAlerta`. */
     explicaciones: flujo.current.explicaciones,

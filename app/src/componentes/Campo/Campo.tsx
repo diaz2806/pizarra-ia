@@ -9,6 +9,7 @@ import type { Replay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import estilos from './Campo.module.css'
+import Balon from './Balon'
 import Cesped from './Cesped'
 import JugadaGol from './JugadaGol'
 import Jugadas from './Jugadas'
@@ -83,6 +84,14 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
             ← {sigla(visitante)} ataca
           </text>
           {capa === 'Jugadas' && <Jugadas replay={replay} lados={campo} ocultas={ocultas} />}
+          {/* El balón (T803) se mueve solo, con su reloj; se aparta mientras dura la jugada del gol. */}
+          {capa === 'Jugadas' && (
+            <Balon
+              vivo={replay.vivo}
+              lados={campo}
+              oculto={replay.estado === 'sin-empezar' || golActivo !== undefined}
+            />
+          )}
           {capa === 'Tiros' &&
             replay.tiros.map((tiro) => <Tiro key={tiro.n} tiro={tiro} lados={campo} />)}
           {enRed && red.datos && (
@@ -140,6 +149,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
               <>
                 <span>Flecha amarilla: tiro o pase previo</span>
                 <span>Discontinua: pase fallado</span>
+                <span>Balón = quién la tiene</span>
               </>
             )}
             <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: id } }} />
