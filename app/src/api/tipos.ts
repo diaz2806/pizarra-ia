@@ -191,6 +191,18 @@ export interface EventoReplay {
   resultado: string | null
 }
 
+/** Tipos de alerta que el Vestuario trata de forma propia (el resto se pintan en genérico). */
+export type TipoAlerta = 'amenaza_sostenida'
+
+/** `datos` de `amenaza_sostenida` (ADR 0008), tal cual los emite el Observador. */
+export interface DatosAmenazaSostenida {
+  /** Suma de xT de la selección en la ventana. */
+  xt: number
+  desde_minuto: number
+  hasta_minuto: number
+  acciones: number
+}
+
 export interface Alerta {
   minuto: number
   segundo: number

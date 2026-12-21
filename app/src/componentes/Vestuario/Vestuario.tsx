@@ -76,7 +76,14 @@ export default function Vestuario({
             return (
               <li key={id} className={`${estilos.alerta} ${activa ? estilos.activa : ''}`}>
                 <div className={estilos.cab}>
-                  <span className={estilos.tarjeta} aria-hidden="true" />
+                  {alerta.tipo === 'amenaza_sostenida' ? (
+                    // Llama: la amenaza que no se apaga (ADR 0008).
+                    <svg className={estilos.llama} viewBox="5.5 1.5 13 20" aria-hidden="true">
+                      <path d="M12 2c.6 3.1-1.2 4.8-2.8 6.6C7.6 10.4 6 12.3 6 15a6 6 0 0 0 12 0c0-2.2-1-3.9-2.2-5.3-.4 1.3-1 2-1.9 2.4C14.4 8.4 13.6 4.6 12 2Z" />
+                    </svg>
+                  ) : (
+                    <span className={estilos.tarjeta} aria-hidden="true" />
+                  )}
                   <span className={estilos.minuto}>{minutoDeJuego(alerta)}</span>
                   <div className={estilos.texto}>
                     <h3>{titulo}</h3>
