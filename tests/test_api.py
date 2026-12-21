@@ -109,6 +109,7 @@ def test_metricas(cliente, consultas):
     assert cuerpo == {
         "partido": consultas.metricas_partido(FINAL),
         "tramos": consultas.metricas_tramos(FINAL),
+        "resumen": consultas.resumen_partido(FINAL),
     }
 
 

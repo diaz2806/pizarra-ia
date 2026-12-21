@@ -27,7 +27,6 @@ final, 3) es una aproximación ruidosa que solo compara dentro de ese partido.
 """
 
 import numpy as np
-import pandas as pd
 
 COLUMNAS = 12
 FILAS = 8

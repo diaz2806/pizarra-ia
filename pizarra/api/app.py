@@ -235,6 +235,7 @@ def crear_app(
         return {
             "partido": gold().metricas_partido(partido_id),
             "tramos": gold().metricas_tramos(partido_id),
+            "resumen": gold().resumen_partido(partido_id),
         }
 
     @app.get("/api/partidos/{partido_id}/red-pases/{seleccion}")

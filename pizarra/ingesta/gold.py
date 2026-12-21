@@ -11,7 +11,6 @@ devuelve `pizarra.ingesta.silver`.
 import pandas as pd
 from sqlalchemy import create_engine
 from sqlalchemy.dialects import postgresql, sqlite
-from sqlalchemy.engine import Engine
 
 from pizarra.gold import modelo
 

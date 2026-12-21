@@ -18,7 +18,7 @@ from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 
 from pizarra import rag
 from pizarra.gold import metricas, modelo
-from pizarra.metricas.dominio import TRAMOS
+from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO
 from pizarra.metricas.lectura import lectura_partido, lectura_tramos, lectura_xt
 
 # El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
@@ -244,6 +244,13 @@ class Consultas:
 
         Los goles incluyen los `Own Goal For`; un tiro a puerta es gol o parada.
         Una parte que no se ha jugado deja `datos` vacío, no a cero.
+
+        - `acierto_pase`: % de `pases_completados` sobre `pases` (nulo sin pases).
+        - `pases_ultimo_tercio`: pases completados que salen desde `x` >= 80, como en
+          `dominio_por_tramos`.
+        - `field_tilt`: % de `pases_ultimo_tercio` de la selección sobre el de ambas, en
+          lo consultado (de 0 a 100). Solo cuando vienen las dos selecciones: con una
+          sola no hay con quién comparar y queda nulo.
         """
         self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
@@ -278,6 +285,9 @@ class Consultas:
             "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
             "pases": contar(pase),
             "pases_completados": contar(pase, evento.resultado.is_(None)),
+            "pases_ultimo_tercio": contar(
+                pase, evento.resultado.is_(None), evento.x >= X_ULTIMO_TERCIO
+            ),
             "corners": contar(pase, evento.subtipo == "Corner"),
             "faltas_cometidas": contar(evento.tipo == "Foul Committed"),
             # Solo faltas y conductas llevan una tarjeta en `resultado`.
@@ -330,6 +340,18 @@ class Consultas:
             fila["xg"] = round(float(fila["xg"]), 2)
             fila["cambios_de_sistema"] = por_seleccion.get(fila["seleccion_id"], 0)
             fila["cambios_de_sistema_partido"] = sum(por_seleccion.values())
+            fila["acierto_pase"] = (
+                round(100 * fila["pases_completados"] / fila["pases"], 1)
+                if fila["pases"]
+                else None
+            )
+        ultimo_tercio = sum(fila["pases_ultimo_tercio"] for fila in datos)
+        for fila in datos:
+            fila["field_tilt"] = (
+                round(100 * fila["pases_ultimo_tercio"] / ultimo_tercio, 1)
+                if seleccion_id is None and len(datos) == 2 and ultimo_tercio
+                else None
+            )
         return _respuesta(
             datos,
             modelo.evento,

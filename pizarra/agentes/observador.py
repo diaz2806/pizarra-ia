@@ -346,7 +346,7 @@ class Observador:
                     f"{seleccion} mantiene la amenaza: xT {xt:.2f} en "
                     f"{len(propias)} acciones entre los minutos {desde} y {hasta}",
                     {
-                        "xt": xt,
+                        "xt": round(xt, 3),
                         "desde_minuto": desde,
                         "hasta_minuto": hasta,
                         "acciones": len(propias),

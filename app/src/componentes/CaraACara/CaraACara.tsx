@@ -17,20 +17,18 @@ const decimal = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits
 const entero = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 0 })
 const porcentaje = (n: number) => `${entero(n)}%`
 
-/** Barras enfrentadas con las cifras del partido, sumadas desde los tramos de Gold. */
+/**
+ * Barras enfrentadas con los totales del partido de `resumen_partido` (gold.evento):
+ * xG, tiros, pases, acierto de pase y field tilt ya vienen calculados del backend.
+ */
 export function filasCaraACara(partido: Partido, metricas: Metricas): Fila[] {
-  const tramos = metricas.tramos.datos
-  const de = (seleccion: string) => tramos.filter((fila) => fila.seleccion === seleccion)
-  const suma = (seleccion: string, campo: 'xg' | 'tiros' | 'pases_completados') =>
-    de(seleccion).reduce((total, fila) => total + fila[campo], 0)
-  // Sin tramos de una selección no hay cifra, no un cero.
-  const hay = (seleccion: string) => de(seleccion).length > 0
-  const total = (campo: 'xg' | 'tiros' | 'pases_completados') => (seleccion: string) =>
-    hay(seleccion) ? suma(seleccion, campo) : null
-  const dominio = (seleccion: string) => {
-    const valores = de(seleccion).flatMap((fila) => (fila.field_tilt === null ? [] : [fila.field_tilt]))
-    return valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null
-  }
+  const filas = metricas.resumen.datos
+  const de = (seleccion: string) => filas.find((fila) => fila.seleccion === seleccion)
+  // Sin fila de una selección no hay cifra, no un cero.
+  const campo =
+    (nombre: 'xg' | 'tiros' | 'pases_completados' | 'acierto_pase' | 'field_tilt') =>
+    (seleccion: string) =>
+      de(seleccion)?.[nombre] ?? null
   const fila = (
     nombre: string,
     valor: (seleccion: string) => number | null,
@@ -38,17 +36,11 @@ export function filasCaraACara(partido: Partido, metricas: Metricas): Fila[] {
   ): Fila => ({ nombre, local: valor(partido.local), visitante: valor(partido.visitante), formato })
 
   return [
-    fila('xG', total('xg'), decimal),
-    fila('Tiros', total('tiros'), entero),
-    fila('Pases completados', total('pases_completados'), entero),
-    {
-      nombre: 'Acierto de pase',
-      local: null,
-      visitante: null,
-      formato: porcentaje,
-      nota: 'Gold aún no guarda los pases intentados.',
-    },
-    fila('Dominio (media de los tramos)', dominio, porcentaje),
+    fila('xG', campo('xg'), decimal),
+    fila('Tiros', campo('tiros'), entero),
+    fila('Pases completados', campo('pases_completados'), entero),
+    fila('Acierto de pase', campo('acierto_pase'), porcentaje),
+    fila('Dominio (field tilt del partido)', campo('field_tilt'), porcentaje),
   ]
 }
 
@@ -65,7 +57,7 @@ export default function CaraACara({ partido, metricas }: { partido: Partido; met
             {sigla(partido.local)} – {sigla(partido.visitante)}
           </span>
         </h2>
-        <ChipFuente fuente={metricas.tramos.fuente} />
+        <ChipFuente fuente={metricas.resumen.fuente} />
       </div>
       <ul className={estilos.filas}>
         {filas.map(({ nombre, local, visitante, formato, nota }) => {
