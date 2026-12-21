@@ -143,6 +143,15 @@ async function caraACara(pagina, capturar) {
   const filas = pagina.locator('section', { has: pagina.getByRole('heading', { name: /^Cara a cara/ }) }).getByRole('img')
   if ((await filas.count()) !== 5) throw new Error('El cara a cara no tiene sus cinco filas')
   await capturar('cara-a-cara', true)
+
+  // El mapa de tiros de la final: 3 goles y tiros de las dos selecciones.
+  const mapa = pagina.getByRole('img', { name: /^Mapa de tiros: \d+ tiros y 3 goles/ })
+  await mapa.waitFor({ timeout: 5000 })
+  if ((await mapa.locator('title', { hasText: /^Gol de / }).count()) !== 3) {
+    throw new Error('El mapa de tiros no marca los 3 goles de la final')
+  }
+  await mapa.scrollIntoViewIfNeeded()
+  await capturar('mapa-tiros', true)
 }
 
 // El chat: una propuesta, la camiseta del Analista trabajando y la respuesta con sello y fuentes.

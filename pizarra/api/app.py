@@ -229,6 +229,12 @@ def crear_app(
         except (ValueError, OverflowError):
             raise HTTPException(404, "No existe la selección") from None
 
+    @app.get("/api/partidos/{partido_id}/tiros")
+    def tiros(partido_id: PartidoId):
+        """Los tiros del partido con posición, xG y resultado, para el mapa de tiros."""
+        partido_o_404(partido_id)
+        return gold().tiros(partido_id)
+
     @app.get("/api/partidos/{partido_id}/replay", response_class=StreamingResponse)
     def replay(
         partido_id: PartidoId,

@@ -7,6 +7,7 @@ import CaraACara from '../../componentes/CaraACara/CaraACara'
 import Hueco from '../../componentes/Hueco/Hueco'
 import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
+import MapaTiros from '../../componentes/MapaTiros/MapaTiros'
 import Momentum from '../../componentes/Momentum/Momentum'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
@@ -20,7 +21,7 @@ type Pestana = (typeof PESTANAS)[number]
 const PANELES: Record<Pestana, string> = {
   Directo: 'panel-campo panel-momentum',
   Vestuario: 'panel-vestuario',
-  Datos: 'panel-datos',
+  Datos: 'panel-datos panel-tiros',
   Pregunta: 'panel-pregunta',
 }
 
@@ -141,6 +142,9 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           <Link to={`/partido/${partido.datos.id}/informe`} className={estilos.informe}>
             Leer el informe del partido
           </Link>
+        </section>
+        <section className={zona(estilos.tiros!, 'Datos')} {...panelDe('tiros', 'Datos')}>
+          <MapaTiros partido={partido.datos} />
         </section>
         <section
           className={zona(estilos.pregunta!, 'Pregunta')}

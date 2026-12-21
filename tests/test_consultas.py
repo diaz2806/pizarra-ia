@@ -494,6 +494,28 @@ def test_goles_de_una_seleccion(consultas):
     assert [g["minuto"] for g in goles] == [72]
 
 
+def test_tiros_de_la_final(consultas):
+    respuesta = consultas.tiros(FINAL)
+    tiros = respuesta["datos"]
+
+    assert respuesta["fuente"]["filtros"] == {"partido_id": FINAL}
+    goles = [(t["minuto"], t["seleccion"]) for t in tiros if t["es_gol"]]
+    assert goles == [(46, "Spain"), (72, "England"), (85, "Spain")]
+    assert all(t["x"] is not None and t["y"] is not None for t in tiros)
+    assert all(t["periodo"] < 5 for t in tiros)
+    # Coincide con las ocasiones de `goles_y_ocasiones` (sin límite).
+    ocasiones = consultas.goles_y_ocasiones(FINAL, limite=1000)["datos"]["ocasiones"]
+    assert len(tiros) == len(ocasiones)
+    assert round(sum(t["xg"] or 0 for t in tiros), 1) == round(
+        sum(o["xg"] for o in ocasiones), 1
+    )
+
+
+def test_tiros_de_un_partido_que_no_existe(consultas):
+    with pytest.raises(ValueError):
+        consultas.tiros(1)
+
+
 def test_estadisticas_de_un_jugador_por_nombre(consultas):
     [laporte] = consultas.estadisticas_jugadores(FINAL, jugador="laporte")["datos"]
     assert laporte["seleccion"] == "Spain"

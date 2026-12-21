@@ -76,6 +76,23 @@ export interface RedPases {
   aristas: AristaRed[]
 }
 
+/** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
+export interface TiroDePartido {
+  periodo: number
+  minuto: number
+  segundo: number
+  seleccion: string
+  jugador: string | null
+  /** Campo de 120 × 80 de StatsBomb; cada selección ataca hacia x = 120. */
+  x: number | null
+  y: number | null
+  /** `null` si StatsBomb no lo da. */
+  xg: number | null
+  resultado: string | null
+  es_gol: boolean
+  penalti: boolean
+}
+
 /** Estilo de juego de una selección en el torneo (`GET /api/selecciones/{s}/estilo`). */
 export interface EstiloJuego {
   seleccion_id: number
@@ -168,6 +185,7 @@ export interface ClienteApi {
   partido(id: number): Promise<Consulta<Partido>>
   metricas(id: number): Promise<Metricas>
   redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
+  tiros(id: number): Promise<Consulta<TiroDePartido[]>>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
   explicar(id: number, alerta: Alerta): Promise<Respuesta>
