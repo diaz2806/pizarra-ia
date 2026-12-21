@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api, type Respuesta } from '../../api'
 import { minutoDeJuego } from '../../replay/juego'
@@ -34,6 +34,24 @@ export default function Vestuario({
 }) {
   const [explicaciones, setExplicaciones] = useState<Record<string, Explicacion>>({})
   const alertas = replay.alertas
+  // Los degradados de 24 px solo salen si hay más tarjetas en esa dirección.
+  const feed = useRef<HTMLOListElement>(null)
+  const [mas, setMas] = useState({ arriba: false, abajo: false })
+  const medir = useCallback(() => {
+    const el = feed.current
+    if (!el) return
+    const arriba = el.scrollTop > 1
+    const abajo = el.scrollTop + el.clientHeight < el.scrollHeight - 1
+    setMas((previo) => (previo.arriba === arriba && previo.abajo === abajo ? previo : { arriba, abajo }))
+  }, [])
+  useEffect(() => {
+    medir()
+    const el = feed.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observador = new ResizeObserver(medir)
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [medir, alertas.length, explicaciones])
   const ocupado = Object.values(explicaciones).some((e) => e.estado === 'trabajando')
 
   async function explicar(alerta: AlertaDelReplay) {
@@ -63,7 +81,9 @@ export default function Vestuario({
         <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: partidoId } }} />
       </div>
 
-      <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
+      <div className={estilos.zonaFeed}>
+        <span className={`${estilos.degradado} ${estilos.arriba} ${mas.arriba ? estilos.visible : ''}`} aria-hidden="true" />
+        <ol ref={feed} onScroll={medir} className={estilos.feed} aria-live="polite" aria-relevant="additions">
         {alertas
           .map((alerta, i) => ({ alerta, activa: i === alertas.length - 1 }))
           .reverse()
@@ -137,14 +157,32 @@ export default function Vestuario({
               </li>
             )
           })}
-      </ol>
+        </ol>
+        <span className={`${estilos.degradado} ${estilos.abajo} ${mas.abajo ? estilos.visible : ''}`} aria-hidden="true" />
+      </div>
 
       {alertas.length === 0 && (
-        <p className={estilos.vacio}>
-          {replay.estado === 'sin-empezar'
-            ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
-            : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
-        </p>
+        <div className={estilos.vacio}>
+          <ul className={estilos.agentes} aria-label="Agentes del equipo">
+            <li>
+              <Camiseta agente="observador" tamano={64} />
+              Observador
+            </li>
+            <li>
+              <Camiseta agente="analista" tamano={64} />
+              Analista
+            </li>
+            <li>
+              <Camiseta agente="critico" tamano={64} />
+              Crítico
+            </li>
+          </ul>
+          <p className={estilos.ayuda}>
+            {replay.estado === 'sin-empezar'
+              ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
+              : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
+          </p>
+        </div>
       )}
     </aside>
   )
