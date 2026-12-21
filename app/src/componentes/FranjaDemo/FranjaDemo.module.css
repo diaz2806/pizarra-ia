@@ -1,0 +1,9 @@
+.franja {
+  margin: 0;
+  padding: var(--espacio-xs) var(--espacio-lg);
+  background: var(--grada);
+  border-bottom: 1px solid var(--linea);
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+  text-align: center;
+}

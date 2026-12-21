@@ -9,7 +9,7 @@ export default function Cabecera() {
   return (
     <header className={estilos.cabecera}>
       <Link to="/" className={estilos.marca}>
-        <img src="/tacticfox-logo-128.png" alt="" width="32" height="32" className={estilos.logo} />
+        <img src={`${import.meta.env.BASE_URL}tacticfox-logo-128.png`} alt="" width="32" height="32" className={estilos.logo} />
         <span>
           Tactic<span className={estilos.fox}>Fox</span>
         </span>

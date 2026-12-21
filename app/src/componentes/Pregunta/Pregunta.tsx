@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
-import { api, type Partido, type PasoAnalista, type Respuesta } from '../../api'
+import { api, modoDemo, tieneRespuesta, type Partido, type PasoAnalista, type Respuesta } from '../../api'
+import { SinRespuestaGuardada } from '../../api/estatico'
 import Camiseta from '../Camiseta/Camiseta'
 import Sello from '../Vestuario/Sello'
 import estilos from './Pregunta.module.css'
@@ -17,6 +18,8 @@ interface Turno {
   estado: Estado
   pasos: PasoAnalista[]
   respuesta?: Respuesta
+  /** Por qué no hay respuesta, si no es un fallo (la demo no tiene esa pregunta). */
+  aviso?: string
 }
 
 /**
@@ -69,7 +72,21 @@ export function describirPaso(paso: PasoAnalista): string {
  * Sin `partido`, la pregunta es sobre todo el torneo.
  */
 export default function Pregunta({ partido }: { partido?: Partido }) {
-  const propuestas = partido ? PROPUESTAS : PROPUESTAS_TORNEO
+  const todas = partido ? PROPUESTAS : PROPUESTAS_TORNEO
+  // En la demo no hay modelo: solo se proponen las preguntas con respuesta guardada.
+  const [conRespuesta, setConRespuesta] = useState<string[]>([])
+  const partidoId = partido?.id ?? null
+  useEffect(() => {
+    if (!modoDemo) return
+    let vigente = true
+    void Promise.all(todas.map((p) => tieneRespuesta(partidoId, p))).then((tienen) => {
+      if (vigente) setConRespuesta(todas.filter((_, i) => tienen[i]))
+    })
+    return () => {
+      vigente = false
+    }
+  }, [todas, partidoId])
+  const propuestas = modoDemo ? conRespuesta : todas
   const ambito = partido ? 'el partido' : 'el torneo'
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [texto, setTexto] = useState('')
@@ -104,14 +121,18 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
       setTurnos((previos) =>
         previos.map((turno) => (turno.id === id ? { ...turno, pasos: [...turno.pasos, paso] } : turno)),
       )
-    let final: Pick<Turno, 'estado' | 'respuesta'>
+    let final: Pick<Turno, 'estado' | 'respuesta' | 'aviso'>
     try {
       const respuesta = partido
         ? await api.preguntar(partido.id, limpia, alProgreso)
         : await api.preguntarDelTorneo(limpia, alProgreso)
       final = { estado: 'lista', respuesta }
-    } catch {
-      final = { estado: 'error' }
+    } catch (fallo) {
+      // En la demo, una pregunta sin respuesta guardada no es un fallo: se dice por qué.
+      final = {
+        estado: 'error',
+        aviso: fallo instanceof SinRespuestaGuardada ? fallo.message : undefined,
+      }
     }
     setTurnos((previos) => previos.map((turno) => (turno.id === id ? { ...turno, ...final } : turno)))
     // Un único anuncio por respuesta: el registro no es una región viva.
@@ -183,7 +204,7 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
             )}
             {turno.estado === 'error' && (
               <p className={estilos.fallo}>
-                No se ha podido obtener la respuesta. Vuelve a intentarlo en unos segundos.
+                {turno.aviso ?? 'No se ha podido obtener la respuesta. Vuelve a intentarlo en unos segundos.'}
               </p>
             )}
             {turno.estado === 'lista' && turno.respuesta && (

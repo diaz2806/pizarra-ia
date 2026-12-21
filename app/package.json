@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "captura": "node scripts/captura.mjs"
+    "captura": "node scripts/captura.mjs",
+    "demo-test": "node scripts/demo-test.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.1.0",
