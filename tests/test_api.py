@@ -435,6 +435,8 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/pregunta",
         "/api/partidos/{partido_id}/pregunta/flujo",
         "/api/partidos/{partido_id}/informe",
+        "/api/torneo/pregunta",
+        "/api/torneo/pregunta/flujo",
         "/api/selecciones/{seleccion}/informe",
         "/api/selecciones/{seleccion}/rival",
         "/api/selecciones/{seleccion}/estilo",
@@ -529,6 +531,48 @@ def test_la_pregunta_en_flujo_valida_igual(crear):
 
     assert cliente.post(f"{URL}/pregunta/flujo", json={"texto": "a"}).status_code == 422
     assert cliente.post("/api/partidos/1/pregunta/flujo", json={"texto": "¿Tiros?"}).status_code == 404
+
+
+def _guion_del_torneo():
+    llamada = LlamadaHerramienta("1", "listar_partidos", {"fase": "Final"})
+    return [RespuestaLLM(llamadas=[llamada]), "La final la ganó España, 2-1."]
+
+
+def test_pregunta_sobre_el_torneo_se_guarda_y_se_reutiliza(crear, tmp_path):
+    llm = LLMFalso(_guion_del_torneo())
+    cliente = crear(llm=llm)
+
+    primera = cliente.post("/api/torneo/pregunta", json={"texto": "¿Quién ganó la final?"}).json()
+    segunda = cliente.post("/api/torneo/pregunta", json={"texto": " ¿quién ganó la FINAL? "}).json()
+
+    assert primera["verificada"] and not primera["guardada"]
+    assert primera["fuentes"] and primera["veredicto"]["ok"]
+    assert segunda["guardada"] and len(llm.peticiones) == 2
+    assert (tmp_path / "respuestas" / f"{api.CLAVE_TORNEO}.json").is_file()
+
+
+def test_pregunta_sobre_el_torneo_en_flujo(crear):
+    cliente = crear(llm=LLMFalso(_guion_del_torneo()))
+
+    respuesta = cliente.post("/api/torneo/pregunta/flujo", json={"texto": "¿Quién ganó la final?"})
+
+    recibidos = mensajes(respuesta)
+    assert de(recibidos, "progreso") == [
+        {"paso": "herramienta", "herramienta": "listar_partidos"},
+        {"paso": "verificando"},
+    ]
+    [final] = de(recibidos, "respuesta")
+    assert final["verificada"] and recibidos[-1][0] == "respuesta"
+
+
+def test_pregunta_sobre_el_torneo_valida_y_oculta_errores(crear):
+    cliente = crear(llm=LLMFalso([]))
+
+    assert cliente.post("/api/torneo/pregunta", json={"texto": "a"}).status_code == 422
+    assert cliente.post("/api/torneo/pregunta/flujo", json={"texto": "a"}).status_code == 422
+    sin_modelo = cliente.post("/api/torneo/pregunta", json={"texto": "¿Tiros?"})
+    assert sin_modelo.status_code == 502
+    assert "Traceback" not in sin_modelo.text
 
 
 # El Analista proactivo: explica solo cada alerta del replay.

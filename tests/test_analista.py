@@ -581,3 +581,38 @@ def test_sin_tiempo_deja_de_consultar_y_responde_con_lo_que_tiene(consultas, mon
     assert not respuesta.verificada
     assert len(llm.peticiones) == 2
     assert respuesta.fuentes == []
+
+
+def test_responder_sin_partido_pregunta_por_el_torneo(consultas):
+    llm = LLMFalso(
+        [pide(llamada("listar_partidos", fase="Final")), "La final la ganó España, 2-1."]
+    )
+
+    respuesta = Analista(llm, consultas).responder("¿Quién ganó la final?")
+
+    assert respuesta.verificada
+    assert len(respuesta.fuentes) == 1
+    primero = llm.peticiones[0]["mensajes"][0]["texto"]
+    assert "todo el torneo" in primero and "partido_id" not in primero
+
+
+def test_sin_partido_el_critico_no_acepta_cifras_inventadas(consultas):
+    texto = "La final acabó 7-0."
+    llm = LLMFalso([pide(llamada("listar_partidos")), texto, texto, texto])
+
+    respuesta = Analista(llm, consultas).responder("¿Cómo acabó la final?")
+
+    assert not respuesta.verificada
+    assert respuesta.veredicto.cifras_sin_respaldo == ["7", "0"]
+
+
+def test_sin_partido_se_nombran_las_selecciones_de_la_pregunta(consultas):
+    llm = LLMFalso(["Francia no jugó la final."])
+
+    respuesta = Analista(llm, consultas).responder("¿Jugó Francia la final?")
+
+    assert respuesta.verificada
+
+
+def test_el_prompt_explica_las_preguntas_del_torneo():
+    assert "todo el torneo" in SISTEMA and "listar_partidos" in SISTEMA

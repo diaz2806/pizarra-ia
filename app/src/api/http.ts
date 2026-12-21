@@ -3,9 +3,9 @@ import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
 export function clienteHttp(base: string): ClienteApi {
   const url = (ruta: string) => `${base.replace(/\/$/, '')}/api/partidos${ruta}`
 
-  async function pedir(ruta: string, cuerpo?: unknown): Promise<Response> {
+  async function pedir(ruta: string, cuerpo?: unknown, completa = false): Promise<Response> {
     const respuesta = await fetch(
-      url(ruta),
+      completa ? `${base.replace(/\/$/, '')}${ruta}` : url(ruta),
       cuerpo === undefined
         ? undefined
         : {
@@ -29,6 +29,21 @@ export function clienteHttp(base: string): ClienteApi {
 
   const json = async <T>(ruta: string, cuerpo?: unknown): Promise<T> =>
     (await pedir(ruta, cuerpo)).json() as Promise<T>
+
+  async function preguntarEnFlujo(
+    peticion: Promise<Response>,
+    alProgreso?: (paso: PasoAnalista) => void,
+  ): Promise<Respuesta> {
+    // POST con SSE: EventSource solo hace GET, así que el flujo se lee a mano.
+    const respuesta = await peticion
+    if (!respuesta.body) throw new Error('La API no ha devuelto el flujo')
+    for await (const [nombre, datos] of mensajesSse(respuesta.body)) {
+      if (nombre === 'progreso') alProgreso?.(datos as PasoAnalista)
+      else if (nombre === 'respuesta') return datos as Respuesta
+      else if (nombre === 'error') throw new Error('El Analista no está disponible')
+    }
+    throw new Error('El flujo se ha cortado sin respuesta')
+  }
 
   return {
     partidos: () => json(''),
@@ -56,17 +71,10 @@ export function clienteHttp(base: string): ClienteApi {
       return () => flujo.close()
     },
     explicar: (id, alerta) => json(`/${id}/explicar`, alerta),
-    async preguntar(id, pregunta, alProgreso) {
-      // POST con SSE: EventSource solo hace GET, así que el flujo se lee a mano.
-      const respuesta = await pedir(`/${id}/pregunta/flujo`, { texto: pregunta })
-      if (!respuesta.body) throw new Error('La API no ha devuelto el flujo')
-      for await (const [nombre, datos] of mensajesSse(respuesta.body)) {
-        if (nombre === 'progreso') alProgreso?.(datos as PasoAnalista)
-        else if (nombre === 'respuesta') return datos as Respuesta
-        else if (nombre === 'error') throw new Error('El Analista no está disponible')
-      }
-      throw new Error('El flujo se ha cortado sin respuesta')
-    },
+    preguntar: (id, pregunta, alProgreso) =>
+      preguntarEnFlujo(pedir(`/${id}/pregunta/flujo`, { texto: pregunta }), alProgreso),
+    preguntarDelTorneo: (pregunta, alProgreso) =>
+      preguntarEnFlujo(pedir('/api/torneo/pregunta/flujo', { texto: pregunta }, true), alProgreso),
     informe: async (id) => (await pedir(`/${id}/informe`)).text(),
     // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
     informeSeleccion: async (seleccion) =>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type Partido } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Pregunta from '../../componentes/Pregunta/Pregunta'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
@@ -156,6 +157,10 @@ export default function Inicio() {
             </ul>
           </div>
         ))}
+      </section>
+
+      <section className={`panel ${estilos.pregunta}`} aria-label="Pregunta al Analista sobre el torneo">
+        <Pregunta />
       </section>
 
       <ListaSelecciones />

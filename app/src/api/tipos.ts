@@ -177,6 +177,11 @@ export interface ClienteApi {
     pregunta: string,
     alProgreso?: (paso: PasoAnalista) => void,
   ): Promise<Respuesta>
+  /** Pregunta sobre todo el torneo, sin partido; igual que `preguntar`. */
+  preguntarDelTorneo(
+    pregunta: string,
+    alProgreso?: (paso: PasoAnalista) => void,
+  ): Promise<Respuesta>
   /** Markdown. */
   informe(id: number): Promise<string>
   /** Markdown del informe de selección (nombre en Gold o id). Vacío si aún no hay datos. */

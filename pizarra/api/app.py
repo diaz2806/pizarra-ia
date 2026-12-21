@@ -71,6 +71,9 @@ CAMPOS_EVENTO = {
     "resultado": "resultado",
 }
 
+# Dónde se guardan las respuestas sobre todo el torneo (`informes/respuestas/0.json`).
+CLAVE_TORNEO = 0
+
 PartidoId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
 # Nombre (`Spain`) o id de la selección.
 SeleccionRuta = Annotated[str, ParametroRuta(min_length=1, max_length=MAX_SELECCION)]
@@ -157,11 +160,14 @@ def crear_app(
 
     def responder(partido_id, texto, al_progreso=None):
         """La respuesta guardada o una nueva, que se guarda si está verificada."""
-        guardada = guardadas.buscar(partido_id, texto, modelo().modelo)
+        # `partido_id=None`: pregunta sobre el torneo. Sus respuestas se guardan con la
+        # clave `CLAVE_TORNEO`, que ningún partido tiene (`PartidoId` exige 1 o más).
+        clave = CLAVE_TORNEO if partido_id is None else partido_id
+        guardada = guardadas.buscar(clave, texto, modelo().modelo)
         if guardada is not None:
             return {**guardada, "guardada": True}
         respuesta = asdict(analista(al_progreso).responder(texto, partido_id))
-        guardadas.guardar(partido_id, texto, respuesta)
+        guardadas.guardar(clave, texto, respuesta)
         return {**respuesta, "guardada": False}
 
     def partido_o_404(partido_id):
@@ -268,6 +274,23 @@ def crear_app(
             raise HTTPException(404, "No existe esa alerta en el partido")
         with _modelo_disponible():
             return explicar_alerta(partido_id, alerta)
+
+    @app.post("/api/torneo/pregunta")
+    def preguntar_del_torneo(pregunta: Pregunta):
+        """Respuesta del Analista a una pregunta sobre todo el torneo."""
+        with _modelo_disponible():
+            return responder(None, pregunta.texto)
+
+    @app.post("/api/torneo/pregunta/flujo")
+    def preguntar_del_torneo_en_flujo(pregunta: Pregunta):
+        """Como `/api/partidos/{partido_id}/pregunta/flujo`, sobre todo el torneo."""
+        with _modelo_disponible():
+            modelo()  # sin modelo, el 502 llega antes de abrir el flujo
+        return StreamingResponse(
+            _en_flujo(lambda avisar: responder(None, pregunta.texto, avisar)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     @app.post("/api/partidos/{partido_id}/pregunta")
     def preguntar(partido_id: PartidoId, pregunta: Pregunta):
