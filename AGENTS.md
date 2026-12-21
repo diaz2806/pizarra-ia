@@ -31,6 +31,10 @@ Lee también `docs/adr/` antes de proponer cambios de arquitectura.
 - Tests sin red ni base de datos real: datos de `tests/fixtures/` y SQLite en memoria.
 - Ramas: cada tarea sale de `pre-deploy` y su PR va contra `pre-deploy`. Nunca contra `main`: `main` solo recibe lo que Alberto ha probado.
 - Si una tarea depende de otra que aún no está en `pre-deploy`, no empieces: para y avísalo.
+- Si al encargo le falta algo, búscalo antes en `docs/backlog/`, `docs/adr/` y el código.
+  Si lo que falta es una decisión menor (un umbral, un nombre, un formato), tómala tú,
+  explícala en el PR y termina la tarea. Para y avisa solo cuando no se pueda hacer nada
+  sin Alberto (un secreto, datos reales que no están en el repo, cambiar un ADR aceptado).
 - Cambios pequeños, una rama por tarea.
 - Las tareas de la semana están en `docs/backlog/` y como issues de GitHub.
 - Las definiciones de las métricas (el glosario del Analista) son los docstrings de
