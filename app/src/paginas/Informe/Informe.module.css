@@ -8,21 +8,53 @@
   overflow-wrap: anywhere;
 }
 
-.volver {
+/* Botón secundario, con el estilo de los enlaces de la cabecera de selección. */
+.informe .volver {
   display: inline-flex;
   align-items: center;
+  gap: var(--espacio-sm);
   min-height: 44px;
   min-width: 44px;
-  margin-bottom: var(--espacio-xs);
+  margin-bottom: var(--espacio-md);
+  padding: 0 var(--espacio-md);
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
   color: var(--cal);
   font-size: var(--texto-sm);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 150ms;
 }
 
-.volver::before {
+.informe .volver:hover {
+  background: var(--grada-alta);
+  text-decoration: none;
+}
+
+.informe .volver::before {
   content: '←';
-  margin-right: var(--espacio-sm);
+}
+
+/* El nombre de una selección en una tabla: bandera y barra con su color, como en el marcador. */
+.seleccion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.seleccion > svg {
+  width: 20px;
+  height: 14px;
+}
+
+.seleccion::after {
+  order: -1;
+  width: 3px;
+  height: 1.2em;
+  background: var(--color-seleccion);
+  border-radius: 2px;
+  content: '';
 }
 
 .informe h1 {

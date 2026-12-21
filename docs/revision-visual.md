@@ -21,7 +21,7 @@ foco visible en el primer elemento enfocable, sin scroll horizontal ni errores d
 | --- | --- | --- | --- |
 | Resuelto | Los botones de velocidad `×1`, `×10`, `×30` medían 44×42 px; `captura` ya no marca ningún objetivo táctil < 44 px | móvil | `captura` |
 | Resuelto | `--roja` como texto (`.error` de Controles) no llegaba a 4,5:1. Ahora el texto usa `--roja-texto` (`#ff8a8e`); `--roja` queda para bordes y rellenos | todos | contraste calculado |
-| Abierto (baja) | En el campo de la captura `partido-pases-movil` las flechas y los jugadores son pequeños; la leyenda ocupa tres líneas | móvil | captura |
+| Resuelto (T603) | En el campo las flechas y los jugadores eran pequeños; la leyenda ocupaba tres líneas. En móvil las flechas pasan de 0,45 a 0,95 (las destacadas de 0,7 a 1,3) en unidades del viewBox, el origen de 0,9 a 1,6, los jugadores de la red de r 3,6 a 4,8 con dorsal de 5,6, y la leyenda usa huecos y letra menores: ahora son dos líneas | móvil | `partido-pases-movil`, `partido-red-movil` |
 
 ## Informe (`/partido/:id/informe`)
 
@@ -29,22 +29,23 @@ foco visible en el primer elemento enfocable, sin scroll horizontal ni errores d
 | --- | --- | --- | --- |
 | Resuelto | Los enlaces «Volver al partido» y «StatsBomb Open Data» ya no se marcan como objetivo táctil < 44 px | móvil | `captura` |
 | Resuelto (media) | El título y las tablas usaban los nombres en inglés («Spain – England») mientras el resto de la app usa los nombres en español («España»). `Informe.tsx` traduce los nombres de selección del markdown con `SELECCIONES` antes de pintarlo | todos | captura `informe-escritorio` |
-| Abierto (baja) | Las tablas largas (dominio por tramos) no tienen el nombre de la selección con su color/bandera como en el marcador | todos | captura |
-| Abierto (baja) | «Volver al partido» es un enlace subrayado; no tiene el aspecto de botón secundario de la cabecera | escritorio | captura |
+| Resuelto (T603) | Las celdas con el nombre de una selección en las tablas del informe llevan su bandera (`Bandera`) y una barra con el color de la selección (datos de `SELECCIONES`) | todos | `informe-escritorio` |
+| Resuelto (T603) | «Volver al partido» es ahora un botón secundario (fondo `--estadio`, borde `--linea`, sin subrayado, 44 px de alto como mínimo), con el estilo de los enlaces de la cabecera de selección | escritorio y móvil | `informe-escritorio`, `informe-movil` |
 
 ## Chat (pestaña Pregunta)
 
 | Estado | Hallazgo | Tamaño | Cómo se ve |
 | --- | --- | --- | --- |
 | Resuelto, por revisar en un móvil real | El cuadro «Escribe tu pregunta» y el botón «Preguntar» quedaban tapados por la barra fija inferior. Con la barra, el contenido tiene ya margen inferior (el aviso de StatsBomb queda debajo de la barra); la captura de viewport lo corta solo por el encuadre | móvil | `partido-pregunta-movil` |
-| Abierto (baja) | Las cuatro propuestas de pregunta ocupan una fila cada una y empujan el cuadro de texto hacia abajo | móvil | captura |
+| Resuelto (T603) | Las cuatro propuestas de pregunta ocupaban una fila cada una. En móvil son un carrusel horizontal de una sola fila y el cuadro de texto queda a la vista | móvil | `partido-pregunta-movil` |
 
 ## Inicio (`/`)
 
 | Estado | Hallazgo | Tamaño | Cómo se ve |
 | --- | --- | --- | --- |
-| Abierto (baja) | En el cuadro de eliminatorias la columna «Final» queda con mucho hueco vertical y los octavos obligan a hacer scroll largo | tableta | `inicio-tableta` |
-| Abierto (baja) | La fecha y el texto de penaltis usan `--cal-tenue` en cuerpo pequeño (cumple 4,5:1, pero está cerca del límite) | todos | captura |
+| Resuelto (T603) | Los octavos eran muy altos. En tableta (769–1199 px) los cruces son más bajos (menos relleno y letra de 17 px) y la Final queda centrada en vertical en su columna | tableta | `inicio-tableta-completa` |
+| No se arregla | El hueco de la columna «Final» no desaparece del todo: es propio de un cuadro de eliminatorias, donde cada ronda tiene la mitad de cruces que la anterior. Rellenarlo exigiría otro diseño (cuadro en dos mitades), que no cabe en un cambio pequeño | tableta | `inicio-tableta-completa` |
+| Resuelto (T603) | `--cal-tenue` (`#9fb0bf`): se ha calculado su contraste real y no estaba cerca del límite. Sobre `--estadio` 7,58:1, sobre `--grada` 6,65:1 y sobre `--grada-alta` 5,62:1 (el peor caso). No se cambia el token. `captura` ya comprueba estos tres pares (mínimo 4,5:1) | todos | contraste calculado (`comprobarContrastes` de `captura.mjs`) |
 
 ## Pestañas (barra inferior de móvil: Directo, Vestuario, Datos, Pregunta)
 
@@ -52,6 +53,20 @@ foco visible en el primer elemento enfocable, sin scroll horizontal ni errores d
 | --- | --- | --- | --- |
 | Resuelto, por revisar en un móvil real | La barra fija tapaba el final del contenido de cada pestaña (ver Chat) | móvil | captura |
 | Resuelto (media) | La pestaña activa se marcaba solo con color y una línea fina amarilla; la inactiva `--cal-tenue` quedaba tenue. Ahora la activa lleva además negrita, subrayado, fondo y barra de 5 px, y la inactiva usa `--cal` | móvil | captura |
+
+## Pantallas del lote 5 (revisadas en T603)
+
+Revisadas las capturas de mapa de tiros, página de jugador y pregunta del torneo en Inicio frente a
+`pizarra-ui`.
+
+| Estado | Hallazgo | Tamaño | Cómo se ve |
+| --- | --- | --- | --- |
+| Abierto (baja) | Mapa de tiros: los círculos son pequeños y se amontonan junto a la portería de Inglaterra; en móvil cuesta distinguir los tiros sin gol | móvil | `partido-mapa-tiros-movil` |
+| Abierto (baja) | Página de jugador: «Volver al partido» sigue siendo un enlace subrayado, distinto del botón secundario que ya usa el informe | todos | `jugador-movil`, `jugador-mapa-movil` |
+| Abierto (baja) | Pregunta del torneo en Inicio: el texto vacío dice «datos de el torneo» (debería ser «del torneo»; se construye con `ambito` en `Pregunta.tsx`) | todos | `inicio-tableta-completa` |
+
+Los demás puntos (tarjetas con su chip de fuente, filtros del mapa con objetivo de 44 px, colores
+de selección, propuestas del torneo) cumplen la skill.
 
 ## Resultado de las comprobaciones automáticas
 

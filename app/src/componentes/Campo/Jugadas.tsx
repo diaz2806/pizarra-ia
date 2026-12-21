@@ -66,7 +66,7 @@ export default function Jugadas({ replay, lados }: { replay: Replay; lados: Lado
           flecha = (
             <>
               <line
-                className={fallado ? estilos.fallado : estilos.pase}
+                className={`${fallado ? estilos.fallado : estilos.pase} ${destacado ? estilos.destacada : estilos.flecha}`}
                 x1={x1}
                 y1={y1}
                 x2={x2}
