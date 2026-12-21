@@ -23,7 +23,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from pizarra.agentes.analista import Analista  # noqa: E402
 from pizarra.agentes.informe import generar_informe  # noqa: E402
 from pizarra.agentes.llm import LLMFalso  # noqa: E402
-from pizarra.agentes.observador import Observador  # noqa: E402
+from pizarra.agentes.observador import Observador, xt_de_eventos  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 from pizarra.gold import modelo  # noqa: E402
 from pizarra.ingesta import pipeline  # noqa: E402
@@ -98,7 +98,10 @@ def jugadores(consultas):
 def replay(base):
     """Mensajes del replay en el orden en que los emitiría la API."""
     eventos = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")
-    observador = Observador()
+    # Sin Gold no hay `gold.xt_rejilla`: el xT de cada acción sale de una rejilla
+    # entrenada con la propia final, como en los tests. Así el mock trae las alertas
+    # `amenaza_sostenida` sin editarlo a mano.
+    observador = Observador(xt_por_evento=xt_de_eventos(eventos))
     mensajes, alertas = [], []
     for evento in ReplaySource(eventos, velocidad=1, dormir=lambda _: None):
         datos = {campo: evento.get(columna) for campo, columna in CAMPOS_EVENTO.items()}
@@ -134,6 +137,7 @@ def main():
             {
                 "partido": consultas.metricas_partido(FINAL),
                 "tramos": consultas.metricas_tramos(FINAL),
+                "resumen": consultas.resumen_partido(FINAL),
             },
         )
         guardar(

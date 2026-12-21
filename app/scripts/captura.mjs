@@ -118,7 +118,7 @@ async function vestuario(pagina, capturar) {
   await capturar('vestuario-solo')
 
   // `amenaza_sostenida` (ADR 0008): su texto sale de `datos` del Observador.
-  const amenaza = alertas.filter({ hasText: 'lleva 4 minutos amenazando: 0,34 de xT en 12 acciones' }).first()
+  const amenaza = alertas.filter({ hasText: 'lleva 5 minutos amenazando: 0,34 de xT en 24 acciones' }).first()
   await amenaza.waitFor()
   await amenaza.scrollIntoViewIfNeeded()
   await capturar('vestuario-amenaza', true) // página entera: en móvil el feed no tiene scroll propio

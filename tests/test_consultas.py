@@ -207,6 +207,22 @@ def test_resumen_de_la_final(engine, consultas):
         assert fila["pases_completados"] <= fila["pases"]
 
 
+def test_resumen_trae_acierto_de_pase_y_field_tilt_del_partido(consultas):
+    datos = consultas.resumen_partido(FINAL)["datos"]
+
+    assert {fila["seleccion"] for fila in datos} == {"Spain", "England"}
+    assert round(sum(fila["field_tilt"] for fila in datos)) == 100
+    for fila in datos:
+        assert 0 < fila["pases_ultimo_tercio"] <= fila["pases_completados"]
+        assert fila["acierto_pase"] == round(
+            100 * fila["pases_completados"] / fila["pases"], 1
+        )
+    # Con una sola selección no hay con quién comparar.
+    sola = consultas.resumen_partido(FINAL, "Spain")["datos"][0]
+    assert sola["field_tilt"] is None
+    assert sola["acierto_pase"] is not None
+
+
 def test_resumen_por_partes(consultas):
     entero = consultas.resumen_partido(FINAL)["datos"]
     partes = [consultas.resumen_partido(FINAL, periodo=p) for p in (1, 2)]
@@ -305,7 +321,7 @@ def test_tramos_en_orden_de_juego(consultas):
     assert sum(fila["tiros"] for fila in datos) == 16
 
 
-def test_tiros_de_la_final(consultas):
+def test_eventos_de_tipo_tiro_de_la_final(consultas):
     respuesta = consultas.eventos(FINAL, tipo="Shot")
 
     assert len(respuesta["datos"]) == 25

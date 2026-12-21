@@ -46,9 +46,25 @@ export interface MetricaTramo {
   field_tilt: number | null
 }
 
+/** Totales de una selección en el partido (`resumen_partido`, sobre gold.evento). */
+export interface ResumenSeleccion {
+  seleccion_id: number
+  seleccion: string
+  goles: number
+  tiros: number
+  tiros_a_puerta: number
+  xg: number
+  pases: number
+  pases_completados: number
+  pases_ultimo_tercio: number
+  acierto_pase: number | null
+  field_tilt: number | null
+}
+
 export interface Metricas {
   partido: Consulta<MetricaPartido[]>
   tramos: Consulta<MetricaTramo[]>
+  resumen: Consulta<ResumenSeleccion[]>
 }
 
 export interface NodoRed {
