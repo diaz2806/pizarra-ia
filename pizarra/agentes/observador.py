@@ -10,8 +10,11 @@ El porqué de cada regla y umbral está en `docs/adr/0003-reglas-del-observador.
 from collections import deque
 from dataclasses import dataclass
 
+import pandas as pd
+
 from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO
 from pizarra.metricas.formaciones import _presentar as presentar_formacion
+from pizarra.metricas.xt import _con_xt
 
 # `ocasion`: xG mínimo de un tiro que no es gol.
 XG_OCASION = 0.3
@@ -28,6 +31,11 @@ SEGUNDOS_RACHA = 6 * 60
 SEGUNDOS_VENTANA = 10 * 60
 SUBIDA_FIELD_TILT = 25
 PASES_MINIMOS = 15
+
+# `amenaza_sostenida` (ADR 0008): ventana en segundos y suma de xT de una selección
+# en ella que hay que superar. Avisa como mucho una vez por ventana y selección.
+SEGUNDOS_AMENAZA = 5 * 60
+XT_AMENAZA = 0.30
 
 
 @dataclass
@@ -48,7 +56,18 @@ class Observador:
     Los eventos son los de una `FuenteEventos` y deben llegar en orden de juego.
     """
 
-    def __init__(self):
+    def __init__(self, rejilla=None, xt_por_evento=None):
+        """`rejilla` es la de `gold.xt_rejilla` (array COLUMNAS x FILAS).
+
+        `amenaza_sostenida` necesita el xT de cada acción. Sale de `xt_por_evento`
+        (id de evento -> xT, ver `xt_de_eventos`) o, si no está, de `rejilla`. Sin
+        ninguna de las dos la regla no avisa: una rejilla no se puede entrenar con
+        un flujo parcial.
+        """
+        self._rejilla = rejilla
+        self._xt_por_evento = xt_por_evento or {}
+        self._amenazas = deque()  # (reloj, selección, xt, minuto) de la ventana
+        self._aviso_amenaza = {}  # selección -> reloj de su última alerta
         self._vistos = set()
         self._reloj = 0  # segundos jugados desde el primer evento recibido
         self._anterior = None  # (period, segundo del marcador)
@@ -80,14 +99,17 @@ class Observador:
         elif evento["tipo"] in ("Starting XI", "Tactical Shift"):
             alertas += self._cambio_sistema(evento)
         # `get`: un flujo sin ningún pase fallado no trae `pass_outcome`.
-        elif (
+        if (
             evento["tipo"] == "Pass"
             and evento.get("pass_outcome") is None
             and evento["x"] >= X_ULTIMO_TERCIO
         ):
             self._pases.append((self._reloj, evento["team"]))
+        if evento["tipo"] in ("Pass", "Carry"):
+            self._anotar_amenaza(evento)
         # Las ventanas se mueven con el reloj, así que se mira en cada evento.
         alertas += self._cambio_dominio(evento)
+        alertas += self._amenaza(evento)
         return alertas
 
     def _avanzar_reloj(self, evento):
@@ -282,6 +304,71 @@ class Observador:
                 )
             )
         return alertas
+
+    def _xt(self, evento):
+        """xT de un pase o conducción, o `None` si no se puede calcular."""
+        if evento["id"] in self._xt_por_evento:
+            return self._xt_por_evento[evento["id"]]
+        if self._rejilla is None:
+            return None
+        return _xt_de_evento(evento, self._rejilla)
+
+    def _anotar_amenaza(self, evento):
+        xt = self._xt(evento)
+        if xt is not None and xt > 0:
+            self._amenazas.append((self._reloj, evento["team"], xt, evento["minute"]))
+
+    def _amenaza(self, evento):
+        """Avisa si una selección suma más de `XT_AMENAZA` en `SEGUNDOS_AMENAZA`.
+
+        `acciones` son las que suman xT (> 0) dentro de la ventana.
+        """
+        inicio = self._reloj - SEGUNDOS_AMENAZA
+        while self._amenazas and self._amenazas[0][0] <= inicio:
+            self._amenazas.popleft()
+
+        alertas = []
+        for seleccion in sorted({a[1] for a in self._amenazas}):
+            ultima = self._aviso_amenaza.get(seleccion)
+            if ultima is not None and self._reloj - ultima < SEGUNDOS_AMENAZA:
+                continue
+            propias = [a for a in self._amenazas if a[1] == seleccion]
+            xt = sum(a[2] for a in propias)
+            if xt <= XT_AMENAZA:
+                continue
+            self._aviso_amenaza[seleccion] = self._reloj
+            desde, hasta = propias[0][3], propias[-1][3]
+            alertas.append(
+                _alerta(
+                    evento,
+                    "amenaza_sostenida",
+                    seleccion,
+                    f"{seleccion} mantiene la amenaza: xT {xt:.2f} en "
+                    f"{len(propias)} acciones entre los minutos {desde} y {hasta}",
+                    {
+                        "xt": xt,
+                        "desde_minuto": desde,
+                        "hasta_minuto": hasta,
+                        "acciones": len(propias),
+                    },
+                )
+            )
+        return alertas
+
+
+def _xt_de_evento(evento, rejilla):
+    """xT de un solo evento con `rejilla`; 0 si no es un movimiento completo."""
+    return float(_con_xt(pd.DataFrame([evento]), rejilla)["xt"].sum())
+
+
+def xt_de_eventos(eventos, rejilla=None):
+    """Diccionario id de evento -> xT de cada pase y conducción de `eventos`.
+
+    `eventos` es el DataFrame Silver del partido. Sin `rejilla`, se entrena con él
+    (solo compara dentro de ese partido, ver `pizarra.metricas.xt`).
+    """
+    mov = _con_xt(eventos, rejilla)
+    return dict(zip(eventos.loc[mov.index, "id"], mov["xt"]))
 
 
 def tarjeta_de_expulsion(evento):
