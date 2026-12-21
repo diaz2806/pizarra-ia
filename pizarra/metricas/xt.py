@@ -142,6 +142,28 @@ def xt_por_jugador(eventos, rejilla=None):
     )
 
 
+def xt_por_zonas(eventos, rejilla=None):
+    """DataFrame (`team`, `columna`, `fila`, `xt`) con el xT generado desde cada zona.
+
+    Misma definición de xT por acción que `xt_por_jugador`, sumada por selección y por
+    zona de origen de la acción: `columna` (0 .. COLUMNAS-1, de la propia portería al
+    ataque) y `fila` (0 .. FILAS-1) son las de la rejilla de 12 x 8. Solo salen las
+    zonas donde la selección generó xT positivo; el resto vale 0. La suma de `xt` de
+    una selección es igual a su `xt` de `xt_por_equipo`. Ordenado por selección,
+    columna y fila. Las coordenadas son las de los datos: la selección visitante no se
+    invierte aquí (eso es solo del dibujo).
+    """
+    mov = _con_xt(eventos, rejilla)
+    zona = _zona(mov["x"], mov["y"])
+    mov = mov.assign(columna=zona // FILAS, fila=zona % FILAS)
+    mov = mov[mov["xt"] > 0]
+    return (
+        mov.groupby(["team", "columna", "fila"], as_index=False)
+        .agg(xt=("xt", "sum"))
+        .sort_values(["team", "columna", "fila"], ignore_index=True)
+    )
+
+
 def xt_por_equipo(eventos, rejilla=None):
     """DataFrame (`team`, `xt`, `acciones`) con el xT generado por selección.
 

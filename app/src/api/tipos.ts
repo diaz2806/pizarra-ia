@@ -92,6 +92,31 @@ export interface RedPases {
   aristas: AristaRed[]
 }
 
+/** Una zona de la rejilla de xT (12 × 8) con el xT que generó la selección desde ella. */
+export interface ZonaXt {
+  /** 0 .. 11, de la propia portería al ataque (en los datos, sin invertir). */
+  columna: number
+  /** 0 .. 7. */
+  fila: number
+  xt: number
+}
+
+export interface XtDeSeleccion {
+  seleccion: string
+  seleccion_id: number
+  /** Solo las zonas con xT positivo. */
+  zonas: ZonaXt[]
+  /** El mayor `xt` de sus zonas (0 si no hay): la escala de la capa. */
+  maximo: number
+}
+
+/** `GET /api/partidos/{id}/xt-zonas`: vacío (`selecciones: []`) si Gold no tiene la rejilla. */
+export interface XtZonas {
+  columnas: number
+  filas: number
+  selecciones: XtDeSeleccion[]
+}
+
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
 export interface TiroDePartido {
   periodo: number
@@ -305,6 +330,7 @@ export interface ClienteApi {
   redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
   tiros(id: number): Promise<Consulta<TiroDePartido[]>>
   xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
+  xtZonas(id: number): Promise<Consulta<XtZonas>>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void

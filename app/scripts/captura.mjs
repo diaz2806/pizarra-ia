@@ -133,6 +133,19 @@ async function replay(pagina, capturar) {
     throw new Error('El enlace del jugador no apunta a su página')
   }
 
+  // La capa Amenaza (T804): 96 zonas, la leyenda y el xT de cada una en su <title>.
+  await boton('Amenaza').click()
+  const zonas = pagina.locator('g[data-capa="amenaza"] rect')
+  await zonas.first().waitFor({ timeout: 5000 })
+  if ((await zonas.count()) !== 96) throw new Error('La capa Amenaza no pinta las 96 zonas')
+  await pagina.getByText('Más intenso = más xT generado desde esa zona').waitFor()
+  if (!(await zonas.first().locator('title').textContent())?.match(/: \d+\.\d{2}$/)) {
+    throw new Error('Las zonas de Amenaza no enseñan su xT con dos decimales')
+  }
+  await capturar('amenaza')
+  await boton('Inglaterra').click()
+  await capturar('amenaza-visitante')
+
   await vestuario(pagina, capturar)
 }
 

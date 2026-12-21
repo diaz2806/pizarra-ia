@@ -13,6 +13,7 @@ import type {
   Respuesta,
   TiroDePartido,
   XtDeJugador,
+  XtZonas,
 } from '../api/tipos'
 import { TANDA } from '../replay/juego'
 import partidosJson from './datos/partidos.json'
@@ -176,6 +177,13 @@ export const clienteMock: ClienteApi = {
     await marcasDePrueba('xt-jugadores')
     const { default: datos } = await import('./datos/xt-jugadores.json')
     return datos as unknown as Consulta<XtDeJugador[]>
+  },
+
+  async xtZonas(id) {
+    soloLaFinal(id)
+    await marcasDePrueba('xt-zonas')
+    const { default: datos } = await import('./datos/xt-zonas.json')
+    return datos as unknown as Consulta<XtZonas>
   },
 
   async jugador(id, jugadorId) {

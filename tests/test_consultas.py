@@ -13,6 +13,9 @@ from pizarra.gold import metricas, modelo
 from pizarra.herramientas import ejecutar, validar
 from pizarra.ingesta import pipeline
 from pizarra.ingesta.bronze import ruta_bronze
+from pizarra.ingesta.silver import eventos_silver
+from pizarra.metricas.calcular import cargar_rejilla
+from pizarra.metricas.xt import rejilla_xt
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
@@ -60,6 +63,7 @@ def consultas(engine):
         ),
         ("cambios_tacticos", (FINAL,), "gold.cambio_tactico, gold.alineacion"),
         ("alineaciones", (FINAL, "Spain"), "gold.alineacion, gold.evento"),
+        ("xt_zonas", (FINAL,), "gold.evento, gold.xt_rejilla"),
     ],
 )
 def test_cada_funcion_devuelve_datos_y_fuente(consultas, funcion, argumentos, tabla):
@@ -707,3 +711,38 @@ def test_jugador_que_no_jugo_o_partido_que_no_existe(consultas, crudo):
         consultas.jugador_en_partido(FINAL, 1)
     with pytest.raises(ValueError, match="No existe el partido"):
         consultas.jugador_en_partido(1, _goleadores(crudo)[0])
+
+
+def test_xt_zonas_con_rejilla_trae_las_zonas_de_cada_seleccion(consultas):
+    crudo = json.loads((FIXTURES / f"eventos_{FINAL}.json").read_text(encoding="utf-8"))
+    cargar_rejilla(consultas.engine, rejilla_xt(eventos_silver(crudo)), "prueba")
+    try:
+        respuesta = consultas.xt_zonas(FINAL)
+    finally:
+        with consultas.engine.begin() as conexion:
+            conexion.execute(metricas.xt_rejilla.delete())
+
+    datos = respuesta["datos"]
+    assert (datos["columnas"], datos["filas"]) == (12, 8)
+    assert respuesta["fuente"]["tabla"] == "gold.evento, gold.xt_rejilla"
+    assert {s["seleccion"] for s in datos["selecciones"]} == {"Spain", "England"}
+    for seleccion in datos["selecciones"]:
+        assert seleccion["zonas"]
+        assert seleccion["maximo"] == max(z["xt"] for z in seleccion["zonas"])
+        assert all(
+            0 <= z["columna"] < 12 and 0 <= z["fila"] < 8 and z["xt"] > 0
+            for z in seleccion["zonas"]
+        )
+    json.dumps(respuesta)
+
+
+def test_xt_zonas_sin_rejilla_devuelve_datos_vacios(consultas):
+    respuesta = consultas.xt_zonas(FINAL)
+
+    assert respuesta["datos"] == {"columnas": 12, "filas": 8, "selecciones": []}
+    assert respuesta["fuente"]["tabla"] == "gold.evento, gold.xt_rejilla"
+
+
+def test_xt_zonas_de_un_partido_inexistente_es_un_error(consultas):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        consultas.xt_zonas(123)

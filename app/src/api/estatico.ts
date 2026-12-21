@@ -115,6 +115,7 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
       json(delPartido(id, `/red-pases/${encodeURIComponent(seleccion)}`)),
     tiros: (id) => json(delPartido(id, '/tiros')),
     xtJugadores: (id) => json(delPartido(id, '/xt-jugadores')),
+    xtZonas: (id) => json(delPartido(id, '/xt-zonas')),
     jugador: (id, jugadorId) => json(delPartido(id, `/jugadores/${jugadorId}`)),
 
     replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {

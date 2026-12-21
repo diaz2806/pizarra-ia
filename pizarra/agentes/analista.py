@@ -40,6 +40,7 @@ from pizarra.metricas.xt import (
     rejilla_xt,
     xt_por_equipo,
     xt_por_jugador,
+    xt_por_zonas,
 )
 
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
@@ -70,6 +71,7 @@ GLOSARIO = "\n\n".join(
         ("Cambios de sistema (`cambios_de_sistema`)", cambios_de_sistema),
         ("xT por jugador (`xt_jugadores`)", xt_por_jugador),
         ("xT por selección (`xt_selecciones`)", xt_por_equipo),
+        ("xT por zona de origen (capa Amenaza de la app)", xt_por_zonas),
         ("Zonas del xT (`xt_jugadores`, `xt_selecciones`)", rejilla_xt),
         ("Rejilla de xT entrenada (`gold.xt_rejilla`)", rejilla_de_lotes),
         ("Estilo de juego (`estilo_juego`)", agrupar_estilos),
