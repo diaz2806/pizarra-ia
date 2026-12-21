@@ -186,6 +186,59 @@
   background: var(--grada-alta);
 }
 
+/* Copiar el enlace a este momento (T903): icono solo, junto a «¿Por qué?». */
+.enlace {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  color: var(--cal-tenue);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.enlace:hover {
+  background: var(--grada-alta);
+  color: inherit;
+}
+
+/* Región en vivo: vacía no ocupa sitio; «Enlace copiado» aparece ~2 s. */
+.copiado {
+  margin-top: var(--espacio-sm);
+  color: #7dd3a0;
+  font-size: var(--texto-xs);
+  text-align: right;
+}
+
+.copiado:empty {
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+.copiado:not(:empty) {
+  animation: aparece 150ms ease-out;
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copiado:not(:empty) {
+    animation: none;
+  }
+}
+
 /* Otra alerta se está explicando: se queda a la vista pero no responde. */
 .porque[aria-disabled='true'] {
   opacity: 0.45;
@@ -314,6 +367,11 @@
   .escribiendo,
   .fallo {
     margin-left: 0;
+  }
+
+  .enlace {
+    width: 44px;
+    height: 44px;
   }
 
   .porque {

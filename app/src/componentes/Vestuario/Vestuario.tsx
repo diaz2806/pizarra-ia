@@ -1,6 +1,8 @@
+import { Link } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api, type Respuesta } from '../../api'
+import { enlaceAlMomento } from '../../replay/enlace'
 import { minutoDeJuego } from '../../replay/juego'
 import { claveDeAlerta, type AlertaDelReplay, type Replay } from '../../replay/useReplay'
 import Camiseta from '../Camiseta/Camiseta'
@@ -20,6 +22,32 @@ type Explicacion =
  */
 const clave = (alerta: AlertaDelReplay) =>
   `${alerta.periodo}-${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
+
+/** Copia `texto`; sin `navigator.clipboard` (HTTP, navegadores viejos) usa `execCommand`. */
+async function copiar(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto)
+    return true
+  } catch {
+    const campo = document.createElement('textarea')
+    campo.value = texto
+    campo.setAttribute('readonly', '')
+    campo.style.position = 'fixed'
+    campo.style.opacity = '0'
+    document.body.appendChild(campo)
+    campo.select()
+    try {
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      campo.remove()
+    }
+  }
+}
+
+/** Cuánto se ve «Enlace copiado». */
+const AVISO_MS = 2000
 
 /** Alertas del Observador, de más nueva a más vieja, con la explicación y el sello. */
 export default function Vestuario({
@@ -64,6 +92,17 @@ export default function Vestuario({
     return () => observador.disconnect()
   }, [medir, alertas.length, explicaciones])
   const ocupado = Object.values(explicaciones).some((e) => e.estado === 'trabajando')
+
+  // «Enlace copiado» (T903): la tarjeta que acaba de copiar, durante unos 2 s.
+  const [copiada, setCopiada] = useState<string | null>(null)
+  const aviso = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(aviso.current), [])
+  async function copiarEnlace(alerta: AlertaDelReplay) {
+    if (!(await copiar(enlaceAlMomento(partidoId, alerta)))) return
+    setCopiada(clave(alerta))
+    clearTimeout(aviso.current)
+    aviso.current = setTimeout(() => setCopiada(null), AVISO_MS)
+  }
 
   async function explicar(alerta: AlertaDelReplay) {
     if (ocupado) return
@@ -134,6 +173,15 @@ export default function Vestuario({
                       Observador
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    className={estilos.enlace}
+                    title="Copiar enlace a este momento"
+                    aria-label={`Copiar enlace a este momento: ${minutoDeJuego(alerta)}`}
+                    onClick={() => copiarEnlace(alerta)}
+                  >
+                    <Link size={16} aria-hidden="true" />
+                  </button>
                   {(!explicacion || explicacion.estado === 'error') && (
                     <button
                       type="button"
@@ -147,6 +195,9 @@ export default function Vestuario({
                   )}
                 </div>
 
+                <p className={estilos.copiado} role="status">
+                  {copiada === id ? 'Enlace copiado' : ''}
+                </p>
                 {explicacion?.estado === 'trabajando' && (
                   <p className={estilos.escribiendo}>
                     <Camiseta agente="analista" estado="trabajando" />
