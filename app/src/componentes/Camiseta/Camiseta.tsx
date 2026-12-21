@@ -1,11 +1,10 @@
 // Los agentes son camisetas vistas de espaldas (skill pizarra-ui). La silueta y las
 // medidas salen del prototipo aprobado.
 import estilos from './Camiseta.module.css'
+import { SILUETA } from './silueta'
 
 export type Agente = 'observador' | 'analista' | 'critico'
 export type Estado = 'reposo' | 'trabajando' | 'contento' | 'duda'
-
-const SILUETA = 'M15 5l5-2c1.5 3 6.5 3 8 0l5 2 11 9-5 7-4-3v26H13V18l-4 3-5-7z'
 
 const AGENTES: Record<Agente, { nombre: string; dorsal?: number; clase: string }> = {
   observador: { nombre: 'Observador', dorsal: 7, clase: estilos.observador! },

@@ -144,6 +144,53 @@
   dominant-baseline: central;
 }
 
+.nodo {
+  cursor: pointer;
+}
+
+.nodo:hover circle {
+  stroke: var(--amarilla);
+}
+
+.nodo:focus-visible {
+  outline: none;
+}
+
+.nodo:focus-visible circle {
+  stroke: var(--amarilla);
+  stroke-width: 1;
+}
+
+/* Los jugadores de la red, en una lista que se puede tocar con el dedo. */
+.jugadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-sm);
+  margin: var(--espacio-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jugadores a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  padding: var(--espacio-xs) var(--espacio-md);
+  background: var(--estadio);
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  font-size: var(--texto-sm);
+}
+
+.jugadores b {
+  min-width: 2ch;
+  color: var(--cal-tenue);
+  font: 600 var(--texto-md) var(--cond);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .leyenda {
   display: flex;
   flex-wrap: wrap;

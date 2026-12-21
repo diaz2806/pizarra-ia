@@ -126,11 +126,33 @@ def test_tiros(cliente, consultas):
     assert cuerpo["datos"]
 
 
+def _autor_del_primer_gol(consultas):
+    [gol, *_] = consultas.goles_y_ocasiones(FINAL)["datos"]["goles"]
+    [jugador] = consultas.buscar_jugador(gol["jugador"])["datos"]
+    return jugador["id"]
+
+
+def test_jugador_en_el_partido(cliente, consultas):
+    jugador_id = _autor_del_primer_gol(consultas)
+    cuerpo = cliente.get(f"{URL}/jugadores/{jugador_id}").json()
+
+    assert cuerpo == consultas.jugador_en_partido(FINAL, jugador_id)
+    assert cuerpo["datos"]["acciones"]
+    assert cuerpo["datos"]["estadisticas"]["goles"] == 1
+
+
+@pytest.mark.parametrize("jugador", ["0", "abc", "99999999999999999999"])
+def test_un_id_de_jugador_invalido_da_422(cliente, jugador):
+    assert cliente.get(f"{URL}/jugadores/{jugador}").status_code == 422
+
+
 @pytest.mark.parametrize(
     "ruta",
     [
-        "/api/partidos/1",
+        "/api/partidos/1/jugadores/1",
+        f"{URL}/jugadores/1",  # existe el partido, pero no ese jugador
         "/api/partidos/1/metricas",
+        "/api/partidos/1",
         "/api/partidos/1/tiros",
         "/api/partidos/1/red-pases/Spain",
         "/api/partidos/1/replay",
@@ -439,6 +461,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/metricas",
         "/api/partidos/{partido_id}/red-pases/{seleccion}",
         "/api/partidos/{partido_id}/tiros",
+        "/api/partidos/{partido_id}/jugadores/{jugador_id}",
         "/api/partidos/{partido_id}/replay",
         "/api/partidos/{partido_id}/explicar",
         "/api/partidos/{partido_id}/pregunta",

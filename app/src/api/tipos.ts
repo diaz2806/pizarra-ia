@@ -93,6 +93,68 @@ export interface TiroDePartido {
   penalti: boolean
 }
 
+/** Lo que se pinta en el mapa de un jugador; son las claves de `acciones_por_tipo`. */
+export type TipoAccion =
+  | 'pase'
+  | 'tiro'
+  | 'regate'
+  | 'recuperacion'
+  | 'intercepcion'
+  | 'presion'
+  | 'falta'
+
+/** Una acción de un jugador, en el campo de 120 × 80 (siempre ataca hacia x = 120). */
+export interface AccionDeJugador {
+  tipo: TipoAccion
+  periodo: number
+  minuto: number
+  segundo: number
+  x: number
+  y: number
+  /** Dónde acaba un pase. */
+  fin_x: number | null
+  fin_y: number | null
+  xg: number | null
+  /** En un pase, `null` es completado; en un tiro, `Goal`, `Saved`… */
+  resultado: string | null
+}
+
+/** Las cifras de un jugador en un partido (`estadisticas_jugadores`). */
+export interface EstadisticasJugador {
+  pases: number
+  pases_completados: number
+  pases_ultimo_tercio: number
+  tiros: number
+  tiros_a_puerta: number
+  goles: number
+  xg: number
+  regates_completados: number
+  recuperaciones: number
+  intercepciones: number
+  presiones: number
+  faltas_cometidas: number
+  faltas_recibidas: number
+}
+
+/** Un jugador en un partido (`GET /api/partidos/{id}/jugadores/{jugador_id}`). */
+export interface JugadorEnPartido {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  titular: boolean
+  /** `null` si Gold no lo trae. */
+  dorsal: number | null
+  minutos: number
+  estadisticas: EstadisticasJugador
+  /** `null` si no tiene acciones con xT en el partido. */
+  xt: { xt: number; acciones: number } | null
+  acciones: AccionDeJugador[]
+  acciones_por_tipo: Record<TipoAccion, number>
+}
+
 /** Estilo de juego de una selección en el torneo (`GET /api/selecciones/{s}/estilo`). */
 export interface EstiloJuego {
   seleccion_id: number
@@ -186,6 +248,7 @@ export interface ClienteApi {
   metricas(id: number): Promise<Metricas>
   redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
   tiros(id: number): Promise<Consulta<TiroDePartido[]>>
+  jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
   explicar(id: number, alerta: Alerta): Promise<Respuesta>

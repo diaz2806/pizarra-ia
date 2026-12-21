@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 import type { NodoRed, RedPases } from '../../api'
 import { textoSobre } from '../../estilos/selecciones'
 import estilos from './Campo.module.css'
@@ -24,10 +26,12 @@ function parejas(red: RedPases) {
 /** Cada jugador, con su dorsal, en la posición media desde la que pasa. */
 export default function Red({
   red,
+  partidoId,
   seleccion,
   lados,
 }: {
   red: RedPases
+  partidoId: number
   seleccion: string
   lados: Lados
 }) {
@@ -60,7 +64,15 @@ export default function Red({
       {red.nodos.map((nodo) => {
         const [x, y] = punto(nodo)
         return (
-          <g key={nodo.jugador_id}>
+          // Cada nodo lleva a la página del jugador en este partido. Para el teclado y los
+          // lectores de pantalla está la lista de jugadores bajo el campo (`Campo`).
+          <Link
+            key={nodo.jugador_id}
+            to={`/partido/${partidoId}/jugador/${nodo.jugador_id}`}
+            className={estilos.nodo}
+            tabIndex={-1}
+            aria-hidden="true"
+          >
             <title>
               {nodo.jugador}: {nodo.pases} pases
             </title>
@@ -68,7 +80,7 @@ export default function Red({
             <text className={estilos.dorsal} x={x} y={y} fill={textoSobre(color)}>
               {nodo.dorsal}
             </text>
-          </g>
+          </Link>
         )
       })}
     </>
