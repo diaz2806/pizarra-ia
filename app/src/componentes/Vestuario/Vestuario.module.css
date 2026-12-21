@@ -62,6 +62,15 @@
   transform: rotate(-8deg);
 }
 
+/* Icono de `amenaza_sostenida`: ocupa lo mismo que la tarjeta para no mover el texto. */
+.llama {
+  flex: none;
+  width: 14px;
+  height: 21px;
+  margin-top: 1px; /* Excepción: alinea la llama con la primera línea. */
+  fill: var(--cesped-claro);
+}
+
 .minuto {
   min-width: 34px;
   padding-top: 2px; /* Excepción: alineación óptica con el título. */

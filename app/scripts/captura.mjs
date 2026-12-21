@@ -114,6 +114,12 @@ async function vestuario(pagina, capturar) {
   await ultima.scrollIntoViewIfNeeded()
   await capturar('vestuario-solo')
 
+  // `amenaza_sostenida` (ADR 0008): su texto sale de `datos` del Observador.
+  const amenaza = alertas.filter({ hasText: 'lleva 4 minutos amenazando: 0,34 de xT en 12 acciones' }).first()
+  await amenaza.waitFor()
+  await amenaza.scrollIntoViewIfNeeded()
+  await capturar('vestuario-amenaza', true) // página entera: en móvil el feed no tiene scroll propio
+
   // Las que el Crítico rechaza no se ofrecen solas: se piden con «¿Por qué?».
   const cambio = alertas.filter({ hasText: 'cambia de sistema' }).first()
   await porque(cambio).click()
