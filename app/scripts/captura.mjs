@@ -42,14 +42,29 @@ async function replay(pagina, capturar) {
   await minuto('ArrowRight', 14)
   await capturar('pases')
 
+  // Los saltos no reproducen la secuencia del gol: el marcador cambia al instante.
   for (let i = 0; i < 60 && !(await marcador()).includes('España 1'); i += 1) {
     await minuto('ArrowRight')
   }
   await minuto('ArrowLeft')
+  // El gol (T802): se reproduce en directo y la secuencia de ~1,2 s se congela en su fotograma
+  // central. La marca para los temporizadores de la cola; `getAnimations()` pausa las
+  // animaciones CSS y les pone `currentTime` en 0,6 s (pase y tiro trazados, destello a medias).
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-gol', '1'))
   await boton('Reproducir').click()
-  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
+  await pagina.locator('[data-gol-activo]').waitFor({ state: 'attached', timeout: 30_000 })
   await boton('Pausar').click()
+  await pagina.evaluate((ms) => {
+    for (const animacion of document.getAnimations()) {
+      animacion.pause()
+      animacion.currentTime = ms
+    }
+  }, 600)
   await capturar('gol')
+  // La secuencia sigue su curso: el marcador cambia y la cola queda libre.
+  await pagina.evaluate(() => sessionStorage.removeItem('pizarra:congela-gol'))
+  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
+  await pagina.locator('[data-gol-activo]').waitFor({ state: 'detached', timeout: 5000 })
 
   await minuto('ArrowRight', 60)
   const final = await marcador()

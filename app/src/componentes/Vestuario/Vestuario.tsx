@@ -33,7 +33,18 @@ export default function Vestuario({
   className?: string
 }) {
   const [explicaciones, setExplicaciones] = useState<Record<string, Explicacion>>({})
-  const alertas = replay.alertas
+  // La tarjeta de un gol espera su turno en la cola de la secuencia (T802).
+  const golDe = (alerta: AlertaDelReplay) =>
+    alerta.tipo === 'gol'
+      ? replay.goles.find(
+          (gol) => gol.seleccion === alerta.seleccion && gol.periodo === alerta.periodo && gol.t === alerta.t,
+        )
+      : undefined
+  const alertas = replay.alertas.filter((alerta) => {
+    const gol = golDe(alerta)
+    return !(gol && replay.secuencia.enCola.has(gol.n))
+  })
+  const { activo, ultimo } = replay.secuencia
   // Los degradados de 24 px solo salen si hay más tarjetas en esa dirección.
   const feed = useRef<HTMLOListElement>(null)
   const [mas, setMas] = useState({ arriba: false, abajo: false })
@@ -93,8 +104,14 @@ export default function Vestuario({
             const explicacion: Explicacion | undefined =
               explicaciones[id] ?? (sola && { estado: 'lista', respuesta: sola, sola: true })
             const titulo = tituloAlerta(alerta)
+            // La tarjeta del gol que se está orquestando entra a ~1,0 s y su punto late dos veces.
+            const nGol = golDe(alerta)?.n
+            const entraGol = nGol !== undefined && (nGol === activo?.n || nGol === ultimo?.n)
             return (
-              <li key={id} className={`${estilos.alerta} ${activa ? estilos.activa : ''}`}>
+              <li
+                key={id}
+                className={`${estilos.alerta} ${activa ? estilos.activa : ''} ${entraGol ? estilos.entraGol : ''}`}
+              >
                 <div className={estilos.cab}>
                   {alerta.tipo === 'amenaza_sostenida' ? (
                     // Llama: la amenaza que no se apaga (ADR 0008).
@@ -104,7 +121,10 @@ export default function Vestuario({
                   ) : (
                     <span className={estilos.tarjeta} aria-hidden="true" />
                   )}
-                  <span className={estilos.minuto}>{minutoDeJuego(alerta)}</span>
+                  <span className={estilos.minuto}>
+                    {minutoDeJuego(alerta)}
+                    {entraGol && <i className={estilos.latido} />}
+                  </span>
                   <div className={estilos.texto}>
                     <h3>{titulo}</h3>
                     <p className={estilos.firma}>

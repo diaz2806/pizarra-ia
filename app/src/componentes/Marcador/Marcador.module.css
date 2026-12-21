@@ -102,6 +102,40 @@
   }
 }
 
+/* El goleador del último gol, justo debajo del reloj: entra con un fundido a los 0,9 s de la
+   secuencia (la cifra ya ha girado) y se retira solo. Sin movimiento no se dibuja: la lista de
+   goleadores ya lo dice. */
+.autor {
+  min-height: 20px;
+  color: var(--amarilla);
+  font: 600 14px/20px var(--cond);
+  opacity: 0;
+  animation: autor 4s ease-out both;
+}
+
+@keyframes autor {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  8%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .autor {
+    display: none;
+  }
+}
+
 .goleadores {
   padding: 0;
   list-style: none;
@@ -127,6 +161,7 @@
 
   .nombre,
   .goleadores,
+  .autor,
   .contexto {
     display: none;
   }

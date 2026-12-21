@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { api, type Alerta, type EventoReplay, type Respuesta } from '../api'
+import { useSecuenciaGol } from './gol'
 import { esGol, esTiro, TANDA } from './juego'
 
 export const VELOCIDADES = [1, 10, 30] as const
@@ -74,6 +75,8 @@ export function useReplay(id: number) {
   const [velocidad, setVelocidad] = useState<Velocidad>(30)
   // Cambia cuando se corta o se completa la descarga, para repintar.
   const [, setCierre] = useState(0)
+  // Cuenta los saltos del usuario: tras uno, la cola de goles se vacía (T802).
+  const [salto, setSalto] = useState(0)
 
   function mover(nuevo: number) {
     reloj.current = nuevo
@@ -164,6 +167,7 @@ export function useReplay(id: number) {
     const tope = completo ? jugadas[jugadas.length - 1]!.t : Infinity
     const destino = Math.min(Math.max(reloj.current + segundos, 0), tope)
     mover(destino)
+    setSalto((veces) => veces + 1)
     if (destino === tope) setEstado('terminado')
     else if (estado === 'sin-empezar' || estado === 'terminado') setEstado('pausa')
   }
@@ -182,6 +186,8 @@ export function useReplay(id: number) {
   const actual = jugados ? jugadas[jugados - 1] : undefined
   // El reloj sigue corriendo en las interrupciones, aunque no haya eventos.
   const segundos = actual && actual.minuto * 60 + actual.segundo + Math.floor(t - actual.t)
+  const goles = tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro))
+  const secuencia = useSecuenciaGol(goles, { t, ventana, salto })
 
   return {
     estado,
@@ -202,7 +208,12 @@ export function useReplay(id: number) {
     recientes: jugadas.slice(hasta(jugadas, t - ventana * DURA_GOL), jugados),
     /** Todos los tiros hasta ahora, sin la tanda. */
     tiros: tirados.filter((tiro) => tiro.periodo !== TANDA),
-    goles: tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro)),
+    /** Todos los goles hasta ahora. */
+    goles,
+    /** Los goles que ya cuentan en el marcador: sin los que aún esperan su secuencia. */
+    golesVisibles: goles.filter((gol) => !secuencia.pendientes.has(gol.n)),
+    /** La secuencia del gol: cuál se orquesta, cuál fue el último y cuáles esperan. */
+    secuencia,
     alertas: alertas.slice(0, empezado ? hasta(alertas, t) : 0),
     /** Lo que el Analista ya ha explicado solo, por `claveDeAlerta`. */
     explicaciones: flujo.current.explicaciones,

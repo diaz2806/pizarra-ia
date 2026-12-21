@@ -19,7 +19,10 @@ export default function Marcador({
   const [colorLocal, colorVisitante] = coloresPartido(local, visitante)
   // Si el replay no ha llegado a empezar por un error, no se enseña un 0–0 falso.
   const enReplay = replay.estado !== 'sin-empezar' && !(replay.cortado && !replay.reloj)
-  const golesDe = (seleccion: string) => replay.goles.filter((gol) => gol.seleccion === seleccion)
+  // La cifra y el goleador esperan a la secuencia del gol (~0,9 s): el campo dibuja antes.
+  const golesDe = (seleccion: string) =>
+    replay.golesVisibles.filter((gol) => gol.seleccion === seleccion)
+  const autor = enReplay ? replay.secuencia.ultimo : undefined
   const golesLocal = enReplay ? golesDe(local).length : partido.datos.goles_local
   const golesVisitante = enReplay ? golesDe(visitante).length : partido.datos.goles_visitante
 
@@ -67,6 +70,12 @@ export default function Marcador({
               : replay.reloj
                 ? minutoDeJuego(replay.reloj)
                 : 'Cargando…'}
+        </p>
+        {/* Debajo del reloj, siempre con su hueco para que la página no salte: el goleador
+            entra con un fundido a los 0,9 s de la secuencia y se retira solo. */}
+        <p key={autor?.n} className={estilos.autor} aria-hidden="true">
+          {autor &&
+            `Gol: ${autor.tipo === 'Own Goal For' ? 'en propia puerta' : autor.jugador} ${minutoDeJuego(autor)}`}
         </p>
         <div className={estilos.pie}>
           <p className={estilos.contexto}>
