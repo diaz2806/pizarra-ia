@@ -1,18 +1,21 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { modoDemo, usaMocks } from './api'
 import Cabecera from './componentes/Cabecera/Cabecera'
 import FranjaDemo from './componentes/FranjaDemo/FranjaDemo'
 import FuentesVista, { ProveedorFuentes } from './componentes/FuentesVista/FuentesVista'
+import Hueco from './componentes/Hueco/Hueco'
 import Splash from './componentes/Splash/Splash'
-import Camisetas from './paginas/Camisetas/Camisetas'
 import Inicio from './paginas/Inicio/Inicio'
-import Informe from './paginas/Informe/Informe'
-import Jugador from './paginas/Jugador/Jugador'
-import Partido from './paginas/Partido/Partido'
-import Rival from './paginas/Rival/Rival'
-import Seleccion from './paginas/Seleccion/Seleccion'
+
+// Inicio es la ruta de entrada: va en el bundle inicial. El resto se carga al navegar.
+const Camisetas = lazy(() => import('./paginas/Camisetas/Camisetas'))
+const Informe = lazy(() => import('./paginas/Informe/Informe'))
+const Jugador = lazy(() => import('./paginas/Jugador/Jugador'))
+const Partido = lazy(() => import('./paginas/Partido/Partido'))
+const Rival = lazy(() => import('./paginas/Rival/Rival'))
+const Seleccion = lazy(() => import('./paginas/Seleccion/Seleccion'))
 
 export default function App() {
   const { pathname } = useLocation()
@@ -24,6 +27,8 @@ export default function App() {
       {modoDemo && <FranjaDemo />}
       <Cabecera />
       <ProveedorFuentes>
+        {/* TODO(T904): sustituir este «Cargando» por un esqueleto con la forma de la página. */}
+        <Suspense fallback={<Hueco texto="Cargando…" />}>
         <Routes>
           <Route path="/" element={<Inicio />} />
           <Route path="/partido/:id" element={<Partido />} />
@@ -35,6 +40,7 @@ export default function App() {
           <Route path="/camisetas" element={<Camisetas />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
         <FuentesVista />
       </ProveedorFuentes>
       <footer className="pie">

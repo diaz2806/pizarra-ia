@@ -7,7 +7,7 @@ import Pregunta from '../../componentes/Pregunta/Pregunta'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
-import { ListaSelecciones } from '../Seleccion/Seleccion'
+import ListaSelecciones from '../Seleccion/ListaSelecciones'
 import { montarCuadro, RONDAS, type Cruce } from './cuadro'
 import estilos from './Inicio.module.css'
 
