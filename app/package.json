@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
+    "test": "node --experimental-strip-types scripts/cuadro-test.mjs",
     "captura": "node scripts/captura.mjs",
     "demo-test": "node scripts/demo-test.mjs"
   },

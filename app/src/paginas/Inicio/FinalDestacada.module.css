@@ -1,0 +1,107 @@
+.final {
+  margin-bottom: var(--separacion);
+}
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 300px) auto;
+  align-items: center;
+  gap: var(--separacion);
+  margin-top: 8px;
+}
+
+.marcador {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.equipo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 28px var(--cond);
+}
+
+.equipo svg {
+  width: 36px;
+  height: 24px;
+}
+
+.resultado {
+  font: 700 64px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.columnas ul {
+  margin: 0;
+  padding: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-md);
+  list-style: none;
+}
+
+.columnas ul:last-child {
+  text-align: right;
+}
+
+.momentum {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--estadio);
+  background: var(--amarilla);
+  border-radius: var(--radio-dato);
+  font: 600 var(--texto-md) var(--texto);
+  text-decoration: none;
+}
+
+.boton:hover {
+  background: var(--cal);
+}
+
+@media (max-width: 1199px) {
+  .cuerpo {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .dominio {
+    grid-column: 1 / -1;
+  }
+
+  .boton {
+    grid-column: 1 / -1;
+  }
+}
+
+/* En móvil la franja va encima del cuadro y todo se apila. */
+@media (max-width: 768px) {
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .marcador {
+    justify-content: center;
+  }
+
+  .resultado {
+    font-size: 48px;
+  }
+}
