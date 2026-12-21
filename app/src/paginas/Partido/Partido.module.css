@@ -62,6 +62,21 @@
   min-width: 0;
 }
 
+/* Escritorio: el vestuario arranca arriba, alineado con el campo, y mide lo que campo +
+   momentum. Su contenido no cuenta para el alto de las filas (el panel va en absoluto):
+   lo dicta la columna izquierda, y el feed tiene su propio scroll. */
+@media (min-width: 1024px) {
+  .vestuario {
+    position: relative;
+    min-height: 320px; /* Excepción: pantallas bajas, para que el panel no se quede minúsculo. */
+  }
+
+  .vestuario > :global(.panel) {
+    position: absolute;
+    inset: 0;
+  }
+}
+
 /* Jerarquía: el campo manda; el resto es secundario y pesa menos. */
 .campo {
   border-color: var(--cal-tenue);
