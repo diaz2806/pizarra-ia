@@ -233,7 +233,32 @@
     min-height: 44px;
   }
 
+  /* A 390 px una unidad del viewBox son ~3 px: flechas, orígenes y jugadores más grandes
+     (el CSS manda sobre los atributos SVG). Las puntas crecen con el trazo. */
+  .flecha {
+    stroke-width: 0.95;
+  }
+
+  .destacada {
+    stroke-width: 1.3;
+  }
+
+  .origen {
+    r: 1.6;
+  }
+
+  .jugador {
+    r: 4.8;
+  }
+
+  .dorsal {
+    font-size: 5.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  }
+
+  /* Leyenda compacta: huecos pequeños y letra menor, para que quepa en dos líneas. */
   .leyenda {
+    gap: var(--espacio-xs) var(--espacio-md);
+    margin-top: var(--espacio-sm);
     font-size: var(--texto-xs);
   }
 }

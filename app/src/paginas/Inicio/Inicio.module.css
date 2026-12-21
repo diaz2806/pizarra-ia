@@ -153,6 +153,24 @@
     gap: 12px;
   }
 
+  /* Cruces más bajos para acortar los octavos; la Final sigue centrada en su columna. */
+  .ronda ol {
+    margin-top: var(--espacio-sm);
+  }
+
+  .ronda li {
+    padding: 2px 0;
+  }
+
+  .cruce {
+    padding: 4px 8px;
+  }
+
+  .cruce > span {
+    font-size: 17px;
+    line-height: 1.2;
+  }
+
   .grupos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

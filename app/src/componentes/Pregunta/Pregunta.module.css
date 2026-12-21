@@ -145,6 +145,25 @@
 }
 
 @media (max-width: 768px) {
+  /* Carrusel: una sola fila que se desliza, para que el cuadro de texto no baje. */
+  .propuestas {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--espacio-xs));
+    padding: var(--espacio-xs);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+
+  .propuestas li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  .chip {
+    white-space: nowrap;
+  }
+
   .chip,
   .formulario input,
   .formulario button {
