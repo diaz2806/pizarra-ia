@@ -9,6 +9,7 @@ import type { Replay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import estilos from './Campo.module.css'
+import Amenaza from './Amenaza'
 import Balon from './Balon'
 import Cesped from './Cesped'
 import JugadaGol from './JugadaGol'
@@ -17,29 +18,40 @@ import { lados } from './lados'
 import Red, { MINIMO_ENLACE } from './Red'
 import Tiro from './Tiro'
 
-const CAPAS = ['Jugadas', 'Tiros', 'Red de pases'] as const
+const CAPAS = ['Jugadas', 'Tiros', 'Red de pases', 'Amenaza'] as const
 type Capa = (typeof CAPAS)[number]
 
 export default function Campo({ partido, replay }: { partido: Partido; replay: Replay }) {
   const { id, local, visitante } = partido
   const [capa, setCapa] = useState<Capa>('Jugadas')
   const [deRed, setDeRed] = useState(local)
+  const [deAmenaza, setDeAmenaza] = useState(local)
   const colores = coloresPartido(local, visitante)
   const campo = lados(local, visitante, colores)
   const enRed = capa === 'Red de pases'
-  // La red no depende del replay: se pide al abrir su capa.
+  const enAmenaza = capa === 'Amenaza'
+  // La red y la amenaza no dependen del replay: se piden al abrir su capa.
   const red = useConsulta(
     async () => (enRed ? api.redPases(id, deRed) : null),
     enRed ? `${id}/${deRed}` : '',
   )
+  const amenaza = useConsulta(async () => (enAmenaza ? api.xtZonas(id) : null), enAmenaza ? id : '')
+  // Sin rejilla de xT en Gold la API devuelve `selecciones: []`: no hay nada que pintar.
+  const sinAmenaza = enAmenaza && amenaza.datos && amenaza.datos.datos.selecciones.length === 0
 
   const aviso = enRed
     ? red.error
       ? `No se ha podido cargar la red de pases. ${red.error}.`
       : !red.datos && 'Cargando la red de pases…'
-    : replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
+    : enAmenaza
+      ? amenaza.error
+        ? `No se ha podido cargar la amenaza. ${amenaza.error}.`
+        : !amenaza.datos
+          ? 'Cargando la amenaza…'
+          : sinAmenaza && 'Aún no hay xT por zonas: falta entrenar la rejilla de xT en Gold.'
+      : replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
   // La secuencia del gol: el gol y su pase previo los dibuja `JugadaGol`, no `Jugadas`.
-  const golActivo = enRed ? undefined : replay.secuencia.activo
+  const golActivo = enRed || enAmenaza ? undefined : replay.secuencia.activo
   const iGol = golActivo ? replay.recientes.findIndex((jugada) => jugada.n === golActivo.n) : -1
   const iPase = iGol >= 0 ? paseDelTiro(replay.recientes, iGol) : undefined
   const previo = iPase === undefined ? undefined : replay.recientes[iPase]
@@ -97,6 +109,9 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
           {enRed && red.datos && (
             <Red red={red.datos.datos} partidoId={id} seleccion={deRed} lados={campo} />
           )}
+          {enAmenaza && amenaza.datos && !sinAmenaza && (
+            <Amenaza datos={amenaza.datos.datos} seleccion={deAmenaza} lados={campo} />
+          )}
           {/* La jugada del gol, ~1,2 s: pase, tiro, destello en la portería y red que vibra. */}
           {golActivo && <JugadaGol key={golActivo.n} gol={golActivo} previo={previo} lados={campo} />}
         </svg>
@@ -123,6 +138,27 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
             <span>Grosor = pases entre los dos ({MINIMO_ENLACE} o más)</span>
             <span>Hasta su primer cambio</span>
             {red.datos && <ChipFuente fuente={red.datos.fuente} />}
+          </>
+        ) : enAmenaza ? (
+          <>
+            <Opciones nombre="Selección de la amenaza">
+              {[local, visitante].map((seleccion) => (
+                <button
+                  key={seleccion}
+                  type="button"
+                  aria-pressed={deAmenaza === seleccion}
+                  onClick={() => setDeAmenaza(seleccion)}
+                >
+                  <i className={estilos.punto} style={{ background: campo.colorDe(seleccion) }} />
+                  {nombreSeleccion(seleccion)}
+                </button>
+              ))}
+            </Opciones>
+            <span>
+              <i className={estilos.punto} style={{ background: 'var(--amarilla)' }} />
+              Más intenso = más xT generado desde esa zona
+            </span>
+            {amenaza.datos && <ChipFuente fuente={amenaza.datos.fuente} />}
           </>
         ) : (
           <>

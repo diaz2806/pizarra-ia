@@ -14,12 +14,15 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 
 import unicodedata
 
+import pandas as pd
 from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 
 from pizarra import rag
 from pizarra.gold import metricas, modelo
+from pizarra.metricas.calcular import rejilla_gold
 from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO
 from pizarra.metricas.lectura import lectura_partido, lectura_tramos, lectura_xt
+from pizarra.metricas.xt import COLUMNAS, FILAS, xt_por_zonas
 
 # El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
 from pizarra.metricas.formaciones import _presentar as presentar_formacion
@@ -994,6 +997,77 @@ class Consultas:
         )
         respuesta["lectura"] = lectura_xt(respuesta["datos"])
         return respuesta
+
+    def xt_zonas(self, partido_id):
+        """xT que generó cada selección desde cada zona del campo (rejilla 12 x 8).
+
+        `datos` trae `columnas`, `filas` y `selecciones`: una por selección, con su
+        `seleccion`, `seleccion_id`, sus `zonas` (`columna`, `fila`, `xt`, solo las de
+        xT positivo) y `maximo`, el mayor `xt` de sus zonas (0 si no hay). El cálculo
+        es `xt_por_zonas`, con los eventos de `gold.evento` y la rejilla entrenada de
+        `gold.xt_rejilla`. Sin rejilla no calcula nada: `selecciones` va vacío.
+        """
+        self._comprobar_partido(partido_id)
+        fuente = (modelo.evento, metricas.xt_rejilla)
+        datos = {"columnas": COLUMNAS, "filas": FILAS, "selecciones": []}
+        rejilla = rejilla_gold(self._engine)
+        if rejilla is None:
+            return _respuesta(datos, *fuente, partido_id=partido_id)
+        evento = modelo.evento.c
+        filas = self._filas(
+            select(
+                evento.tipo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre.label("team"),
+                evento.jugador_id.label("player"),
+                evento.x,
+                evento.y,
+                evento.fin_x,
+                evento.fin_y,
+                evento.resultado,
+            )
+            .join_from(
+                modelo.evento,
+                modelo.seleccion,
+                evento.seleccion_id == modelo.seleccion.c.id,
+            )
+            .where(evento.partido_id == partido_id, evento.tipo.in_(["Pass", "Carry"]))
+            .order_by(evento.periodo, evento.indice)
+        )
+        eventos = pd.DataFrame(
+            filas,
+            columns=[
+                "tipo",
+                "seleccion_id",
+                "team",
+                "player",
+                "x",
+                "y",
+                "fin_x",
+                "fin_y",
+                "resultado",
+            ],
+        )
+        # Solo un pase tiene resultado que lo haga fallido; en una conducción no cuenta.
+        eventos["pass_outcome"] = eventos["resultado"].where(eventos["tipo"] == "Pass")
+        ids = dict(zip(eventos["team"], eventos["seleccion_id"]))
+        zonas = xt_por_zonas(eventos, rejilla)
+        for nombre in sorted(ids, key=lambda n: ids[n]):
+            propias = zonas[zonas["team"] == nombre]
+            datos["selecciones"].append(
+                {
+                    "seleccion": nombre,
+                    "seleccion_id": int(ids[nombre]),
+                    "zonas": [
+                        {"columna": int(c), "fila": int(f), "xt": float(v)}
+                        for c, f, v in zip(
+                            propias["columna"], propias["fila"], propias["xt"]
+                        )
+                    ],
+                    "maximo": float(propias["xt"].max()) if len(propias) else 0.0,
+                }
+            )
+        return _respuesta(datos, *fuente, partido_id=partido_id)
 
     def estilo_juego(self, seleccion):
         """Estilo de juego de una selección en todo el torneo.

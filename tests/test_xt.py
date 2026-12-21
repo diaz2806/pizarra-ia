@@ -4,11 +4,12 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from pizarra.ingesta.silver import eventos_silver
-from pizarra.metricas.xt import xt_por_equipo, xt_por_jugador
+from pizarra.metricas.xt import rejilla_xt, xt_por_equipo, xt_por_jugador, xt_por_zonas
 
 RUTA = Path(__file__).parent / "fixtures" / "eventos_3943043.json"
 
@@ -65,6 +66,51 @@ def test_pase_hacia_atras_no_suma_xt_positivo_aunque_la_zona_valga_mas():
     por_jugador = xt_por_jugador(eventos).set_index("jugador")
     assert por_jugador.loc["J", "xt"] == 0
     assert por_jugador.loc["K", "xt"] > 0
+
+
+def test_xt_por_zonas_a_mano():
+    rejilla = np.zeros((12, 8))
+    rejilla[4, 4], rejilla[10, 4] = 0.1, 0.3
+    rejilla[10, 1] = 0.05
+    eventos = pd.DataFrame(
+        [
+            mov("Pass", 40, 40, 100, 40),  # zona (4, 4): +0,2
+            mov("Carry", 41, 45, 101, 45, jugador="K"),  # zona (4, 4): +0,2
+            mov("Pass", 20, 10, 100, 10),  # zona (2, 1): +0,05
+            mov("Pass", 40, 40, 100, 40, outcome="Incomplete"),  # fallido: 0
+            mov("Pass", 100, 40, 40, 40),  # hacia atrás: 0
+            mov("Pass", 40, 40, 100, 40, team="B"),  # otra selección: +0,2
+        ]
+    )
+
+    zonas = xt_por_zonas(eventos, rejilla)
+
+    esperado = {
+        ("A", 2, 1): 0.05,
+        ("A", 4, 4): 0.4,
+        ("B", 4, 4): 0.2,
+    }
+    obtenido = {
+        (t, int(c), int(f)): xt
+        for t, c, f, xt in zip(zonas["team"], zonas["columna"], zonas["fila"], zonas["xt"])
+    }
+    assert obtenido.keys() == esperado.keys()
+    for clave, valor in esperado.items():
+        assert obtenido[clave] == pytest.approx(valor)
+
+
+def test_xt_por_zonas_suma_el_xt_de_cada_seleccion_en_la_final(eventos):
+    rejilla = rejilla_xt(eventos)
+
+    por_zonas = xt_por_zonas(eventos, rejilla).groupby("team")["xt"].sum()
+    por_equipo = xt_por_equipo(eventos, rejilla).set_index("team")["xt"]
+
+    assert set(por_zonas.index) == {"Spain", "England"}
+    for team in por_zonas.index:
+        assert por_zonas[team] == pytest.approx(por_equipo[team])
+    zonas = xt_por_zonas(eventos, rejilla)
+    assert zonas["columna"].between(0, 11).all() and zonas["fila"].between(0, 7).all()
+    assert (zonas["xt"] > 0).all()
 
 
 def test_pase_fallido_no_suma_ni_resta_xt():

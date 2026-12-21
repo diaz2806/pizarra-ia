@@ -286,6 +286,7 @@ Silver de `PIZARRA_DATOS` (por defecto, `data/`). No tiene autenticación: es so
 | `GET /api/partidos/{id}/red-pases/{seleccion}` | Red de pases de una selección |
 | `GET /api/partidos/{id}/tiros` | Tiros del partido (mapa de tiros) |
 | `GET /api/partidos/{id}/xt-jugadores` | Los 5 jugadores con más xT de cada selección, con dorsal |
+| `GET /api/partidos/{id}/xt-zonas` | xT que generó cada selección desde cada zona (12 x 8), para la capa «Amenaza»; vacío sin `gold.xt_rejilla` |
 | `GET /api/partidos/{id}/jugadores/{jugador_id}` | Un jugador en el partido |
 | `GET /api/partidos/{id}/replay` | Replay por SSE (eventos, alertas, explicaciones) |
 | `POST /api/partidos/{id}/explicar` | Explicación del Analista de una alerta |

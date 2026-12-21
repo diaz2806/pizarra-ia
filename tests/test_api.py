@@ -127,6 +127,14 @@ def test_xt_de_los_jugadores(cliente, consultas):
     assert len(cuerpo["datos"]) == 10
 
 
+def test_xt_por_zonas(cliente, consultas):
+    cuerpo = cliente.get(f"{URL}/xt-zonas").json()
+
+    assert cuerpo == consultas.xt_zonas(FINAL)
+    assert cuerpo["fuente"]["tabla"] == "gold.evento, gold.xt_rejilla"
+    assert cliente.get("/api/partidos/1/xt-zonas").status_code == 404
+
+
 def test_tiros(cliente, consultas):
     cuerpo = cliente.get(f"{URL}/tiros").json()
 
@@ -471,6 +479,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/red-pases/{seleccion}",
         "/api/partidos/{partido_id}/tiros",
         "/api/partidos/{partido_id}/xt-jugadores",
+        "/api/partidos/{partido_id}/xt-zonas",
         "/api/partidos/{partido_id}/jugadores/{jugador_id}",
         "/api/partidos/{partido_id}/replay",
         "/api/partidos/{partido_id}/explicar",
