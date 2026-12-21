@@ -49,7 +49,7 @@ flowchart LR
 - Las decisiones de arquitectura están en [`docs/adr/`](docs/adr/): datos de StatsBomb (0001),
   modelo Gold (0002), reglas del Observador (0003), LLM local con Ollama (0004), API y
   frontend (0005), xT entrenado con Wyscout (0006), RAG con pgvector (0007) y la alerta
-  `amenaza_sostenida` (0008).
+  `amenaza_sostenida` (0008) y la demo estática (0009).
 
 ## Arrancar paso a paso
 
@@ -123,6 +123,32 @@ npm run dev        # http://localhost:5173
 
 Sin más configuración usa datos de ejemplo. Los comandos, la conexión con la API y las
 capturas están en [`app/README.md`](app/README.md).
+
+## Demo
+
+La demo es una web estática en GitHub Pages: https://diaz2806.github.io/pizarra-ia/ (tras
+publicarla y activar Pages, ver abajo). Es la app con datos precalculados de la Euro 2024,
+sin servidor ni modelo.
+
+- **Qué se ve:** partidos, métricas, red de pases, tiros, fichas de jugador, informes de
+  partido y de selección, replay con sus alertas y explicaciones, y las preguntas propuestas
+  con su respuesta verificada.
+- **Qué no:** las preguntas libres. Solo responde a las propuestas que tienen respuesta
+  guardada; con el proyecto en local puedes preguntar lo que quieras.
+
+Para regenerarla (con Gold cargada, el modelo elegido y `PIZARRA_DB_URL` definida), en
+PowerShell:
+
+```powershell
+./scripts/publicar_demo.ps1                      # todos los partidos de Gold
+./scripts/publicar_demo.ps1 -Partidos 3943043    # solo algunos
+```
+
+Precalienta las respuestas, exporta la API a `app/public/demo/` (fuera de git), compila la
+app con `VITE_MODO=estatico` y `VITE_BASE=/pizarra-ia/`, y publica `app/dist` en la rama
+`gh-pages` (solo esa rama). La primera vez, activa Pages a mano: *Ajustes → Pages →
+Deploy from a branch → `gh-pages`*. Hay que regenerarla cuando cambien los datos. Las
+razones están en el [ADR 0009](docs/adr/0009-demo-estatica.md).
 
 ## Servidor MCP `pizarra-mcp`
 
