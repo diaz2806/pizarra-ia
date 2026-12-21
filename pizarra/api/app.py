@@ -45,6 +45,7 @@ from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
 from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta.pipeline import leer_eventos_silver
+from pizarra.metricas.calcular import rejilla_gold
 from pizarra.replay.fuente import ReplaySource
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -186,10 +187,19 @@ def crear_app(
             raise HTTPException(404, "No hay eventos de este partido") from None
         return eventos.assign(resultado=resultado_eventos(eventos))
 
+    @lru_cache(maxsize=1)
+    def rejilla():
+        """La rejilla de xT de Gold, o `None`: sin ella no hay `amenaza_sostenida`."""
+        try:
+            return rejilla_gold(gold().engine)
+        except Exception:
+            registro.warning("Sin rejilla de xT: no habrá alertas de amenaza")
+            return None
+
     @lru_cache(maxsize=MAX_ALERTAS_EN_MEMORIA)
     def alertas_de(partido_id):
         # Si no hay eventos lanza el 404, y las excepciones no se guardan.
-        return tuple(_alertas(eventos_o_404(partido_id)))
+        return tuple(_alertas(eventos_o_404(partido_id), rejilla()))
 
     @app.middleware("http")
     async def ocultar_errores(peticion, siguiente):
@@ -268,7 +278,7 @@ def crear_app(
         eventos = eventos_o_404(partido_id)
         fuente = ReplaySource(eventos, velocidad, desde, dormir)
         return StreamingResponse(
-            _emitir(eventos, fuente, partido_id, explicador),
+            _emitir(eventos, fuente, partido_id, explicador, rejilla()),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache"},
         )
@@ -438,20 +448,20 @@ def _no_esperar(segundos):
     pass
 
 
-def _alertas(eventos):
+def _alertas(eventos, rejilla=None):
     """Todas las alertas del partido, en orden."""
-    observador = Observador()
+    observador = Observador(rejilla)
     for evento in ReplaySource(eventos, dormir=_no_esperar):
         yield from observador.procesar(evento)
 
 
-def _emitir(eventos, fuente, partido_id=None, explicador=None):
+def _emitir(eventos, fuente, partido_id=None, explicador=None, rejilla=None):
     """Mensajes SSE de `fuente`, un tramo final del partido `eventos`.
 
     Con `explicador`, cada alerta se pide explicar y, tras cada evento, salen las
     explicaciones que ya estén listas.
     """
-    observador = Observador()
+    observador = Observador(rejilla)
     anteriores = ReplaySource(eventos, dormir=_no_esperar)
     pendientes = []  # alertas de este replay sin explicación enviada
     for numero, evento in enumerate(fuente):
