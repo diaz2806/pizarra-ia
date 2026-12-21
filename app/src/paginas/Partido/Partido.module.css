@@ -6,12 +6,18 @@
     'campo campo campo campo campo campo campo vest vest vest vest vest'
     'momentum momentum momentum momentum momentum momentum momentum vest vest vest vest vest'
     'cara cara cara cara cara cara cara pregunta pregunta pregunta pregunta pregunta'
+    'jugadores jugadores jugadores jugadores jugadores jugadores jugadores pregunta pregunta pregunta pregunta pregunta'
     'tiros tiros tiros tiros tiros tiros tiros pregunta pregunta pregunta pregunta pregunta';
   gap: var(--separacion);
 }
 
 .tiros {
   grid-area: tiros;
+}
+
+.jugadores {
+  grid-area: jugadores;
+  font-size: var(--texto-sm);
 }
 
 .campo {
@@ -96,6 +102,7 @@
       'campo campo'
       'momentum momentum'
       'vest cara'
+      'jugadores jugadores'
       'tiros tiros'
       'pregunta pregunta';
   }
