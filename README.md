@@ -46,7 +46,10 @@ flowchart LR
   calcula una cifra: solo interpreta las que devuelve el código.
 - **Agentes**: el Observador (reglas) genera alertas; el Analista (LLM) las explica y responde
   preguntas con las herramientas sobre Gold; el Crítico comprueba cada cifra contra Gold.
-- Las decisiones de arquitectura están en [`docs/adr/`](docs/adr/).
+- Las decisiones de arquitectura están en [`docs/adr/`](docs/adr/): datos de StatsBomb (0001),
+  modelo Gold (0002), reglas del Observador (0003), LLM local con Ollama (0004), API y
+  frontend (0005), xT entrenado con Wyscout (0006), RAG con pgvector (0007) y la alerta
+  `amenaza_sostenida` (0008).
 
 ## Arrancar paso a paso
 
@@ -123,8 +126,10 @@ capturas están en [`app/README.md`](app/README.md).
 
 ## Servidor MCP `pizarra-mcp`
 
-Expone Gold como herramientas de solo lectura: `listar_partidos`, `partido`,
-`resumen_partido`, `goles_y_ocasiones`, `estadisticas_jugadores`, `cambios_tacticos`, `alineaciones`, `metricas_partido`,
+Expone Gold como 16 herramientas de solo lectura (el catálogo de `pizarra/herramientas.py`,
+el mismo que usa el Analista): `listar_partidos`, `partido`,
+`resumen_partido`, `buscar_en_informes`, `goles_y_ocasiones`, `estadisticas_jugadores`,
+`cambios_tacticos`, `alineaciones`, `metricas_partido`,
 `metricas_tramos`, `eventos`, `buscar_jugador`, `red_pases`, `xt_jugadores`,
 `xt_selecciones` y `estilo_juego`. Cada respuesta trae `datos` y
 `fuente` (tabla y filtros). `alineaciones` necesita los partidos cargados con la versión
@@ -248,6 +253,59 @@ uvicorn pizarra.api.app:app --reload
 Los endpoints están documentados en http://localhost:8000/docs. El replay lee los eventos de
 Silver de `PIZARRA_DATOS` (por defecto, `data/`). No tiene autenticación: es solo para local.
 
+| Endpoint | Qué devuelve |
+| --- | --- |
+| `GET /api/partidos` y `/api/partidos/{id}` | Lista de partidos; fecha, fase, selecciones y marcador |
+| `GET /api/partidos/{id}/metricas` | Métricas del partido y por tramos, con su fuente |
+| `GET /api/partidos/{id}/red-pases/{seleccion}` | Red de pases de una selección |
+| `GET /api/partidos/{id}/tiros` | Tiros del partido (mapa de tiros) |
+| `GET /api/partidos/{id}/jugadores/{jugador_id}` | Un jugador en el partido |
+| `GET /api/partidos/{id}/replay` | Replay por SSE (eventos, alertas, explicaciones) |
+| `POST /api/partidos/{id}/explicar` | Explicación del Analista de una alerta |
+| `POST /api/partidos/{id}/pregunta` y `/pregunta/flujo` | Pregunta al Analista sobre el partido |
+| `GET /api/partidos/{id}/informe` | Informe de partido |
+| `POST /api/torneo/pregunta` y `/pregunta/flujo` | Pregunta al Analista sobre todo el torneo |
+| `GET /api/selecciones/{seleccion}/informe`, `/estilo` y `/rival` | Informe, estilo de juego y «Preparar rival» |
+
+### Mapa de tiros
+
+`GET /api/partidos/{id}/tiros` (`Consultas.tiros`) devuelve los tiros del partido en orden de
+juego, cada uno con minuto, selección, jugador, posición (campo de 120×80 de StatsBomb),
+`xg`, resultado y si fue gol o penalti. La tanda de penaltis y los goles en propia puerta no
+salen. Las cifras son los eventos `Shot` de `gold.evento` (con `gold.seleccion` y
+`gold.jugador` para los nombres); el xG es el de StatsBomb, no se calcula.
+
+### Página de jugador
+
+`GET /api/partidos/{id}/jugadores/{jugador_id}` (`Consultas.jugador_en_partido`) devuelve
+quién es, minutos jugados, sus estadísticas, su xT y la posición de sus acciones, para
+dibujarlas en el campo. Responde 404 si el jugador no jugó el partido. No calcula ninguna
+métrica nueva: reutiliza `estadisticas_jugadores` y `xt_jugadores`. Sale de `gold.alineacion`,
+`gold.evento`, `gold.jugador`, `gold.cambio_tactico` (dorsal del suplente) y
+`gold.xt_jugador`.
+
+### Preguntas sobre el torneo
+
+`POST /api/torneo/pregunta/flujo` hace una pregunta al Analista sin fijar un partido. Es un
+flujo SSE como el de `/api/partidos/{id}/pregunta/flujo` (`progreso` y, al final, la
+`respuesta` con sus fuentes y el veredicto del Crítico); `POST /api/torneo/pregunta` da la
+respuesta de una vez. El Analista tira de las herramientas de Gold y de `buscar_en_informes`,
+la búsqueda del [RAG](#rag-preguntas-del-torneo) sobre `gold.fragmento`. Si no hay modelo
+disponible responde 502 antes de abrir el flujo.
+
+### Alerta `amenaza_sostenida`
+
+El Observador avisa cuando una selección suma más de `XT_AMENAZA` (0,30) de xT en los últimos
+`SEGUNDOS_AMENAZA` (300 s), con como mucho un aviso por selección en esa ventana. La alerta
+lleva `datos = {xt, desde_minuto, hasta_minuto, acciones}` y llega por el replay como
+cualquier otra. El xT sale de la rejilla de `gold.xt_rejilla` (o, sin ella, de la del propio
+partido). Los umbrales son un criterio de partida y están razonados en el
+[ADR 0008](docs/adr/0008-amenaza-sostenida-xt.md), que amplía el
+[ADR 0003](docs/adr/0003-reglas-del-observador.md).
+
+Las alertas del Observador son ocho: `gol`, `penalti`, `ocasion`, `expulsion`,
+`cambio_sistema`, `racha_tiros`, `cambio_dominio` y `amenaza_sostenida`.
+
 Además del partido, la API sirve la selección: `GET /api/selecciones/{seleccion}/informe`
 (informe de la selección), `/estilo` (su estilo de juego y las selecciones que se le
 parecen) y `/rival` («Preparar rival»: ficha con recomendaciones). `{seleccion}` es el
@@ -283,6 +341,10 @@ No necesitan red ni base de datos real: usan los datos de `tests/fixtures/` y SQ
 memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
 
 ## Evaluación
+
+La evaluación con datos reales está por hacer: el runner y las preguntas existen y se
+prueban con `PIZARRA_LLM=falso`, pero aún no hay una ejecución completa con el modelo real,
+así que este README no da cifras de acierto.
 
 Hace al Analista las 87 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
 tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra
@@ -336,7 +398,9 @@ in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0
 
 - Los momentos clave están hechos a mano solo para la final (partido 3943043); las
   preguntas de regresión cubren además dos semifinales y el resto de partidos no tiene
-  evaluación. Aún no hay una ejecución completa con el modelo real.
+  evaluación. Aún no hay una ejecución completa con el modelo real: no hay cifras de acierto.
+- Los umbrales de `amenaza_sostenida` (ADR 0008) están por revisar con la rejilla de xT de
+  Wyscout; el mapa de tiros y la página de jugador no tienen preguntas propias de evaluación.
 - La rejilla de xT se entrena con clubes de 2017/18 y solo con pases (Wyscout no tiene
   conducciones). Sin los ficheros de Wyscout, se ajusta con cada partido y solo compara
   dentro de él.
