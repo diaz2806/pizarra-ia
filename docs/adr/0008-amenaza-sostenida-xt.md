@@ -1,6 +1,6 @@
 # ADR 0008: Alerta `amenaza_sostenida` por xT
 
-Estado: Propuesto (2026-12-21). Amplía el [ADR 0003](0003-reglas-del-observador.md) sin modificarlo: no cambia ninguna regla ni umbral que ya existía. Lo acepta Alberto al fusionar.
+Estado: Aceptado (2026-12-21). Amplía el [ADR 0003](0003-reglas-del-observador.md) sin modificarlo: no cambia ninguna regla ni umbral que ya existía.
 
 ## Contexto
 Las reglas del 0003 miran tiros (`racha_tiros`, `ocasion`) y reparto de pases en el último tercio (`cambio_dominio`). Ninguna avisa de una selección que lleva varios minutos moviendo el balón a zonas peligrosas sin llegar a tirar. El xT (ADR 0006, `pizarra/metricas/xt.py`) mide justo eso, por acción, y se calcula en código, así que la alerta lleva cifras rastreables.
