@@ -51,14 +51,36 @@
   cursor: pointer;
 }
 
-.marca:hover line,
-.marca:focus-visible line {
-  stroke-width: 3;
+.marca:hover .hilo,
+.marca:focus-visible .hilo {
+  stroke-width: 2;
+  opacity: 0.7;
 }
 
 .marca:focus-visible {
   outline: 2px solid var(--amarilla);
   outline-offset: 2px;
+}
+
+/* Minuto y título de la alerta, solo al pasar el ratón o enfocar la marca. El fondo
+   (--grada-alta) es un contorno grueso del texto: se ajusta a cualquier tamaño de letra. */
+.etiqueta {
+  display: none;
+  pointer-events: none;
+}
+
+.marca:hover .etiqueta,
+.marca:focus-visible .etiqueta {
+  display: block;
+}
+
+.etiqueta text {
+  fill: var(--cal);
+  font: 600 14px var(--texto);
+  stroke: var(--grada-alta);
+  stroke-width: 8px;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 /* El SVG se encoge con el ancho: el texto crece para seguir leyéndose (≈ 14 px). */
@@ -69,5 +91,10 @@
 
   .tramo {
     font-size: 27px;
+  }
+
+  .etiqueta text {
+    font-size: 18px;
+    stroke-width: 6px;
   }
 }

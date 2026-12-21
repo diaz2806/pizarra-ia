@@ -1,11 +1,48 @@
-/* Panel del vestuario: el feed tiene su propio scroll en escritorio. */
+/* Panel del vestuario: en escritorio la página lo ancla arriba con el alto de campo + momentum
+   (`Partido.module.css`) y el feed tiene su propio scroll. */
 .vestuario {
   display: flex;
   flex-direction: column;
-  align-self: start;
-  position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
+}
+
+/* El feed y los degradados que avisan de que hay más tarjetas arriba o abajo. */
+.zonaFeed {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: var(--espacio-md);
+}
+
+/* Sin alertas el feed sigue en la página (es la región en vivo), pero no ocupa sitio. */
+.zonaFeed:has(> .feed:empty) {
+  flex: none;
+  margin: 0;
+}
+
+.degradado {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 24px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.degradado.visible {
+  opacity: 1;
+}
+
+.arriba {
+  top: 0;
+  background: linear-gradient(to bottom, var(--grada), transparent);
+}
+
+.abajo {
+  bottom: 0;
+  background: linear-gradient(to top, var(--grada), transparent);
 }
 
 .vestuario h2 {
@@ -18,18 +55,17 @@
 .feed {
   flex: 1;
   min-height: 0;
-  margin-top: var(--espacio-md);
   padding: 2px; /* Excepción: holgura mínima para el foco. */
   overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--espacio-md);
   list-style: none;
 }
 
-/* Sin alertas sigue en la página (es la región en vivo), pero no ocupa sitio. */
 .feed:empty {
-  margin: 0;
+  min-height: 0;
   padding: 0;
 }
 
@@ -156,14 +192,39 @@
   padding-left: var(--espacio-sm);
 }
 
+/* Sin alertas: los tres agentes en reposo (quién va a trabajar) y la frase de ayuda. */
 .vacio {
-  max-width: 60ch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-md);
   margin: var(--espacio-md) 0;
-  padding: var(--espacio-sm) var(--espacio-md);
+  padding: var(--espacio-md);
   border: 1px dashed var(--linea);
   border-radius: 8px;
   color: var(--cal-tenue);
   font-size: var(--texto-sm);
+}
+
+.agentes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--espacio-md);
+  list-style: none;
+}
+
+.agentes li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-xs);
+  font-size: var(--texto-xs);
+}
+
+.ayuda {
+  max-width: 60ch;
+  text-align: center;
 }
 
 .var {
@@ -199,13 +260,8 @@
   color: #ff8a8e;
 }
 
-/* Tableta: el panel comparte fila con el cara a cara y no se queda fijo. */
-@media (max-width: 1199px) {
-  .vestuario {
-    position: static;
-    max-height: none;
-  }
-
+/* Tableta: el panel comparte fila con el cara a cara y el feed tiene alto máximo. */
+@media (max-width: 1023px) {
   .feed {
     max-height: 60vh;
   }
