@@ -59,7 +59,22 @@ const estiloDe = (
   rasgos: Pick<EstiloJuego, 'ppda' | 'altura_recuperacion' | 'field_tilt' | 'pases'>,
   similares: string[],
 ): Consulta<EstiloJuego> => ({
-  datos: { seleccion_id: 0, seleccion, grupo: 0, etiqueta, partidos: 7, ...rasgos, similares },
+  datos: {
+    seleccion_id: 0,
+    seleccion,
+    grupo: 0,
+    etiqueta,
+    partidos: 7,
+    ...rasgos,
+    similares,
+    media_torneo: { ppda: 10.2, altura_recuperacion: 41.5, field_tilt: 50, pases: 430 },
+    rango_torneo: {
+      ppda: { min: 7.1, max: 16.8 },
+      altura_recuperacion: { min: 34.9, max: 48.3 },
+      field_tilt: { min: 33.2, max: 64.5 },
+      pases: { min: 290, max: 560 },
+    },
+  },
   fuente: fuenteEstilo(seleccion),
 })
 
