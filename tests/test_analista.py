@@ -232,6 +232,25 @@ def test_explicar_una_alerta(consultas):
     assert "<datos>" in peticion and "Gol de Spain" in peticion
 
 
+def test_explicar_una_amenaza_sostenida(consultas):
+    alerta = Alerta(
+        30,
+        0,
+        "amenaza_sostenida",
+        "Spain",
+        "Spain mantiene la amenaza",
+        {"xt": 0.4213, "desde_minuto": 26, "hasta_minuto": 30, "acciones": 12},
+    )
+    llm = LLMFalso(
+        ["España sumó un xT de 0,42 en 12 acciones entre el minuto 26 y el 30."]
+    )
+
+    respuesta = Analista(llm, consultas).explicar(alerta, FINAL)
+
+    assert respuesta.verificada
+    assert respuesta.fuentes[0]["filtros"]["tipo"] == "amenaza_sostenida"
+
+
 def test_el_proveedor_se_elige_con_la_variable(monkeypatch):
     monkeypatch.setenv("PIZARRA_LLM", "falso")
     assert isinstance(crear_llm(), LLMFalso)

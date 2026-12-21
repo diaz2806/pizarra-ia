@@ -239,8 +239,8 @@ def test_dos_explicar_pasan_el_observador_una_sola_vez(crear, monkeypatch):
     creados = []
 
     class Contado(api.Observador):
-        def __init__(self):
-            super().__init__()
+        def __init__(self, *args):
+            super().__init__(*args)
             creados.append(self)
 
     monkeypatch.setattr(api, "Observador", Contado)

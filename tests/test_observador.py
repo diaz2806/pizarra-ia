@@ -4,9 +4,12 @@ import json
 from itertools import count
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from pizarra.agentes import Observador
+from pizarra.agentes.observador import XT_AMENAZA, xt_de_eventos
+from pizarra.metricas.xt import COLUMNAS, FILAS
 from pizarra.ingesta.silver import eventos_silver
 from pizarra.replay import ReplaySource
 
@@ -286,3 +289,95 @@ def test_una_alerta_de_dominio_cada_diez_minutos_por_seleccion():
     # La condición se sigue cumpliendo justo después de avisar.
     eventos.append(jugada(20, tipo="Half End", second=30))
     assert len(observar(eventos)) == 1
+
+
+# --- amenaza_sostenida (ADR 0008) ---
+
+# Rejilla de juguete: el valor de una zona crece 0,01 por columna.
+REJILLA = np.tile(np.arange(COLUMNAS)[:, None] * 0.01, (1, FILAS))
+
+# Veces que salta la regla en la final con `XT_AMENAZA` (ver el ADR 0008).
+AMENAZAS_EN_LA_FINAL = 5
+
+
+def avance(minuto, team="Spain", second=0, **datos):
+    """Pase completado de la columna 6 a la 10: xT de 0,04 con `REJILLA`."""
+    return jugada(
+        minuto, team=team, second=second, x=60.0, y=40.0, fin_x=100.0, fin_y=40.0, **datos
+    )
+
+
+def observar_amenaza(eventos):
+    observador = Observador(REJILLA)
+    return de_tipo(
+        [a for e in eventos for a in observador.procesar(e)], "amenaza_sostenida"
+    )
+
+
+def test_amenaza_sostenida_salta_por_encima_del_umbral():
+    # 8 avances x 0,04 = 0,32 > 0,30 en menos de 5 minutos.
+    eventos = [jugada(0, tipo="Half Start")]
+    eventos += [avance(minuto, second=s) for minuto in range(1, 5) for s in (0, 30)]
+    [alerta] = observar_amenaza(eventos)
+    assert (alerta.seleccion, alerta.minuto) == ("Spain", 4)
+    assert alerta.datos["xt"] == pytest.approx(0.32)
+    assert alerta.datos["acciones"] == 8
+    assert (alerta.datos["desde_minuto"], alerta.datos["hasta_minuto"]) == (1, 4)
+    assert "0.32" in alerta.descripcion
+
+
+def test_amenaza_sostenida_no_salta_por_debajo_del_umbral():
+    eventos = [jugada(0, tipo="Half Start")]
+    eventos += [avance(minuto, second=s) for minuto in range(1, 5) for s in (0, 30)][:7]  # 0,28
+    assert observar_amenaza(eventos) == []
+
+
+def test_amenaza_sostenida_fuera_de_la_ventana_no_se_suma():
+    # Ocho avances, pero separados de modo que nunca caben en 5 minutos.
+    eventos = [jugada(0, tipo="Half Start")]
+    eventos += [avance(minuto) for minuto in range(1, 17, 2)]
+    assert observar_amenaza(eventos) == []
+
+
+def test_amenaza_sostenida_no_se_repite_dentro_de_la_ventana():
+    eventos = [jugada(0, tipo="Half Start")]
+    eventos += [avance(1, second=segundo) for segundo in range(20)]  # 0,80
+    eventos += [avance(2, second=segundo) for segundo in range(20)]
+    assert len(observar_amenaza(eventos)) == 1
+
+
+def test_amenaza_sostenida_solo_cuenta_lo_que_genera_xt_y_por_seleccion():
+    eventos = [jugada(0, tipo="Half Start")]
+    eventos += [avance(1, pass_outcome="Incomplete") for _ in range(20)]
+    eventos += [jugada(1, x=100.0, y=40.0, fin_x=60.0, fin_y=40.0) for _ in range(20)]
+    # Cada selección, por separado, se queda por debajo del umbral.
+    eventos += [avance(2, team="Spain") for _ in range(7)]
+    eventos += [avance(2, team="France") for _ in range(7)]
+    assert observar_amenaza(eventos) == []
+
+
+def test_amenaza_sostenida_cuenta_las_conducciones():
+    eventos = [jugada(0, tipo="Half Start")]
+    eventos += [
+        avance(minuto, second=s, tipo="Carry") for minuto in range(1, 5) for s in (0, 30)
+    ]
+    assert len(observar_amenaza(eventos)) == 1
+
+
+def test_sin_rejilla_no_hay_amenaza_sostenida():
+    observador = Observador()
+    eventos = [avance(minuto) for minuto in range(1, 20)]
+    assert [a for e in eventos for a in observador.procesar(e)] == []
+
+
+def test_amenaza_sostenida_en_la_final(final, alertas):
+    silver = eventos_silver(json.loads(RUTA.read_text(encoding="utf-8")))
+    observador = Observador(xt_por_evento=xt_de_eventos(silver))
+    todas = [a for e in final for a in observador.procesar(e)]
+    amenazas = de_tipo(todas, "amenaza_sostenida")
+    assert len(amenazas) == AMENAZAS_EN_LA_FINAL
+    for a in amenazas:
+        assert a.datos["xt"] > XT_AMENAZA
+        assert a.datos["desde_minuto"] <= a.datos["hasta_minuto"] <= a.minuto
+    # La regla nueva no cambia las alertas que ya existían.
+    assert [a for a in todas if a.tipo != "amenaza_sostenida"] == alertas
