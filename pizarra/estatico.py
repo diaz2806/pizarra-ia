@@ -207,6 +207,7 @@ def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
             continue
         exportacion.traer(f"{base}/metricas")
         exportacion.traer(f"{base}/tiros")
+        exportacion.traer(f"{base}/xt-jugadores")
         exportacion.traer(
             f"{base}/informe",
             markdown=True,

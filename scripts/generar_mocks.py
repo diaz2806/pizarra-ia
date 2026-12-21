@@ -147,6 +147,7 @@ def main():
                 for nombre in ("Spain", "England")
             },
         )
+        guardar("xt-jugadores.json", consultas.xt_ranking(FINAL))
         # Cada jugador que pisó el campo en la final, para la página de jugador.
         guardar("jugadores.json", jugadores(consultas))
         mensajes, alertas = replay(base)

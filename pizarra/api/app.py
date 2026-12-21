@@ -253,6 +253,12 @@ def crear_app(
         partido_o_404(partido_id)
         return gold().tiros(partido_id)
 
+    @app.get("/api/partidos/{partido_id}/xt-jugadores")
+    def xt_jugadores(partido_id: PartidoId):
+        """Los 5 jugadores con más xT de cada selección, con apodo y dorsal."""
+        partido_o_404(partido_id)
+        return gold().xt_ranking(partido_id)
+
     @app.get("/api/partidos/{partido_id}/jugadores/{jugador_id}")
     def jugador_en_partido(partido_id: PartidoId, jugador_id: JugadorId):
         """Un jugador en el partido: minutos, cifras, xT y sus acciones con posición."""
