@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 
 import { api, type Partido } from '../../api'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
+import { paseDelTiro } from '../../replay/gol'
 import { minutoDeJuego } from '../../replay/juego'
 import type { Replay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import estilos from './Campo.module.css'
 import Cesped from './Cesped'
+import JugadaGol from './JugadaGol'
 import Jugadas from './Jugadas'
 import { lados } from './lados'
 import Red, { MINIMO_ENLACE } from './Red'
@@ -35,11 +37,18 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
       ? `No se ha podido cargar la red de pases. ${red.error}.`
       : !red.datos && 'Cargando la red de pases…'
     : replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
-  const ultimoGol = replay.goles[replay.goles.length - 1]
+  // La secuencia del gol: el gol y su pase previo los dibuja `JugadaGol`, no `Jugadas`.
+  const golActivo = enRed ? undefined : replay.secuencia.activo
+  const iGol = golActivo ? replay.recientes.findIndex((jugada) => jugada.n === golActivo.n) : -1
+  const iPase = iGol >= 0 ? paseDelTiro(replay.recientes, iGol) : undefined
+  const previo = iPase === undefined ? undefined : replay.recientes[iPase]
+  const ocultas = new Set<number>()
+  if (golActivo) ocultas.add(golActivo.n)
+  if (previo) ocultas.add(previo.n)
 
   // Resumen para lectores de pantalla: minuto, marcador y capa activa.
   const golesDe = (seleccion: string) =>
-    replay.goles.filter((gol) => gol.seleccion === seleccion).length
+    replay.golesVisibles.filter((gol) => gol.seleccion === seleccion).length
   const estado =
     replay.estado !== 'sin-empezar' && replay.reloj
       ? `minuto ${minutoDeJuego(replay.reloj)}, marcador ${nombreSeleccion(local)} ${golesDe(local)}, ${nombreSeleccion(visitante)} ${golesDe(visitante)}`
@@ -73,16 +82,14 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
           <text className={estilos.sentido} x={3} y={77}>
             ← {sigla(visitante)} ataca
           </text>
-          {capa === 'Jugadas' && <Jugadas replay={replay} lados={campo} />}
+          {capa === 'Jugadas' && <Jugadas replay={replay} lados={campo} ocultas={ocultas} />}
           {capa === 'Tiros' &&
             replay.tiros.map((tiro) => <Tiro key={tiro.n} tiro={tiro} lados={campo} />)}
           {enRed && red.datos && (
             <Red red={red.datos.datos} partidoId={id} seleccion={deRed} lados={campo} />
           )}
-          {/* El destello del gol: solo cuando acaba de marcarse. */}
-          {ultimoGol && replay.t - ultimoGol.t <= replay.ventana && (
-            <rect key={ultimoGol.n} className={estilos.destello} width={120} height={80} />
-          )}
+          {/* La jugada del gol, ~1,2 s: pase, tiro, destello en la portería y red que vibra. */}
+          {golActivo && <JugadaGol key={golActivo.n} gol={golActivo} previo={previo} lados={campo} />}
         </svg>
         {aviso && <p className={estilos.aviso}>{aviso}</p>}
       </div>

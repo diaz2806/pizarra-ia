@@ -81,6 +81,42 @@
   border-color: var(--amarilla);
 }
 
+/* El gol (T802): la tarjeta entra a ~1,0 s de la secuencia (`TIEMPOS.tarjeta`) y el punto del
+   minuto late dos veces. Sin movimiento, la tarjeta entra de golpe y no hay punto. */
+.entraGol {
+  animation: entraGol 0.3s ease-out 1s backwards;
+}
+
+@keyframes entraGol {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+.latido {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  width: 6px;
+  height: 6px;
+  background: var(--amarilla);
+  border-radius: 50%;
+  animation: latidoGol 0.4s ease-in-out 1s 2 backwards;
+}
+
+@keyframes latidoGol {
+  50% {
+    transform: scale(2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latido {
+    display: none;
+  }
+}
+
 .cab {
   display: flex;
   align-items: flex-start;
@@ -108,6 +144,7 @@
 }
 
 .minuto {
+  position: relative;
   min-width: 34px;
   padding-top: 2px; /* Excepción: alineación óptica con el título. */
   font: 700 var(--texto-lg)/1 var(--cond);
