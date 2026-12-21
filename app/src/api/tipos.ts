@@ -189,6 +189,17 @@ export interface EstiloJuego {
   pases: number | null
   /** Las otras selecciones del mismo grupo de estilo. */
   similares: string[]
+  /** Media de cada rasgo entre todas las selecciones del torneo. */
+  media_torneo: RasgosEstilo
+  /** Mínimo y máximo de cada rasgo en el torneo: solo para dibujar el radar. */
+  rango_torneo: { [R in keyof RasgosEstilo]: { min: number | null; max: number | null } }
+}
+
+export interface RasgosEstilo {
+  ppda: number | null
+  altura_recuperacion: number | null
+  field_tilt: number | null
+  pases: number | null
 }
 
 export interface EventoReplay {

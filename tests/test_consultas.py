@@ -454,7 +454,7 @@ def test_estilo_de_juego_de_una_seleccion(consultas):
                 {"seleccion_id": ids["Spain"], "grupo": 0, "etiqueta": "Presión",
                  "pases": 500.0, **rasgos},
                 {"seleccion_id": ids["England"], "grupo": 0, "etiqueta": "Presión",
-                 "pases": 400.0, **rasgos},
+                 "pases": 400.0, **{**rasgos, "ppda": 12.0, "field_tilt": None}},
             ],
         )
     try:
@@ -465,6 +465,16 @@ def test_estilo_de_juego_de_una_seleccion(consultas):
         assert (datos["seleccion"], datos["etiqueta"]) == ("Spain", "Presión")
         assert datos["similares"] == ["England"]
         assert datos["pases"] == 500.0
+        assert datos["media_torneo"] == {
+            "ppda": 10.0,
+            "altura_recuperacion": 50.0,
+            "field_tilt": 55.0,  # el nulo no cuenta
+            "pases": 450.0,
+        }
+        assert datos["rango_torneo"]["ppda"] == {"min": 8.0, "max": 12.0}
+        assert datos["rango_torneo"]["pases"] == {"min": 400.0, "max": 500.0}
+        assert datos["rango_torneo"]["field_tilt"] == {"min": 55.0, "max": 55.0}
+        json.dumps(respuesta)
         with pytest.raises(ValueError, match="No existe la selección"):
             consultas.estilo_juego("Atlantis")
     finally:

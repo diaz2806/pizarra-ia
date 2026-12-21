@@ -99,6 +99,9 @@ def _con_seleccion(tabla):
     )
 
 
+_RASGOS_ESTILO = ("ppda", "altura_recuperacion", "field_tilt", "pases")
+
+
 class Consultas:
     def __init__(self, engine, embebedor=None):
         """`engine` es un `Engine` o la URL de conexión.
@@ -953,8 +956,10 @@ class Consultas:
         """Estilo de juego de una selección en todo el torneo.
 
         `datos` trae su `grupo`, la `etiqueta`, los rasgos (medias por partido) y
-        `similares`: las otras selecciones del mismo grupo. Vacío si no se han
-        calculado los estilos.
+        `similares`: las otras selecciones del mismo grupo. Además trae `media_torneo`
+        (media de cada rasgo entre todas las selecciones) y `rango_torneo` (`min` y
+        `max` de cada rasgo), para situar a la selección y normalizar el radar. Se
+        ignoran los nulos. Vacío si no se han calculado los estilos.
         """
         seleccion_id = self._seleccion_id(seleccion)
         if seleccion_id is None:
@@ -978,6 +983,17 @@ class Consultas:
                 .order_by(modelo.seleccion.c.nombre)
             )
             datos["similares"] = [fila["nombre"] for fila in companeras]
+            todas = self._filas(select(*(tabla.c[r] for r in _RASGOS_ESTILO)))
+            media, rango = {}, {}
+            for rasgo in _RASGOS_ESTILO:
+                valores = [f[rasgo] for f in todas if f[rasgo] is not None]
+                media[rasgo] = sum(valores) / len(valores) if valores else None
+                rango[rasgo] = {
+                    "min": min(valores) if valores else None,
+                    "max": max(valores) if valores else None,
+                }
+            datos["media_torneo"] = media
+            datos["rango_torneo"] = rango
         return _respuesta(datos, tabla, seleccion_id=seleccion_id)
 
     def red_pases(self, partido_id, seleccion, dorsales=False):
