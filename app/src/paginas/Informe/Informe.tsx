@@ -1,8 +1,10 @@
+import type { CSSProperties } from 'react'
 import Markdown from 'react-markdown'
 import { Link, useParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 
 import { api } from '../../api'
+import Bandera from '../../componentes/Bandera/Bandera'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { SELECCIONES } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
@@ -68,6 +70,23 @@ export default function Informe() {
               <table>{children}</table>
             </div>
           ),
+          // Una celda que es solo el nombre de una selección lleva su bandera y su color.
+          td: ({ children }) => {
+            const texto = typeof children === 'string' ? children.trim() : ''
+            const clave = Object.keys(SELECCIONES).find((k) => SELECCIONES[k]!.nombre === texto)
+            if (!clave) return <td>{children}</td>
+            return (
+              <td>
+                <span
+                  className={estilos.seleccion}
+                  style={{ '--color-seleccion': SELECCIONES[clave]!.color } as CSSProperties}
+                >
+                  <Bandera seleccion={clave} />
+                  {texto}
+                </span>
+              </td>
+            )
+          },
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noopener noreferrer">
               {children}
