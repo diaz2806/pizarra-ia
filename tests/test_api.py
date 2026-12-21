@@ -119,11 +119,19 @@ def test_red_de_pases(cliente, consultas):
     assert cuerpo["datos"]["nodos"]
 
 
+def test_tiros(cliente, consultas):
+    cuerpo = cliente.get(f"{URL}/tiros").json()
+
+    assert cuerpo == consultas.tiros(FINAL)
+    assert cuerpo["datos"]
+
+
 @pytest.mark.parametrize(
     "ruta",
     [
         "/api/partidos/1",
         "/api/partidos/1/metricas",
+        "/api/partidos/1/tiros",
         "/api/partidos/1/red-pases/Spain",
         "/api/partidos/1/replay",
         "/api/partidos/1/informe",
@@ -430,6 +438,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}",
         "/api/partidos/{partido_id}/metricas",
         "/api/partidos/{partido_id}/red-pases/{seleccion}",
+        "/api/partidos/{partido_id}/tiros",
         "/api/partidos/{partido_id}/replay",
         "/api/partidos/{partido_id}/explicar",
         "/api/partidos/{partido_id}/pregunta",

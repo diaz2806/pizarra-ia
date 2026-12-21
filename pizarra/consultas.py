@@ -453,6 +453,60 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(ocasiones) > limite
         return respuesta
 
+    def tiros(self, partido_id):
+        """Todos los tiros del partido con su posición y xG, en orden de juego.
+
+        Para el mapa de tiros. Cada tiro trae `minuto`, `segundo`, `periodo`,
+        `seleccion`, `jugador`, `x` e `y` (campo de 120×80 de StatsBomb, atacando hacia
+        la derecha), `xg` (`None` si StatsBomb no lo da), `resultado`, `es_gol` y
+        `penalti`. Sin la tanda de penaltis. Los goles en propia puerta no son tiros y
+        no salen.
+        """
+        self._comprobar_partido(partido_id)
+        evento = modelo.evento.c
+        filas = self._filas(
+            select(
+                evento.minuto,
+                evento.segundo,
+                evento.periodo,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                modelo.jugador.c.nombre.label("jugador"),
+                evento.x,
+                evento.y,
+                evento.xg,
+                evento.resultado,
+                evento.subtipo,
+            )
+            .select_from(
+                modelo.evento.join(
+                    modelo.seleccion, evento.seleccion_id == modelo.seleccion.c.id
+                ).outerjoin(modelo.jugador, evento.jugador_id == modelo.jugador.c.id)
+            )
+            .where(
+                evento.partido_id == partido_id,
+                evento.periodo < TANDA_DE_PENALTIS,
+                evento.tipo == "Shot",
+            )
+            .order_by(evento.indice)
+        )
+        datos = [
+            {
+                "minuto": fila["minuto"],
+                "segundo": fila["segundo"],
+                "periodo": fila["periodo"],
+                "seleccion": fila["seleccion"],
+                "jugador": fila["jugador"],
+                "x": fila["x"],
+                "y": fila["y"],
+                "xg": round(fila["xg"], 2) if fila["xg"] is not None else None,
+                "resultado": fila["resultado"],
+                "es_gol": fila["resultado"] == "Goal",
+                "penalti": fila["subtipo"] == "Penalty",
+            }
+            for fila in filas
+        ]
+        return _respuesta(datos, modelo.evento, modelo.jugador, partido_id=partido_id)
+
     def _asistente(self, partido_id, tiro):
         """Quien dio el último pase completado al goleador justo antes del tiro."""
         evento = modelo.evento.c

@@ -10,7 +10,9 @@ import type {
   RedPases,
   PasoAnalista,
   Respuesta,
+  TiroDePartido,
 } from '../api/tipos'
+import { TANDA } from '../replay/juego'
 import partidosJson from './datos/partidos.json'
 
 const FINAL = 3943043
@@ -122,6 +124,34 @@ export const clienteMock: ClienteApi = {
     const red = redes[seleccion]
     if (!red) throw new Error(`No existe la selección ${seleccion}`)
     return red
+  },
+
+  async tiros(id) {
+    soloLaFinal(id)
+    await marcasDePrueba('tiros')
+    // Los tiros salen del replay de ejemplo: los mismos eventos que ve el campo.
+    const { default: datos } = await import('./datos/replay.json')
+    const todos = datos as unknown as MensajeReplay[]
+    const tiros: TiroDePartido[] = todos.flatMap(({ evento, datos }) =>
+      evento === 'evento' && datos.tipo === 'Shot' && datos.periodo < TANDA
+        ? [
+            {
+              periodo: datos.periodo,
+              minuto: datos.minuto,
+              segundo: datos.segundo,
+              seleccion: datos.seleccion,
+              jugador: datos.jugador,
+              x: datos.x,
+              y: datos.y,
+              xg: datos.xg,
+              resultado: datos.resultado,
+              es_gol: datos.resultado === 'Goal',
+              penalti: false,
+            },
+          ]
+        : [],
+    )
+    return { datos: tiros, fuente: { tabla: 'gold.evento, gold.jugador', filtros: { partido_id: id } } }
   },
 
   replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {

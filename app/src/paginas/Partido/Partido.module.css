@@ -5,8 +5,13 @@
   grid-template-areas:
     'campo campo campo campo campo campo campo vest vest vest vest vest'
     'momentum momentum momentum momentum momentum momentum momentum vest vest vest vest vest'
-    'cara cara cara cara cara cara cara pregunta pregunta pregunta pregunta pregunta';
+    'cara cara cara cara cara cara cara pregunta pregunta pregunta pregunta pregunta'
+    'tiros tiros tiros tiros tiros tiros tiros pregunta pregunta pregunta pregunta pregunta';
   gap: var(--separacion);
+}
+
+.tiros {
+  grid-area: tiros;
 }
 
 .campo {
@@ -76,6 +81,7 @@
       'campo campo'
       'momentum momentum'
       'vest cara'
+      'tiros tiros'
       'pregunta pregunta';
   }
 }
