@@ -1,9 +1,13 @@
 import estilos from './Campo.module.css'
+import { franja } from './franja'
 
 const FRANJAS = Array.from({ length: 12 }, (_, i) => i)
 
-/** El terreno de juego en las coordenadas de StatsBomb: 120 × 80. */
-export default function Cesped() {
+/**
+ * El terreno de juego en las coordenadas de StatsBomb: 120 × 80. Con `apagado` las franjas
+ * pierden el verde para que una escala amarilla encima se lea limpia; las líneas siguen en `--cal`.
+ */
+export default function Cesped({ apagado = false }: { apagado?: boolean }) {
   return (
     <g aria-hidden="true">
       {FRANJAS.map((i) => (
@@ -12,7 +16,7 @@ export default function Cesped() {
           x={i * 10}
           width={10}
           height={80}
-          fill={i % 2 ? 'var(--cesped-claro)' : 'var(--cesped)'}
+          {...franja(i, apagado)}
         />
       ))}
       <g className={estilos.cal}>

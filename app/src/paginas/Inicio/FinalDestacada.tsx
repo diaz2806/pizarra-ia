@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, type MetricaTramo, type Partido } from '../../api'
@@ -71,48 +72,47 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
       </div>
 
       <div className={estilos.cuerpo}>
+        {/* Cada selección lleva debajo de su sigla sus goleadores: local a la izquierda, visitante a la derecha. */}
         <div className={estilos.marcador} role="group" aria-label={`${nombreSeleccion(partido.local)} ${partido.goles_local}, ${nombreSeleccion(partido.visitante)} ${partido.goles_visitante}`}>
-          <span className={estilos.equipo}>
-            <Bandera seleccion={partido.local} />
-            {sigla(partido.local)}
-          </span>
-          <span className={estilos.resultado}>
-            {partido.goles_local}–{partido.goles_visitante}
-          </span>
-          <span className={estilos.equipo}>
-            {sigla(partido.visitante)}
-            <Bandera seleccion={partido.visitante} />
-          </span>
-        </div>
-
-        <div className={estilos.goleadores}>
-          {tiros.error ? (
-            <Hueco
-              estado="error"
-              texto={`No se han podido cargar los goleadores. ${tiros.error}.`}
-              alReintentar={tiros.reintentar}
-            />
-          ) : !tiros.datos ? (
-            <Hueco forma="filas" texto="Cargando los goleadores…" />
-          ) : (
-            <div className={estilos.columnas}>
-              {lados.map(([seleccion, total]) => {
-                const suyos = goles.filter((gol) => gol.seleccion === seleccion)
-                // Un gol en propia puerta no es un tiro: sale en el marcador pero no en los tiros.
-                const propia = total - suyos.length
-                return (
-                  <ul key={seleccion} aria-label={`Goles de ${nombreSeleccion(seleccion)}`}>
-                    {suyos.map((gol) => (
-                      <li key={`${gol.jugador}-${gol.minuto}`}>
-                        {gol.jugador} {minutoDeJuego({ ...gol, segundo: 0 })}
-                      </li>
-                    ))}
-                    {propia > 0 && <li>{propia === 1 ? 'Gol en propia puerta' : `${propia} goles en propia puerta`}</li>}
-                  </ul>
-                )
-              })}
-            </div>
-          )}
+          {lados.map(([seleccion, total], i) => {
+            const suyos = goles.filter((gol) => gol.seleccion === seleccion)
+            // Un gol en propia puerta no es un tiro: sale en el marcador pero no en los tiros.
+            const propia = total - suyos.length
+            const visitante = i === 1
+            return (
+              <Fragment key={seleccion}>
+                {visitante && (
+                  <span className={estilos.resultado}>
+                    {partido.goles_local}–{partido.goles_visitante}
+                  </span>
+                )}
+                <div className={`${estilos.lado} ${visitante ? estilos.visitante : ''}`}>
+                  <span className={estilos.equipo}>
+                    {visitante ? sigla(seleccion) : <Bandera seleccion={seleccion} />}
+                    {visitante ? <Bandera seleccion={seleccion} /> : sigla(seleccion)}
+                  </span>
+                  {tiros.error ? (
+                    <Hueco
+                      estado="error"
+                      texto={`No se han podido cargar los goleadores. ${tiros.error}.`}
+                      alReintentar={tiros.reintentar}
+                    />
+                  ) : !tiros.datos ? (
+                    <Hueco forma="filas" texto="Cargando los goleadores…" />
+                  ) : (
+                    <ul aria-label={`Goles de ${nombreSeleccion(seleccion)}`}>
+                      {suyos.map((gol) => (
+                        <li key={`${gol.jugador}-${gol.minuto}`}>
+                          {gol.jugador} {minutoDeJuego({ ...gol, segundo: 0 })}
+                        </li>
+                      ))}
+                      {propia > 0 && <li>{propia === 1 ? 'Gol en propia puerta' : `${propia} goles en propia puerta`}</li>}
+                    </ul>
+                  )}
+                </div>
+              </Fragment>
+            )
+          })}
         </div>
 
         <div className={estilos.dominio}>

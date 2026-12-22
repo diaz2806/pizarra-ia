@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw } from 'lucide-react'
+import { Maximize, Minimize, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect } from 'react'
 
 import { avance, minutoDeJuego } from '../../replay/juego'
@@ -7,8 +7,19 @@ import estilos from './Controles.module.css'
 
 const UN_MINUTO = 60
 
-/** Reproducir, velocidad y avance. Espacio: play/pausa; ← y →: un minuto. */
-export default function Controles({ replay }: { replay: Replay }) {
+/**
+ * Reproducir, velocidad y avance. Espacio: play/pausa; ← y →: un minuto.
+ * Con `alPantallaCompleta` suma el botón del modo televisión (T1003), que en `tele` sale de él.
+ */
+export default function Controles({
+  replay,
+  tele = false,
+  alPantallaCompleta,
+}: {
+  replay: Replay
+  tele?: boolean
+  alPantallaCompleta?: () => void
+}) {
   const { estado, velocidad, setVelocidad, alternar, saltar, reloj, goles, cortado } = replay
 
   useEffect(() => {
@@ -76,6 +87,17 @@ export default function Controles({ replay }: { replay: Replay }) {
           <s key={gol.n} style={{ left: `${avance(gol, prorroga) * 100}%` }} />
         ))}
       </div>
+      {alPantallaCompleta && (
+        <button
+          type="button"
+          className={estilos.pantalla}
+          onClick={alPantallaCompleta}
+          aria-label={tele ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          title={tele ? 'Salir (Esc o F)' : 'Pantalla completa (F)'}
+        >
+          {tele ? <Minimize aria-hidden="true" size={20} /> : <Maximize aria-hidden="true" size={20} />}
+        </button>
+      )}
       {cortado && (
         <p className={estilos.error} role="alert">
           No ha llegado el replay completo. Pulsa Reproducir para volver a intentarlo.
