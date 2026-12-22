@@ -92,7 +92,7 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
               alReintentar={tiros.reintentar}
             />
           ) : !tiros.datos ? (
-            <Hueco texto="Cargando los goleadores…" />
+            <Hueco forma="filas" texto="Cargando los goleadores…" />
           ) : (
             <div className={estilos.columnas}>
               {lados.map(([seleccion, total]) => {
@@ -122,7 +122,7 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
               alReintentar={metricas.reintentar}
             />
           ) : !metricas.datos ? (
-            <Hueco texto="Cargando el dominio…" />
+            <Hueco forma="barras" texto="Cargando el dominio…" />
           ) : (
             <MiniMomentum partido={partido} tramos={metricas.datos.tramos.datos} />
           )}

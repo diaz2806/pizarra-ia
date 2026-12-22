@@ -122,9 +122,13 @@ const DATOS_SELECCION: Record<
 }
 
 export const clienteMock: ClienteApi = {
-  partidos: async () => partidos,
+  async partidos() {
+    await marcasDePrueba('partidos')
+    return partidos
+  },
 
   async partido(id) {
+    await marcasDePrueba('partido')
     const datos = partidos.datos.find((partido) => partido.id === id)
     if (!datos) throw new Error(`No existe el partido ${id}`)
     return { datos, fuente: { ...partidos.fuente, filtros: { id } } }
@@ -132,11 +136,13 @@ export const clienteMock: ClienteApi = {
 
   async metricas(id) {
     soloLaFinal(id)
+    await marcasDePrueba('metricas')
     return (await import('./datos/metricas.json')).default as unknown as Metricas
   },
 
   async redPases(id, seleccion) {
     soloLaFinal(id)
+    await marcasDePrueba('red-pases')
     const { default: datos } = await import('./datos/red-pases.json')
     const redes = datos as unknown as Record<string, Consulta<RedPases>>
     const red = redes[seleccion]

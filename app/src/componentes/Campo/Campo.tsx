@@ -8,6 +8,7 @@ import { minutoDeJuego } from '../../replay/juego'
 import type { Replay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import ChipFuente from '../ChipFuente/ChipFuente'
+import Hueco from '../Hueco/Hueco'
 import estilos from './Campo.module.css'
 import Amenaza from './Amenaza'
 import Balon from './Balon'
@@ -39,17 +40,15 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
   // Sin rejilla de xT en Gold la API devuelve `selecciones: []`: no hay nada que pintar.
   const sinAmenaza = enAmenaza && amenaza.datos && amenaza.datos.datos.selecciones.length === 0
 
-  const aviso = enRed
-    ? red.error
-      ? `No se ha podido cargar la red de pases. ${red.error}.`
-      : !red.datos && 'Cargando la red de pases…'
-    : enAmenaza
-      ? amenaza.error
-        ? `No se ha podido cargar la amenaza. ${amenaza.error}.`
-        : !amenaza.datos
-          ? 'Cargando la amenaza…'
-          : sinAmenaza && 'Aún no hay xT por zonas: falta entrenar la rejilla de xT en Gold.'
-      : replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
+  // Las capas que piden datos enseñan el esqueleto del campo mientras llegan y, si fallan,
+  // un error con «Reintentar». El resto de avisos son solo texto.
+  const capaPedida = enRed ? red : enAmenaza ? amenaza : undefined
+  const cargandoCapa = capaPedida !== undefined && !capaPedida.datos && !capaPedida.error
+  const errorCapa = capaPedida?.error
+  const nombreCapa = enRed ? 'la red de pases' : 'la amenaza'
+  const aviso = enAmenaza
+    ? sinAmenaza && 'Aún no hay xT por zonas: falta entrenar la rejilla de xT en Gold.'
+    : !enRed && replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
   // La secuencia del gol: el gol y su pase previo los dibuja `JugadaGol`, no `Jugadas`.
   const golActivo = enRed || enAmenaza ? undefined : replay.secuencia.activo
   const iGol = golActivo ? replay.recientes.findIndex((jugada) => jugada.n === golActivo.n) : -1
@@ -115,6 +114,21 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
           {/* La jugada del gol, ~1,2 s: pase, tiro, destello en la portería y red que vibra. */}
           {golActivo && <JugadaGol key={golActivo.n} gol={golActivo} previo={previo} lados={campo} />}
         </svg>
+        {cargandoCapa && (
+          <div className={estilos.carga}>
+            <Hueco forma="campo" texto={`Cargando ${nombreCapa}…`} />
+          </div>
+        )}
+        {errorCapa && capaPedida && (
+          <div className={estilos.aviso}>
+            <Hueco
+              estado="error"
+              texto={`No se ha podido cargar ${nombreCapa}. ${errorCapa}.`}
+              alReintentar={capaPedida.reintentar}
+              clase={estilos.errorCapa}
+            />
+          </div>
+        )}
         {aviso && <p className={estilos.aviso}>{aviso}</p>}
       </div>
 

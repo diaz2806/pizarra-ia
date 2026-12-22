@@ -69,7 +69,11 @@ export default function Marcador({
               ? 'Final del partido'
               : replay.reloj
                 ? minutoDeJuego(replay.reloj)
-                : 'Cargando…'}
+                : (
+                    <span className={estilos.relojCarga} role="status">
+                      <span className="solo-lectores">Cargando el reloj…</span>
+                    </span>
+                  )}
         </p>
         {/* Debajo del reloj, siempre con su hueco para que la página no salte: el goleador
             entra con un fundido a los 0,9 s de la secuencia y se retira solo. */}

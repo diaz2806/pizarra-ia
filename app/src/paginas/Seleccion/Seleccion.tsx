@@ -78,7 +78,7 @@ function Estilo({ seleccion }: { seleccion: string }) {
         alReintentar={reintentar}
       />
     )
-  if (datos === undefined) return <Hueco texto="Cargando el estilo de juego…" />
+  if (datos === undefined) return <Hueco forma="filas" texto="Cargando el estilo de juego…" />
   if (datos === null)
     return <Hueco estado="vacio" texto="Aún no hay estilos de juego calculados para esta selección." />
 
@@ -126,7 +126,7 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
         alReintentar={reintentar}
       />
     )
-  if (datos === undefined) return <Hueco texto="Cargando su camino en la Euro…" />
+  if (datos === undefined) return <Hueco forma="tarjetas" texto="Cargando su camino en la Euro…" />
   const suyos = datos.datos
     .filter((p) => p.local === seleccion || p.visitante === seleccion)
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id)
