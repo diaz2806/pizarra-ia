@@ -205,7 +205,7 @@ export default function Vestuario({
                   </p>
                 )}
                 {explicacion?.estado === 'error' && (
-                  <p className={estilos.fallo}>
+                  <p className={estilos.fallo} role="alert">
                     No se ha podido obtener la explicación. Vuelve a intentarlo en unos segundos.
                   </p>
                 )}

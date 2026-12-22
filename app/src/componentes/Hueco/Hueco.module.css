@@ -156,6 +156,14 @@
   }
 }
 
+/* Los enlaces de salida de un error («Elegir otro partido») son objetivos táctiles de 44 px. */
+.hueco a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--espacio-md);
+}
+
 .reintentar {
   min-height: 44px;
   padding: var(--espacio-sm) var(--espacio-xl);
