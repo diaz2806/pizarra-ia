@@ -198,3 +198,41 @@
     font-size: 40px;
   }
 }
+
+/* Modo televisión (T1003): rótulo a todo el ancho, sin marco ni esquinas. */
+.marcador.tele {
+  position: relative;
+  border-width: 0 0 1px;
+  border-radius: 0;
+}
+
+.tele .centro {
+  padding: 8px 36px;
+}
+
+/* Horizontal en un móvil (844 × 390): el campo necesita el alto, así que el rótulo se compacta. */
+@media (max-height: 500px) {
+  .tele .equipo {
+    padding: 6px 16px;
+  }
+
+  .tele .sigla {
+    font-size: 28px;
+  }
+
+  .tele .nombre,
+  .tele .goleadores,
+  .tele .autor,
+  .tele .pie {
+    display: none;
+  }
+
+  .tele .centro {
+    padding: 4px 16px;
+  }
+
+  .tele .resultado {
+    gap: 10px;
+    font-size: 40px;
+  }
+}

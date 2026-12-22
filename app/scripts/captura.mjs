@@ -143,18 +143,23 @@ async function replay(pagina, capturar) {
   }
   await minuto('ArrowLeft')
   // El gol (T802): se reproduce en directo y la secuencia de ~1,2 s se congela en su fotograma
-  // central. La marca para los temporizadores de la cola; `getAnimations()` pausa las
-  // animaciones CSS y les pone `currentTime` en 0,6 s (pase y tiro trazados, destello a medias).
-  await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-gol', '1'))
+  // central. La marca `cifra` deja pasar el temporizador de la cifra (0,9 s) y retiene solo el
+  // del final: el marcador ya dice 1-0 y la secuencia sigue activa. Luego `getAnimations()` pausa
+  // las animaciones CSS: la jugada a 0,6 s (pase y tiro trazados, destello a medias) y el giro
+  // del marcador a 0,25 s (la cifra a medio girar).
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-gol', 'cifra'))
   await boton('Reproducir').click()
   await pagina.locator('[data-gol-activo]').waitFor({ state: 'attached', timeout: 30_000 })
+  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'), null, {
+    timeout: 10_000,
+  })
   await boton('Pausar').click()
-  await pagina.evaluate((ms) => {
+  await pagina.evaluate(() => {
     for (const animacion of document.getAnimations()) {
       animacion.pause()
-      animacion.currentTime = ms
+      animacion.currentTime = animacion.animationName === 'giro' ? 250 : 600
     }
-  }, 600)
+  })
   await capturar('gol')
   // La secuencia sigue su curso: el marcador cambia y la cola queda libre.
   await pagina.evaluate(() => sessionStorage.removeItem('pizarra:congela-gol'))
@@ -863,6 +868,87 @@ async function momentoEnlazado(navegador, url, etiqueta, fallos) {
   await pagina.close()
 }
 
+// Modo televisión (T1003): F lo activa (Playwright no entra en pantalla completa real: vale el
+// respaldo del viewport), el rótulo de la última alerta se ve, los controles se esconden a los 3 s
+// y vuelven al mover el ratón, y Esc sale. `partido-tele-escritorio` y `partido-tele-movil`
+// (horizontal, 844 × 390).
+async function modoTele(navegador, base, fallos) {
+  const vistas = { escritorio: PANTALLAS.escritorio, movil: { width: 844, height: 390 } }
+  for (const [pantalla, viewport] of Object.entries(vistas)) {
+    const pagina = await navegador.newPage({ viewport })
+    const donde = `tele ${pantalla}`
+    try {
+      await pagina.goto(`${base}/partido/3943043?minuto=73`, { waitUntil: 'networkidle' })
+      await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
+      await pagina.waitForFunction(
+        () => document.querySelector('h1')?.textContent === 'España 1, Inglaterra 1',
+        undefined,
+        { timeout: 10_000 },
+      )
+      await pagina.getByRole('button', { name: 'Pantalla completa' }).waitFor()
+      await pagina.keyboard.press('f')
+      const tele = pagina.locator('[data-modo-tele]')
+      await tele.waitFor({ timeout: 5000 })
+      const rotulo = tele.getByRole('status').filter({ has: pagina.locator('h2') })
+      await rotulo.waitFor({ timeout: 5000 })
+      await pagina.waitForTimeout(700) // que acabe de entrar desde la izquierda
+      await pagina.evaluate(() => document.fonts.ready)
+      await pagina.screenshot({ path: `${destino}partido-tele-${pantalla}.png` })
+      const sobra = await pagina.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      if (sobra > 0) fallos.push(`${donde}: ${sobra}px de scroll horizontal`)
+      for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+        fallos.push(`${donde}: ${problema}`)
+      }
+      // El campo cabe entero y mantiene el 3:2.
+      const medidas = await pagina.evaluate(() => {
+        const r = document.querySelector('[data-modo-tele] svg[role=group]').getBoundingClientRect()
+        return { ancho: r.width, alto: r.height, abajo: r.bottom, alturaVentana: innerHeight }
+      })
+      if (Math.abs(medidas.ancho / medidas.alto - 1.5) > 0.02) fallos.push(`${donde}: el campo no es 3:2`)
+      if (medidas.abajo > medidas.alturaVentana + 1) fallos.push(`${donde}: el campo se sale de la pantalla`)
+
+      // Los controles se esconden a los 3 s y vuelven al mover el ratón.
+      const controles = tele.getByRole('group', { name: 'Replay' })
+      const opacidad = () => controles.evaluate((el) => getComputedStyle(el.parentElement).opacity)
+      await pagina.waitForTimeout(3600)
+      if ((await opacidad()) !== '0') fallos.push(`${donde}: los controles no se esconden a los 3 s`)
+      // Pasados ~6,5 s desde que entró el rótulo (la comprobación de accesibilidad ya gastó parte).
+      await rotulo.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {})
+      if (await rotulo.count()) fallos.push(`${donde}: el rótulo sigue pasados ~6 s`)
+      await pagina.mouse.move(50, 50)
+      await pagina.mouse.move(120, 90)
+      await pagina.waitForTimeout(500)
+      if ((await opacidad()) !== '1') fallos.push(`${donde}: los controles no vuelven al mover el ratón`)
+
+      // Esc sale; F vuelve a entrar y F otra vez sale.
+      // (Entre pulsaciones se espera a que la pantalla completa, si el navegador la da, se asiente.)
+      await pagina.keyboard.press('Escape')
+      await tele.waitFor({ state: 'detached', timeout: 3000 })
+      await pagina.waitForTimeout(500)
+      await pagina.keyboard.press('f')
+      await tele.waitFor({ timeout: 3000 })
+      await pagina.waitForTimeout(500)
+      await pagina.keyboard.press('f')
+      await tele.waitFor({ state: 'detached', timeout: 3000 })
+      await pagina.waitForTimeout(500)
+
+      if (pantalla === 'escritorio') {
+        // Sin movimiento, el rótulo aparece sin desplazarse.
+        await pagina.emulateMedia({ reducedMotion: 'reduce' })
+        await pagina.keyboard.press('f')
+        await rotulo.waitFor({ timeout: 5000 })
+        const animacion = await rotulo.evaluate((el) => getComputedStyle(el).animationName)
+        if (animacion !== 'none') fallos.push(`${donde}: con reduced-motion el rótulo se anima (${animacion})`)
+      }
+    } catch (error) {
+      fallos.push(`${donde}: ${error.message}`)
+    }
+    await pagina.close()
+  }
+}
+
 // Modo estático (demo de GitHub Pages, T702): el recorrido de `demo.mjs` con capturas de
 // cada paso, en escritorio y móvil, sobre una exportación de la final hecha con T701.
 async function variantEstatica(navegador, fallos) {
@@ -1013,6 +1099,7 @@ try {
     await pagina.close()
   }
   await estadosConForma(navegador, base, fallos)
+  await modoTele(navegador, base, fallos)
   await variantEstatica(navegador, fallos)
 } finally {
   await navegador?.close()

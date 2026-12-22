@@ -11,7 +11,14 @@ function motivo({ veredicto }: Respuesta): string {
 }
 
 /** El sello VAR del Crítico: verificado con sus fuentes, o sin verificar con el motivo. */
-export default function Sello({ respuesta }: { respuesta: Respuesta }) {
+export default function Sello({
+  respuesta,
+  sinFuentes = false,
+}: {
+  respuesta: Respuesta
+  /** Rótulo del modo televisión (T1003): solo el sello, sin los chips de fuente pulsables. */
+  sinFuentes?: boolean
+}) {
   const verificada = respuesta.verificada
   return (
     <div className={estilos.var}>
@@ -29,6 +36,7 @@ export default function Sello({ respuesta }: { respuesta: Respuesta }) {
         Revisado: {verificada ? 'verificado' : 'sin verificar'}
       </span>
       {verificada ? (
+        !sinFuentes &&
         respuesta.fuentes.map((fuente, i) => <ChipFuente key={i} fuente={fuente} />)
       ) : (
         <span className="sub">{motivo(respuesta)}</span>

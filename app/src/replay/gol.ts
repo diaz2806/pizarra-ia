@@ -22,8 +22,18 @@ export const TIEMPOS = {
 /** Segundos de juego entre un pase y el tiro al que lleva. */
 export const LLEVA_A_TIRO = 10
 
-/** Con esta marca en `sessionStorage` la secuencia se queda quieta (la usa `captura.mjs`). */
+/**
+ * Con esta marca en `sessionStorage` la secuencia se queda quieta (la usa `captura.mjs`).
+ * Con el valor `cifra` deja pasar el cambio de la cifra y retiene solo el final: así el
+ * marcador ya muestra el 1-0 girando mientras la secuencia sigue activa.
+ */
 export const MARCA_CONGELAR = 'pizarra:congela-gol'
+
+/** ¿Retiene la marca el temporizador de esa fase? Sin marca, nunca; con `cifra`, solo el final. */
+export function retiene(marca: string | null, fase: 'cifra' | 'total'): boolean {
+  if (marca === null) return false
+  return marca === 'cifra' ? fase === 'total' : true
+}
 
 interface Gol {
   n: number
@@ -136,18 +146,18 @@ const reducidoAhora = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const congelado = () => {
+const congelado = (fase: 'cifra' | 'total') => {
   try {
-    return window.sessionStorage.getItem(MARCA_CONGELAR) !== null
+    return retiene(window.sessionStorage.getItem(MARCA_CONGELAR), fase)
   } catch {
     return false
   }
 }
 
 /** Como `setTimeout`, pero espera mientras la secuencia esté congelada. Devuelve cómo cancelarlo. */
-function despues(ms: number, accion: () => void): () => void {
+function despues(ms: number, fase: 'cifra' | 'total', accion: () => void): () => void {
   let id = setTimeout(function intento() {
-    if (congelado()) id = setTimeout(intento, 100)
+    if (congelado(fase)) id = setTimeout(intento, 100)
     else accion()
   }, ms)
   return () => clearTimeout(id)
@@ -176,8 +186,8 @@ export function useSecuenciaGol<G extends Gol>(
   useEffect(() => {
     if (activo === undefined) return
     const cancelar = [
-      despues(TIEMPOS.cifra, () => setEstado(revelar)),
-      despues(TIEMPOS.total, () => setEstado(terminar)),
+      despues(TIEMPOS.cifra, 'cifra', () => setEstado(revelar)),
+      despues(TIEMPOS.total, 'total', () => setEstado(terminar)),
     ]
     return () => cancelar.forEach((c) => c())
   }, [activo])

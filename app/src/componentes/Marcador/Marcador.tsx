@@ -11,9 +11,12 @@ import estilos from './Marcador.module.css'
 export default function Marcador({
   partido,
   replay,
+  tele = false,
 }: {
   partido: Consulta<Partido>
   replay: Replay
+  /** Modo televisión (T1003): el mismo rótulo, más grande y sin pegarse al borde. */
+  tele?: boolean
 }) {
   const { id, local, visitante, fase, fecha } = partido.datos
   const [colorLocal, colorVisitante] = coloresPartido(local, visitante)
@@ -38,7 +41,7 @@ export default function Marcador({
     )
 
   return (
-    <section className={estilos.marcador} aria-label="Marcador">
+    <section className={`${estilos.marcador} ${tele ? estilos.tele : ''}`} aria-label="Marcador">
       <h1 className="solo-lectores">
         {nombreSeleccion(local)} {golesLocal}, {nombreSeleccion(visitante)} {golesVisitante}
       </h1>
