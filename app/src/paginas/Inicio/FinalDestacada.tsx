@@ -9,6 +9,7 @@ import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
 import { goleadores } from './cuadro'
 import estilos from './FinalDestacada.module.css'
+import { minutoDeJuego } from '../../replay/juego'
 
 // Medidas del SVG (unidades del viewBox).
 const ANCHO = 300
@@ -103,7 +104,7 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
                   <ul key={seleccion} aria-label={`Goles de ${nombreSeleccion(seleccion)}`}>
                     {suyos.map((gol) => (
                       <li key={`${gol.jugador}-${gol.minuto}`}>
-                        {gol.jugador} {gol.minuto}'
+                        {gol.jugador} {minutoDeJuego({ ...gol, segundo: 0 })}
                       </li>
                     ))}
                     {propia > 0 && <li>{propia === 1 ? 'Gol en propia puerta' : `${propia} goles en propia puerta`}</li>}

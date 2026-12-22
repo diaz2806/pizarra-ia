@@ -88,6 +88,8 @@ export interface Goleador {
   seleccion: string
   jugador: string
   minuto: number
+  /** Para escribir el minuto como el marcador (`minutoDeJuego`): «47'», «45+2'». */
+  periodo: number
 }
 
 interface TiroMinimo {
@@ -103,5 +105,10 @@ export function goleadores(tiros: TiroMinimo[]): Goleador[] {
   return tiros
     .filter((tiro) => tiro.es_gol && tiro.periodo < 5)
     .sort((a, b) => a.minuto - b.minuto)
-    .map(({ seleccion, jugador, minuto }) => ({ seleccion, jugador: jugador ?? 'Sin nombre', minuto }))
+    .map(({ seleccion, jugador, minuto, periodo }) => ({
+      seleccion,
+      jugador: jugador ?? 'Sin nombre',
+      minuto,
+      periodo,
+    }))
 }

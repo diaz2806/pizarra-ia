@@ -5,10 +5,11 @@ import remarkGfm from 'remark-gfm'
 import { api, type EstiloJuego } from '../../api'
 import Bandera from '../../componentes/Bandera/Bandera'
 import Hueco from '../../componentes/Hueco/Hueco'
-import { datosSeleccion, nombreSeleccion, SELECCIONES, sigla } from '../../estilos/selecciones'
+import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { FASES, fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
 import informe from '../Informe/Informe.module.css'
+import { Punto } from './ListaSelecciones'
 import Radar from './Radar'
 import estilos from './Seleccion.module.css'
 
@@ -28,44 +29,6 @@ const TEXTOS: Record<Vista, { carga: string; vacio: string; recurso: string }> =
 }
 
 const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
-
-function Punto({ seleccion }: { seleccion: string }) {
-  return (
-    <i
-      className={estilos.punto}
-      style={{ background: datosSeleccion(seleccion)?.color }}
-      aria-hidden="true"
-    />
-  )
-}
-
-/** Las 24 selecciones, por orden alfabético en español: la puerta de entrada a estas pantallas. */
-export function ListaSelecciones() {
-  const nombres = Object.keys(SELECCIONES).sort((a, b) =>
-    nombreSeleccion(a).localeCompare(nombreSeleccion(b), 'es'),
-  )
-  return (
-    <section className={`panel ${estilos.lista}`} aria-label="Selecciones">
-      <h2>Selecciones</h2>
-      <p className="sub">Informe, estilo de juego y ficha para preparar al rival.</p>
-      <p>
-        <Link to="/rival" className={estilos.enlace}>
-          Preparar rival
-        </Link>
-      </p>
-      <ul>
-        {nombres.map((nombre) => (
-          <li key={nombre}>
-            <Link to={`/seleccion/${encodeURIComponent(nombre)}`} className={estilos.enlace}>
-              <Punto seleccion={nombre} />
-              {nombreSeleccion(nombre)}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
 
 function Estilo({ seleccion }: { seleccion: string }) {
   const { datos, error, reintentar } = useConsulta(() => api.estilo(seleccion), seleccion)
