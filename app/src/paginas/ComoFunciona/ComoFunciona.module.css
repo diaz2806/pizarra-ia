@@ -5,6 +5,20 @@
   margin: 16px auto 0;
 }
 
+/* «Analiza tu partido», al final de la página. */
+.analiza {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--cal);
+  text-decoration: none;
+}
+
 .bloque {
   display: grid;
   gap: 12px;

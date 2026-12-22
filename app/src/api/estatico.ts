@@ -14,6 +14,9 @@ import type {
 export const AVISO_SIN_RESPUESTA =
   'En la demo solo están las preguntas propuestas; con el proyecto en local puedes preguntar lo que quieras'
 
+export const AVISO_SIN_SUBIDA =
+  'En la demo no se pueden subir partidos: hace falta el proyecto en local'
+
 /** La demo no tiene guardada esa pregunta; el mensaje es el aviso para la persona. */
 export class SinRespuestaGuardada extends Error {
   constructor() {
@@ -204,5 +207,13 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     },
     rankingTorneo: () => unaVez(api('torneo/ranking')),
     goleadoresTorneo: () => unaVez(api('torneo/goleadores')),
+
+    // Sin servidor no se procesa nada: la página lo explica antes de llegar aquí.
+    subirPartido: () => Promise.reject(new Error(AVISO_SIN_SUBIDA)),
+    listarSubidos: async () => ({
+      datos: [],
+      fuente: { tabla: 'gold.partido', filtros: { origen: 'subido' } },
+    }),
+    borrarSubido: () => Promise.reject(new Error(AVISO_SIN_SUBIDA)),
   }
 }

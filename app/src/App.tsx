@@ -15,6 +15,7 @@ const ComoFunciona = lazy(() => import('./paginas/ComoFunciona/ComoFunciona'))
 const Comparar = lazy(() => import('./paginas/Comparar/Comparar'))
 const Informe = lazy(() => import('./paginas/Informe/Informe'))
 const Jugador = lazy(() => import('./paginas/Jugador/Jugador'))
+const MiPartido = lazy(() => import('./paginas/MiPartido/MiPartido'))
 const Partido = lazy(() => import('./paginas/Partido/Partido'))
 const Rival = lazy(() => import('./paginas/Rival/Rival'))
 const Seleccion = lazy(() => import('./paginas/Seleccion/Seleccion'))
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
           <Route path="/torneo" element={<Torneo />} />
           <Route path="/rival" element={<Rival />} />
+          <Route path="/mi-partido" element={<MiPartido />} />
           <Route path="/camisetas" element={<Camisetas />} />
           <Route path="/como-funciona" element={<ComoFunciona />} />
           <Route path="*" element={<Navigate to="/" replace />} />

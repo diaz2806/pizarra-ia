@@ -16,6 +16,9 @@ export default function Cabecera() {
       </Link>
       <nav className={estilos.selector} aria-label="Partido">
         <span>Euro 2024</span>
+        <Link to="/mi-partido" className={estilos.cambiar}>
+          Mi partido
+        </Link>
         <Link to="/como-funciona" className={estilos.cambiar}>
           Cómo funciona
         </Link>

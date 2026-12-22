@@ -1,6 +1,8 @@
 // «Cómo funciona» (T1101): la arquitectura contada en cuatro diagramas SVG propios.
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { Link } from 'react-router-dom'
+
 import { api, type Respuesta } from '../../api'
 import Camiseta, { type Agente } from '../../componentes/Camiseta/Camiseta'
 import Hueco from '../../componentes/Hueco/Hueco'
@@ -296,6 +298,10 @@ export default function ComoFunciona() {
       >
         <Rag estrecho={estrecho} />
       </Bloque>
+
+      <Link to="/mi-partido" className={estilos.analiza}>
+        Analiza tu partido
+      </Link>
     </main>
   )
 }
