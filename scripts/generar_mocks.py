@@ -22,7 +22,7 @@ from sqlalchemy import create_engine  # noqa: E402
 
 from pizarra.agentes.analista import Analista  # noqa: E402
 from pizarra.agentes.informe import generar_informe  # noqa: E402
-from pizarra.agentes.llm import LLMFalso  # noqa: E402
+from pizarra.agentes.llm import LLMFalso, LlamadaHerramienta, RespuestaLLM  # noqa: E402
 from pizarra.agentes.observador import Observador, xt_de_eventos  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 from pizarra.gold import modelo  # noqa: E402
@@ -115,6 +115,28 @@ def replay(base):
     return mensajes, alertas
 
 
+def ejemplo_como_funciona(consultas):
+    """La pregunta de «Cómo funciona» (T1101): una llamada real a `metricas_partido` y
+    una respuesta cuyas cifras comprueba el Crítico contra esa consulta."""
+    pregunta = "¿Quién presionó más en la final?"
+    herramienta = "metricas_partido"
+    llm = LLMFalso(
+        [
+            RespuestaLLM(
+                llamadas=[LlamadaHerramienta("1", herramienta, {"partido_id": FINAL})]
+            ),
+            "España presionó más: su PPDA fue 5,7 frente a 9,7 de Inglaterra.",
+        ]
+    )
+    respuesta = Analista(llm, consultas).responder(pregunta, FINAL)
+    assert respuesta.verificada and respuesta.veredicto.cifras_respaldadas
+    return {
+        "pregunta": pregunta,
+        "herramienta": herramienta,
+        "respuesta": asdict(respuesta),
+    }
+
+
 def main():
     DESTINO.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as base:
@@ -175,6 +197,7 @@ def main():
             {
                 "explicar": asdict(analista.explicar(gol, FINAL)),
                 "pregunta": asdict(analista.responder("¿Cómo fue el partido?", FINAL)),
+                "ejemplo": ejemplo_como_funciona(consultas),
             },
         )
         guardar("informe.json", {"markdown": generar_informe(FINAL, analista, consultas)})

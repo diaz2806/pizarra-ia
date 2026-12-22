@@ -18,6 +18,8 @@ const RUTAS = {
   // T1004: Oyarzabal (España) frente a Kane (Inglaterra).
   comparar: '/partido/3943043/comparar/6685/10955',
   camisetas: '/camisetas',
+  // T1101: capturas `como-funciona-*`.
+  'como-funciona': '/como-funciona',
   seleccion: '/seleccion/Spain',
   rival: '/seleccion/Spain/rival',
   preparar: '/rival?propia=Spain&rival=England',
@@ -400,6 +402,64 @@ async function pregunta(pagina, capturar) {
   await chat.getByText('Revisado: verificado').waitFor()
   if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')
   await capturar('pregunta', true)
+}
+
+// «Cómo funciona» (T1101): lo que debe verse cuando las animaciones han terminado: 4 diagramas con
+// todas sus cajas, flechas trazadas, las tres camisetas y el sello «Revisado: verificado».
+const TODO_VISIBLE = () => {
+  const faltan = []
+  const diagramas = document.querySelectorAll('svg[data-nodos]')
+  if (diagramas.length !== 4) faltan.push(`hay ${diagramas.length} diagramas, no 4`)
+  for (const caja of document.querySelectorAll('svg[data-nodos] g[class*="nodo"]')) {
+    if (getComputedStyle(caja).opacity !== '1') faltan.push('una caja no es visible')
+  }
+  for (const flecha of document.querySelectorAll('svg[data-nodos] path[class*="flecha"]')) {
+    if (parseFloat(getComputedStyle(flecha).strokeDashoffset) !== 0) faltan.push('una flecha no está trazada')
+  }
+  const agentes = document.querySelectorAll('li[class*="agente"]')
+  if (agentes.length !== 3) faltan.push(`hay ${agentes.length} agentes, no 3`)
+  for (const agente of agentes) {
+    if (getComputedStyle(agente).opacity !== '1') faltan.push('un agente no es visible')
+  }
+  if (document.querySelector('[data-paso]')?.getAttribute('data-paso') !== '4') faltan.push('la pregunta no llega al sello')
+  if (!document.body.textContent.includes('Revisado: verificado')) faltan.push('falta el sello')
+  const enlaces = [...document.querySelectorAll('a[href*="/docs/adr/"]')].map((a) => a.getAttribute('href').match(/\/(\d{4})-/)[1])
+  if (enlaces.join() !== '0001,0002,0006,0003,0004,0004,0005,0007') faltan.push(`enlaces a ADR: ${enlaces.join()}`)
+  return [...new Set(faltan)]
+}
+
+// Recorre los cuatro bloques para que se dibujen y espera al sello del bucle.
+async function comoFunciona(pagina, fallos) {
+  const donde = `como-funciona ${pagina.viewportSize().width} px`
+  for (const bloque of await pagina.locator('section[data-bloque]').all()) {
+    await bloque.scrollIntoViewIfNeeded()
+    await pagina.waitForTimeout(300)
+  }
+  await pagina.locator('[data-paso="4"]').waitFor({ timeout: 15_000 })
+  // Las flechas escalonadas del último bloque (4 cajas × 0,55 s + trazo).
+  await pagina.waitForTimeout(3000)
+  for (const falta of await pagina.evaluate(TODO_VISIBLE)) fallos.push(`${donde}: ${falta}`)
+  await pagina.evaluate(() => window.scrollTo(0, 0))
+}
+
+// Con `prefers-reduced-motion` todo aparece quieto y en su estado final, sin bucle y sin scroll.
+async function comoFuncionaSinMovimiento(navegador, base, fallos) {
+  const pagina = await navegador.newPage({ viewport: PANTALLAS.movil, reducedMotion: 'reduce' })
+  try {
+    await pagina.goto(`${base}/como-funciona`, { waitUntil: 'networkidle' })
+    await pagina.locator('[data-paso="4"]').waitFor({ timeout: 5000 })
+    for (const falta of await pagina.evaluate(TODO_VISIBLE)) fallos.push(`como-funciona sin movimiento: ${falta}`)
+    // Sin bucle: pasado más de un paso del bucle normal, sigue en el sello.
+    await pagina.waitForTimeout(1800)
+    if ((await pagina.locator('[data-paso="4"]').count()) !== 1) fallos.push('como-funciona sin movimiento: el bucle sigue')
+    const sobra = await pagina.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    if (sobra > 0) fallos.push(`como-funciona sin movimiento: ${sobra}px de scroll horizontal`)
+  } catch (error) {
+    fallos.push(`como-funciona sin movimiento: ${error.message}`)
+  }
+  await pagina.close()
 }
 
 // Pantalla de selección: vacío (una selección sin datos de ejemplo), carga y error con reintento.
@@ -1018,6 +1078,7 @@ try {
         throw error
       }
       await pagina.evaluate(() => document.fonts.ready)
+      if (nombre === 'como-funciona') await comoFunciona(pagina, fallos)
       // La primera es lo que se ve al entrar; la segunda, la página entera.
       await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}.png` })
       await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}-completa.png`, fullPage: true })
@@ -1103,6 +1164,7 @@ try {
   }
   await estadosConForma(navegador, base, fallos)
   await modoTele(navegador, base, fallos)
+  await comoFuncionaSinMovimiento(navegador, base, fallos)
   await variantEstatica(navegador, fallos)
 } finally {
   await navegador?.close()
