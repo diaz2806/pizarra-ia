@@ -159,9 +159,7 @@
 .pregunta span {
   display: block;
   color: var(--cal-tenue);
-  font-size: var(--texto-xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--texto-sm);
 }
 
 .respuesta {
