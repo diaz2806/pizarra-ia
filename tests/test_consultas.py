@@ -13,6 +13,9 @@ from pizarra.gold import metricas, modelo
 from pizarra.herramientas import ejecutar, validar
 from pizarra.ingesta import pipeline
 from pizarra.ingesta.bronze import ruta_bronze
+from pizarra.ingesta.silver import eventos_silver
+from pizarra.metricas.calcular import cargar_rejilla
+from pizarra.metricas.xt import rejilla_xt
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
@@ -60,6 +63,7 @@ def consultas(engine):
         ),
         ("cambios_tacticos", (FINAL,), "gold.cambio_tactico, gold.alineacion"),
         ("alineaciones", (FINAL, "Spain"), "gold.alineacion, gold.evento"),
+        ("xt_zonas", (FINAL,), "gold.evento, gold.xt_rejilla"),
     ],
 )
 def test_cada_funcion_devuelve_datos_y_fuente(consultas, funcion, argumentos, tabla):
@@ -428,6 +432,42 @@ def test_xt_filtra_por_seleccion_y_recorta(consultas):
     assert fila["seleccion"] == "England"
 
 
+def test_xt_con_dorsales_no_cambia_el_orden_ni_las_cifras(consultas):
+    sin = consultas.xt_jugadores(FINAL, "Spain", limite=5)
+    con = consultas.xt_jugadores(FINAL, "Spain", limite=5, dorsales=True)
+
+    assert all("dorsal" not in f for f in sin["datos"])
+    assert [f["jugador_id"] for f in con["datos"]] == [f["jugador_id"] for f in sin["datos"]]
+    assert [f["xt"] for f in con["datos"]] == [f["xt"] for f in sin["datos"]]
+    assert all({"apodo", "dorsal"} <= set(f) for f in con["datos"])
+    assert con["fuente"]["tabla"] == "gold.xt_jugador, gold.alineacion"
+
+
+def test_ranking_de_xt_del_partido(consultas):
+    ranking = consultas.xt_ranking(FINAL)
+    filas = ranking["datos"]
+    [partido] = [consultas.partido(FINAL)["datos"]]
+
+    # Cinco por selección, la local primero y cada grupo de más a menos xT.
+    assert [f["seleccion"] for f in filas] == (
+        [partido["local"]] * 5 + [partido["visitante"]] * 5
+    )
+    for grupo in (filas[:5], filas[5:]):
+        xts = [f["xt"] for f in grupo]
+        assert xts == sorted(xts, reverse=True)
+    # Son los mismos que da `xt_jugadores` seleccion a seleccion.
+    espana = consultas.xt_jugadores(FINAL, "Spain", limite=5, dorsales=True)["datos"]
+    assert [f for f in filas if f["seleccion"] == "Spain"] == espana
+    assert ranking["fuente"]["filtros"] == {"partido_id": FINAL, "por_seleccion": 5}
+    assert ranking["fuente"]["truncado"] is True
+    json.dumps(ranking)
+
+
+def test_ranking_de_xt_de_un_partido_inexistente_es_un_error(consultas):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        consultas.xt_ranking(123)
+
+
 @pytest.mark.parametrize("funcion", ["xt_jugadores", "xt_selecciones"])
 def test_xt_de_un_partido_o_seleccion_inexistente_es_un_error(consultas, funcion):
     with pytest.raises(ValueError, match="No existe el partido 123"):
@@ -454,7 +494,7 @@ def test_estilo_de_juego_de_una_seleccion(consultas):
                 {"seleccion_id": ids["Spain"], "grupo": 0, "etiqueta": "Presión",
                  "pases": 500.0, **rasgos},
                 {"seleccion_id": ids["England"], "grupo": 0, "etiqueta": "Presión",
-                 "pases": 400.0, **rasgos},
+                 "pases": 400.0, **{**rasgos, "ppda": 12.0, "field_tilt": None}},
             ],
         )
     try:
@@ -465,6 +505,16 @@ def test_estilo_de_juego_de_una_seleccion(consultas):
         assert (datos["seleccion"], datos["etiqueta"]) == ("Spain", "Presión")
         assert datos["similares"] == ["England"]
         assert datos["pases"] == 500.0
+        assert datos["media_torneo"] == {
+            "ppda": 10.0,
+            "altura_recuperacion": 50.0,
+            "field_tilt": 55.0,  # el nulo no cuenta
+            "pases": 450.0,
+        }
+        assert datos["rango_torneo"]["ppda"] == {"min": 8.0, "max": 12.0}
+        assert datos["rango_torneo"]["pases"] == {"min": 400.0, "max": 500.0}
+        assert datos["rango_torneo"]["field_tilt"] == {"min": 55.0, "max": 55.0}
+        json.dumps(respuesta)
         with pytest.raises(ValueError, match="No existe la selección"):
             consultas.estilo_juego("Atlantis")
     finally:
@@ -661,3 +711,38 @@ def test_jugador_que_no_jugo_o_partido_que_no_existe(consultas, crudo):
         consultas.jugador_en_partido(FINAL, 1)
     with pytest.raises(ValueError, match="No existe el partido"):
         consultas.jugador_en_partido(1, _goleadores(crudo)[0])
+
+
+def test_xt_zonas_con_rejilla_trae_las_zonas_de_cada_seleccion(consultas):
+    crudo = json.loads((FIXTURES / f"eventos_{FINAL}.json").read_text(encoding="utf-8"))
+    cargar_rejilla(consultas.engine, rejilla_xt(eventos_silver(crudo)), "prueba")
+    try:
+        respuesta = consultas.xt_zonas(FINAL)
+    finally:
+        with consultas.engine.begin() as conexion:
+            conexion.execute(metricas.xt_rejilla.delete())
+
+    datos = respuesta["datos"]
+    assert (datos["columnas"], datos["filas"]) == (12, 8)
+    assert respuesta["fuente"]["tabla"] == "gold.evento, gold.xt_rejilla"
+    assert {s["seleccion"] for s in datos["selecciones"]} == {"Spain", "England"}
+    for seleccion in datos["selecciones"]:
+        assert seleccion["zonas"]
+        assert seleccion["maximo"] == max(z["xt"] for z in seleccion["zonas"])
+        assert all(
+            0 <= z["columna"] < 12 and 0 <= z["fila"] < 8 and z["xt"] > 0
+            for z in seleccion["zonas"]
+        )
+    json.dumps(respuesta)
+
+
+def test_xt_zonas_sin_rejilla_devuelve_datos_vacios(consultas):
+    respuesta = consultas.xt_zonas(FINAL)
+
+    assert respuesta["datos"] == {"columnas": 12, "filas": 8, "selecciones": []}
+    assert respuesta["fuente"]["tabla"] == "gold.evento, gold.xt_rejilla"
+
+
+def test_xt_zonas_de_un_partido_inexistente_es_un_error(consultas):
+    with pytest.raises(ValueError, match="No existe el partido 123"):
+        consultas.xt_zonas(123)

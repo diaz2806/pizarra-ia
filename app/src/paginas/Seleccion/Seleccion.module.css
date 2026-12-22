@@ -85,27 +85,50 @@
   font-size: var(--texto-md);
 }
 
-.rasgos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+.camino {
+  display: flex;
   gap: var(--espacio-md);
   margin: 0;
+  padding: 0 0 var(--espacio-sm);
+  overflow-x: auto;
+  list-style: none;
 }
 
-.rasgos > div {
+.camino li {
+  flex: none;
+}
+
+.hito {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-xs);
+  min-width: 96px;
+  min-height: 44px;
   padding: var(--espacio-md);
   background: var(--estadio);
   border: 1px solid var(--linea);
   border-radius: var(--radio-dato);
+  color: var(--cal);
+  text-decoration: none;
+  transition: background-color 150ms;
 }
 
-.rasgos dt {
+.hito:hover {
+  background: var(--grada-alta);
+}
+
+.hito:focus-visible {
+  outline: var(--foco-ancho) solid var(--foco);
+  outline-offset: var(--foco-separacion);
+}
+
+.hito small {
   color: var(--cal-tenue);
   font-size: var(--texto-sm);
 }
 
-.rasgos dd {
-  margin: var(--espacio-xs) 0 0;
+.hito strong {
   font: 700 var(--texto-xl) / 1.1 var(--cond);
   font-variant-numeric: tabular-nums;
 }

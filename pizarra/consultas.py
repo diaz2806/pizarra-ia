@@ -14,18 +14,22 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 
 import unicodedata
 
+import pandas as pd
 from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
 
 from pizarra import rag
 from pizarra.gold import metricas, modelo
+from pizarra.metricas.calcular import rejilla_gold
 from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO
 from pizarra.metricas.lectura import lectura_partido, lectura_tramos, lectura_xt
+from pizarra.metricas.xt import COLUMNAS, FILAS, xt_por_zonas
 
 # El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
 from pizarra.metricas.formaciones import _presentar as presentar_formacion
 
 MAX_JUGADORES = 25
 MAX_OCASIONES = 5
+TOP_XT = 5  # jugadores por selección en el ranking de xT del partido
 SEGUNDOS_ASISTENCIA = 15  # entre el último pase al goleador y el tiro
 ESTADISTICAS_JUGADOR = (
     "pases",
@@ -97,6 +101,9 @@ def _con_seleccion(tabla):
     return select(*tabla.c, modelo.seleccion.c.nombre.label("seleccion")).join_from(
         tabla, modelo.seleccion, tabla.c.seleccion_id == modelo.seleccion.c.id
     )
+
+
+_RASGOS_ESTILO = ("ppda", "altura_recuperacion", "field_tilt", "pases")
 
 
 class Consultas:
@@ -886,11 +893,15 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(encontrados) > MAX_JUGADORES
         return respuesta
 
-    def xt_jugadores(self, partido_id, seleccion=None, limite=MAX_JUGADORES):
+    def xt_jugadores(
+        self, partido_id, seleccion=None, limite=MAX_JUGADORES, dorsales=False
+    ):
         """xT de cada jugador en un partido, de más a menos.
 
         La rejilla del xT se ajusta con los eventos de cada partido: solo se compara
-        dentro del mismo partido.
+        dentro del mismo partido. Con `dorsales`, cada fila lleva además su `apodo` y
+        su `dorsal` (`None` si no fue titular), de `gold.alineacion`: lo pide la app
+        para el ranking; los agentes no, para que el Crítico no lo tome por una cifra.
         """
         self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
@@ -915,17 +926,55 @@ class Consultas:
             .order_by(tabla.c.xt.desc(), tabla.c.jugador_id)
             .limit(limite + 1)
         )
+        tablas = [tabla]
+        if dorsales:
+            titular = modelo.alineacion
+            consulta = consulta.outerjoin(
+                titular,
+                (titular.c.partido_id == tabla.c.partido_id)
+                & (titular.c.jugador_id == tabla.c.jugador_id),
+            ).add_columns(jugador.c.apodo, titular.c.dorsal)
+            tablas.append(titular)
         if seleccion_id is not None:
             consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
         datos = self._filas(consulta)
         respuesta = _respuesta(
             datos[:limite],
-            tabla,
+            *tablas,
             partido_id=partido_id,
             seleccion_id=seleccion_id,
             limite=limite,
         )
         respuesta["fuente"]["truncado"] = len(datos) > limite
+        return respuesta
+
+    def xt_ranking(self, partido_id, por_seleccion=TOP_XT):
+        """Los `por_seleccion` jugadores con más xT de cada selección, con dorsal.
+
+        Primero los de la local y luego los de la visitante, cada grupo de más a menos.
+        No calcula nada: junta dos veces `xt_jugadores`. Es lo que pinta la tarjeta del
+        partido.
+        """
+        self._comprobar_partido(partido_id)
+        [fila] = self._filas(
+            select(modelo.partido.c.local_id, modelo.partido.c.visitante_id).where(
+                modelo.partido.c.id == partido_id
+            )
+        )
+        lados = [
+            self.xt_jugadores(
+                partido_id, fila[lado], limite=por_seleccion, dorsales=True
+            )
+            for lado in ("local_id", "visitante_id")
+        ]
+        respuesta = _respuesta(
+            lados[0]["datos"] + lados[1]["datos"],
+            metricas.xt_jugador,
+            modelo.alineacion,
+            partido_id=partido_id,
+            por_seleccion=por_seleccion,
+        )
+        respuesta["fuente"]["truncado"] = any(lado["fuente"]["truncado"] for lado in lados)
         return respuesta
 
     def xt_selecciones(self, partido_id, seleccion=None):
@@ -949,12 +998,85 @@ class Consultas:
         respuesta["lectura"] = lectura_xt(respuesta["datos"])
         return respuesta
 
+    def xt_zonas(self, partido_id):
+        """xT que generó cada selección desde cada zona del campo (rejilla 12 x 8).
+
+        `datos` trae `columnas`, `filas` y `selecciones`: una por selección, con su
+        `seleccion`, `seleccion_id`, sus `zonas` (`columna`, `fila`, `xt`, solo las de
+        xT positivo) y `maximo`, el mayor `xt` de sus zonas (0 si no hay). El cálculo
+        es `xt_por_zonas`, con los eventos de `gold.evento` y la rejilla entrenada de
+        `gold.xt_rejilla`. Sin rejilla no calcula nada: `selecciones` va vacío.
+        """
+        self._comprobar_partido(partido_id)
+        fuente = (modelo.evento, metricas.xt_rejilla)
+        datos = {"columnas": COLUMNAS, "filas": FILAS, "selecciones": []}
+        rejilla = rejilla_gold(self._engine)
+        if rejilla is None:
+            return _respuesta(datos, *fuente, partido_id=partido_id)
+        evento = modelo.evento.c
+        filas = self._filas(
+            select(
+                evento.tipo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre.label("team"),
+                evento.jugador_id.label("player"),
+                evento.x,
+                evento.y,
+                evento.fin_x,
+                evento.fin_y,
+                evento.resultado,
+            )
+            .join_from(
+                modelo.evento,
+                modelo.seleccion,
+                evento.seleccion_id == modelo.seleccion.c.id,
+            )
+            .where(evento.partido_id == partido_id, evento.tipo.in_(["Pass", "Carry"]))
+            .order_by(evento.periodo, evento.indice)
+        )
+        eventos = pd.DataFrame(
+            filas,
+            columns=[
+                "tipo",
+                "seleccion_id",
+                "team",
+                "player",
+                "x",
+                "y",
+                "fin_x",
+                "fin_y",
+                "resultado",
+            ],
+        )
+        # Solo un pase tiene resultado que lo haga fallido; en una conducción no cuenta.
+        eventos["pass_outcome"] = eventos["resultado"].where(eventos["tipo"] == "Pass")
+        ids = dict(zip(eventos["team"], eventos["seleccion_id"]))
+        zonas = xt_por_zonas(eventos, rejilla)
+        for nombre in sorted(ids, key=lambda n: ids[n]):
+            propias = zonas[zonas["team"] == nombre]
+            datos["selecciones"].append(
+                {
+                    "seleccion": nombre,
+                    "seleccion_id": int(ids[nombre]),
+                    "zonas": [
+                        {"columna": int(c), "fila": int(f), "xt": float(v)}
+                        for c, f, v in zip(
+                            propias["columna"], propias["fila"], propias["xt"]
+                        )
+                    ],
+                    "maximo": float(propias["xt"].max()) if len(propias) else 0.0,
+                }
+            )
+        return _respuesta(datos, *fuente, partido_id=partido_id)
+
     def estilo_juego(self, seleccion):
         """Estilo de juego de una selección en todo el torneo.
 
         `datos` trae su `grupo`, la `etiqueta`, los rasgos (medias por partido) y
-        `similares`: las otras selecciones del mismo grupo. Vacío si no se han
-        calculado los estilos.
+        `similares`: las otras selecciones del mismo grupo. Además trae `media_torneo`
+        (media de cada rasgo entre todas las selecciones) y `rango_torneo` (`min` y
+        `max` de cada rasgo), para situar a la selección y normalizar el radar. Se
+        ignoran los nulos. Vacío si no se han calculado los estilos.
         """
         seleccion_id = self._seleccion_id(seleccion)
         if seleccion_id is None:
@@ -978,6 +1100,17 @@ class Consultas:
                 .order_by(modelo.seleccion.c.nombre)
             )
             datos["similares"] = [fila["nombre"] for fila in companeras]
+            todas = self._filas(select(*(tabla.c[r] for r in _RASGOS_ESTILO)))
+            media, rango = {}, {}
+            for rasgo in _RASGOS_ESTILO:
+                valores = [f[rasgo] for f in todas if f[rasgo] is not None]
+                media[rasgo] = sum(valores) / len(valores) if valores else None
+                rango[rasgo] = {
+                    "min": min(valores) if valores else None,
+                    "max": max(valores) if valores else None,
+                }
+            datos["media_torneo"] = media
+            datos["rango_torneo"] = rango
         return _respuesta(datos, tabla, seleccion_id=seleccion_id)
 
     def red_pases(self, partido_id, seleccion, dorsales=False):

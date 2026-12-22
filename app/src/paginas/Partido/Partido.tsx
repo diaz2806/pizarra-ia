@@ -1,16 +1,18 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { api, type Consulta, type Partido as DatosPartido } from '../../api'
 import Campo from '../../componentes/Campo/Campo'
 import CaraACara from '../../componentes/CaraACara/CaraACara'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Jugadores from '../../componentes/Jugadores/Jugadores'
 import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
 import MapaTiros from '../../componentes/MapaTiros/MapaTiros'
 import Momentum from '../../componentes/Momentum/Momentum'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
+import { leerMinuto } from '../../replay/enlace'
 import { useReplay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Partido.module.css'
@@ -21,7 +23,7 @@ type Pestana = (typeof PESTANAS)[number]
 const PANELES: Record<Pestana, string> = {
   Directo: 'panel-campo panel-momentum',
   Vestuario: 'panel-vestuario',
-  Datos: 'panel-datos panel-tiros',
+  Datos: 'panel-datos panel-jugadores panel-tiros',
   Pregunta: 'panel-pregunta',
 }
 
@@ -46,7 +48,8 @@ export default function Partido() {
     return (
       <main>
         <h1 className="solo-lectores">Partido</h1>
-        <Hueco texto="Cargando el partido…" />
+        <Hueco forma="campo" texto="Cargando el partido…" />
+        <Hueco forma="barras" texto="Cargando quién mandó en cada tramo…" />
       </main>
     )
 
@@ -57,20 +60,29 @@ export default function Partido() {
 function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
   const [pestana, setPestana] = useState<Pestana>('Directo')
   const replay = useReplay(partido.datos.id)
+  // `?minuto=73` abre el replay en ese minuto (T903). Con HashRouter va dentro del hash.
+  const minutoPedido = leerMinuto(useSearchParams()[0].get('minuto'))
+  const { abrirEn } = replay
+  useEffect(() => {
+    if (minutoPedido !== undefined) abrirEn(minutoPedido)
+    // Solo cuando cambia el minuto de la URL: `abrirEn` se recrea en cada render.
+  }, [minutoPedido])
   const {
     datos: metricas,
     error: errorMetricas,
     reintentar,
   } = useConsulta(() => api.metricas(partido.datos.id), partido.datos.id)
-  const huecoMetricas = errorMetricas ? (
-    <Hueco
-      estado="error"
-      texto={`No se han podido cargar las métricas. ${errorMetricas}.`}
-      alReintentar={reintentar}
-    />
-  ) : (
-    <Hueco texto="Cargando las métricas…" />
-  )
+  // Cada zona espera con la forma de lo suyo: barras en el Momentum, filas en el Cara a cara.
+  const huecoMetricas = (forma: 'barras' | 'filas') =>
+    errorMetricas ? (
+      <Hueco
+        estado="error"
+        texto={`No se han podido cargar las métricas. ${errorMetricas}.`}
+        alReintentar={reintentar}
+      />
+    ) : (
+      <Hueco forma={forma} texto="Cargando las métricas…" />
+    )
 
   const zona = (nombre: string, de: Pestana, panel = true) =>
     `${panel ? 'panel ' : ''}${nombre} ${pestana === de ? '' : estilos.oculta}`
@@ -120,7 +132,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           ) : (
             <>
               <h2>Quién mandó en cada tramo</h2>
-              {huecoMetricas}
+              {huecoMetricas('barras')}
             </>
           )}
         </section>
@@ -136,12 +148,18 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           ) : (
             <>
               <h2>Cara a cara</h2>
-              {huecoMetricas}
+              {huecoMetricas('filas')}
             </>
           )}
           <Link to={`/partido/${partido.datos.id}/informe`} className={estilos.informe}>
             Leer el informe del partido
           </Link>
+        </section>
+        <section
+          className={zona(estilos.jugadores!, 'Datos')}
+          {...panelDe('jugadores', 'Datos')}
+        >
+          <Jugadores partido={partido.datos} />
         </section>
         <section className={zona(estilos.tiros!, 'Datos')} {...panelDe('tiros', 'Datos')}>
           <MapaTiros partido={partido.datos} />

@@ -8,9 +8,11 @@
 }
 
 .cuadro {
+  --hueco-cuadro: var(--separacion);
+
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--separacion);
+  gap: var(--hueco-cuadro);
 }
 
 .ronda {
@@ -46,13 +48,66 @@
 }
 
 .cruce:hover,
-.fila:hover {
+.fila:hover,
+.iluminado {
   background: var(--grada-alta);
 }
 
 .cruce {
   display: block;
   padding: 6px 10px;
+}
+
+/* Camino del campeón: borde en amarilla y un conector fino hasta la ronda siguiente. */
+.camino {
+  border-color: var(--amarilla);
+}
+
+/*
+ * El conector es un codo de 1 px sobre el `li` de la ronda. Cada cruce de la ronda siguiente queda
+ * entre los dos que salen de él, a medio `li` de distancia: desde el centro sale hacia la derecha,
+ * baja (cruces impares) o sube (pares) medio `li`, y entra en el cruce de la siguiente ronda.
+ */
+.conecta {
+  position: relative;
+}
+
+.conecta::before,
+.conecta::after {
+  position: absolute;
+  left: 100%;
+  border: 0 solid var(--amarilla);
+  content: '';
+  pointer-events: none;
+}
+
+.conecta::before {
+  top: 50%;
+  width: calc(var(--hueco-cuadro) / 2);
+  height: 50%;
+  border-width: 1px 1px 0 0;
+}
+
+.conecta::after {
+  left: calc(100% + var(--hueco-cuadro) / 2);
+  width: calc(var(--hueco-cuadro) / 2);
+  height: 0;
+  border-top-width: 1px;
+  top: 100%;
+}
+
+.conecta:nth-child(even)::before {
+  top: 0;
+  border-width: 0 1px 1px 0;
+}
+
+.conecta:nth-child(even)::after {
+  top: 0;
+}
+
+.trofeo {
+  flex: none;
+  color: var(--amarilla);
 }
 
 .cruce > span {
@@ -150,7 +205,7 @@
 
 @media (max-width: 1199px) {
   .cuadro {
-    gap: 12px;
+    --hueco-cuadro: 12px;
   }
 
   /* Cruces más bajos para acortar los octavos; la Final sigue centrada en su columna. */
@@ -183,10 +238,24 @@
   }
 
   .cuadro {
-    gap: var(--separacion);
+    --hueco-cuadro: var(--separacion);
+  }
+
+  /* El cuadro se apila: no hay columna a la derecha a la que conectar. */
+  .conecta::before,
+  .conecta::after {
+    display: none;
   }
 
   .fila {
     min-height: 44px;
+  }
+}
+
+/* Sin transición para quien pide menos movimiento. */
+@media (prefers-reduced-motion: reduce) {
+  .cruce,
+  .fila {
+    transition: none;
   }
 }

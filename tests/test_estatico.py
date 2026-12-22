@@ -64,6 +64,8 @@ def test_cada_fichero_es_la_respuesta_del_endpoint(app, exportado):
         f"api/partidos/{FINAL}.json",
         f"api/partidos/{FINAL}/metricas.json",
         f"api/partidos/{FINAL}/tiros.json",
+        f"api/partidos/{FINAL}/xt-jugadores.json",
+        f"api/partidos/{FINAL}/xt-zonas.json",
         f"api/partidos/{FINAL}/informe.md",
         f"api/partidos/{FINAL}/red-pases/Spain.json",
         f"api/partidos/{FINAL}/red-pases/England.json",

@@ -26,6 +26,12 @@
   fill: var(--tela);
 }
 
+/* La camiseta de un jugador: un borde fino para que no se pierda sobre el fondo. */
+.borde {
+  stroke: var(--cal-tenue);
+  stroke-width: 1;
+}
+
 .critico .tela {
   stroke: var(--amarilla);
   stroke-width: 1.5;

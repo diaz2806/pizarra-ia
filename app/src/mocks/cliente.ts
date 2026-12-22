@@ -12,6 +12,8 @@ import type {
   PasoAnalista,
   Respuesta,
   TiroDePartido,
+  XtDeJugador,
+  XtZonas,
 } from '../api/tipos'
 import { TANDA } from '../replay/juego'
 import partidosJson from './datos/partidos.json'
@@ -59,7 +61,22 @@ const estiloDe = (
   rasgos: Pick<EstiloJuego, 'ppda' | 'altura_recuperacion' | 'field_tilt' | 'pases'>,
   similares: string[],
 ): Consulta<EstiloJuego> => ({
-  datos: { seleccion_id: 0, seleccion, grupo: 0, etiqueta, partidos: 7, ...rasgos, similares },
+  datos: {
+    seleccion_id: 0,
+    seleccion,
+    grupo: 0,
+    etiqueta,
+    partidos: 7,
+    ...rasgos,
+    similares,
+    media_torneo: { ppda: 10.2, altura_recuperacion: 41.5, field_tilt: 50, pases: 430 },
+    rango_torneo: {
+      ppda: { min: 7.1, max: 16.8 },
+      altura_recuperacion: { min: 34.9, max: 48.3 },
+      field_tilt: { min: 33.2, max: 64.5 },
+      pases: { min: 290, max: 560 },
+    },
+  },
   fuente: fuenteEstilo(seleccion),
 })
 
@@ -105,9 +122,13 @@ const DATOS_SELECCION: Record<
 }
 
 export const clienteMock: ClienteApi = {
-  partidos: async () => partidos,
+  async partidos() {
+    await marcasDePrueba('partidos')
+    return partidos
+  },
 
   async partido(id) {
+    await marcasDePrueba('partido')
     const datos = partidos.datos.find((partido) => partido.id === id)
     if (!datos) throw new Error(`No existe el partido ${id}`)
     return { datos, fuente: { ...partidos.fuente, filtros: { id } } }
@@ -115,11 +136,13 @@ export const clienteMock: ClienteApi = {
 
   async metricas(id) {
     soloLaFinal(id)
+    await marcasDePrueba('metricas')
     return (await import('./datos/metricas.json')).default as unknown as Metricas
   },
 
   async redPases(id, seleccion) {
     soloLaFinal(id)
+    await marcasDePrueba('red-pases')
     const { default: datos } = await import('./datos/red-pases.json')
     const redes = datos as unknown as Record<string, Consulta<RedPases>>
     const red = redes[seleccion]
@@ -153,6 +176,20 @@ export const clienteMock: ClienteApi = {
         : [],
     )
     return { datos: tiros, fuente: { tabla: 'gold.evento, gold.jugador', filtros: { partido_id: id } } }
+  },
+
+  async xtJugadores(id) {
+    soloLaFinal(id)
+    await marcasDePrueba('xt-jugadores')
+    const { default: datos } = await import('./datos/xt-jugadores.json')
+    return datos as unknown as Consulta<XtDeJugador[]>
+  },
+
+  async xtZonas(id) {
+    soloLaFinal(id)
+    await marcasDePrueba('xt-zonas')
+    const { default: datos } = await import('./datos/xt-zonas.json')
+    return datos as unknown as Consulta<XtZonas>
   },
 
   async jugador(id, jugadorId) {

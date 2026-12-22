@@ -48,7 +48,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
     return (
       <>
         {titulo}
-        <Hueco texto="Cargando los tiros…" />
+        <Hueco forma="campo" texto="Cargando los tiros…" />
       </>
     )
   if (datos.datos.length === 0)

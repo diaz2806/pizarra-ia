@@ -46,3 +46,69 @@ export function montarCuadro(partidos: Partido[]): Cruce[][] {
     }),
   )
 }
+
+/** Selección campeona: la que gana la final (`undefined` si aún no hay final o no se sabe). */
+export function campeona(cuadro: Cruce[][]): string | undefined {
+  return cuadro[RONDAS.length - 1]?.[0]?.ganadora
+}
+
+/**
+ * Partidos de una selección en el cuadro, desde los octavos hasta la ronda `hastaRonda`
+ * (índice de `RONDAS`; por defecto, la final). Devuelve sus ids.
+ */
+export function caminoDe(
+  cuadro: Cruce[][],
+  seleccion: string,
+  hastaRonda = RONDAS.length - 1,
+): Set<number> {
+  const ids = new Set<number>()
+  cuadro.slice(0, hastaRonda + 1).forEach((ronda) =>
+    ronda.forEach(({ partido }) => {
+      if (juega(partido, seleccion)) ids.add(partido.id)
+    }),
+  )
+  return ids
+}
+
+/**
+ * Cruces que se iluminan al pasar por un partido: el camino de sus dos selecciones
+ * hasta la ronda de ese partido, incluido él.
+ */
+export function caminoHasta(cuadro: Cruce[][], idPartido: number): Set<number> {
+  const ronda = cuadro.findIndex((cruces) => cruces.some(({ partido }) => partido.id === idPartido))
+  const partido = cuadro[ronda]?.find((cruce) => cruce.partido.id === idPartido)?.partido
+  if (!partido) return new Set()
+  return new Set([
+    ...caminoDe(cuadro, partido.local, ronda),
+    ...caminoDe(cuadro, partido.visitante, ronda),
+  ])
+}
+
+export interface Goleador {
+  seleccion: string
+  jugador: string
+  minuto: number
+  /** Para escribir el minuto como el marcador (`minutoDeJuego`): «47'», «45+2'». */
+  periodo: number
+}
+
+interface TiroMinimo {
+  seleccion: string
+  jugador: string | null
+  minuto: number
+  es_gol: boolean
+  periodo: number
+}
+
+/** Goles de los tiros, por minuto. Se descarta el periodo 5 (tanda de penaltis) por si llegara. */
+export function goleadores(tiros: TiroMinimo[]): Goleador[] {
+  return tiros
+    .filter((tiro) => tiro.es_gol && tiro.periodo < 5)
+    .sort((a, b) => a.minuto - b.minuto)
+    .map(({ seleccion, jugador, minuto, periodo }) => ({
+      seleccion,
+      jugador: jugador ?? 'Sin nombre',
+      minuto,
+      periodo,
+    }))
+}

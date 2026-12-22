@@ -26,6 +26,45 @@ const PANTALLAS = {
   movil: { width: 390, height: 844 },
 }
 
+// Atajos del replay solo con teclado (T905): Espacio alterna play/pausa sin hacer scroll,
+// ←/→ mueven un minuto, y ni Espacio ni flechas actúan con el foco en un botón/pestaña.
+async function atajos(pagina, fallos) {
+  const donde = `${pagina.viewportSize().width} px`
+  const reloj = () => pagina.locator('[role=progressbar]').getAttribute('aria-valuetext')
+  const play = () => pagina.getByRole('group', { name: 'Replay' }).getByRole('button').first().getAttribute('aria-label')
+  await pagina.evaluate(() => {
+    document.activeElement?.blur()
+    window.scrollTo(0, 0)
+  })
+  const antes = await play()
+  await pagina.keyboard.press('Space')
+  const durante = await play()
+  const scroll = await pagina.evaluate(() => window.scrollY)
+  await pagina.keyboard.press('Space')
+  const despues = await play()
+  if (antes !== 'Reproducir' || durante !== 'Pausar' || despues !== 'Reproducir') {
+    fallos.push(`Espacio no alterna play/pausa (${donde}): ${antes} → ${durante} → ${despues}`)
+  }
+  if (scroll !== 0) fallos.push(`Espacio hace scroll en el replay (${donde}): ${scroll} px`)
+
+  const t0 = await reloj()
+  await pagina.keyboard.press('ArrowRight')
+  const t1 = await reloj()
+  await pagina.keyboard.press('ArrowLeft')
+  const t2 = await reloj()
+  if (t0 === t1 || t1 === t2) fallos.push(`←/→ no mueven el replay un minuto (${donde}): ${t0} → ${t1} → ${t2}`)
+
+  // Con el foco en el botón de play, Espacio lo pulsa una vez (no dos).
+  const boton = pagina.getByRole('group', { name: 'Replay' }).getByRole('button').first()
+  await boton.focus()
+  await pagina.keyboard.press('Space')
+  const unaVez = await play()
+  await pagina.keyboard.press('Space')
+  if (unaVez !== 'Pausar') fallos.push(`Espacio sobre el botón de play duplica la acción (${donde}): ${unaVez}`)
+  if ((await play()) !== 'Reproducir') fallos.push(`Espacio sobre el botón de play no lo pausa (${donde})`)
+  await pagina.evaluate(() => document.activeElement?.blur())
+}
+
 // Recorre el replay de la final: un momento con pases, el instante del primer gol y,
 // al terminar, las capas Tiros y Red de pases.
 async function replay(pagina, capturar) {
@@ -39,17 +78,86 @@ async function replay(pagina, capturar) {
   await boton('Pausar').click()
   await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
 
+  await atajos(pagina, fallos)
+
   await minuto('ArrowRight', 14)
   await capturar('pases')
 
+  // El balón (T803): a mitad del replay y con el replay en marcha (a ×10: la estela mide 5 s de juego).
+  await boton('×10').click()
+  await boton('Reproducir').click()
+  const etiqueta = pagina.locator('svg text[class*="etiquetaBalon"]')
+  await pagina.waitForFunction(
+    () => document.querySelector('svg text[class*="etiquetaBalon"]')?.textContent,
+    undefined,
+    { timeout: 10_000 },
+  )
+  // Espera a que el balón vaya de camino: una estela de al menos 4 tramos y 10 unidades de largo.
+  await pagina.waitForFunction(
+    () => {
+      const tramos = [...document.querySelectorAll('svg line[class*="estela"]')].filter(
+        (tramo) => Number(tramo.getAttribute('opacity')) > 0,
+      )
+      const largo = tramos.reduce(
+        (suma, tramo) =>
+          suma +
+          Math.hypot(
+            tramo.getAttribute('x2') - tramo.getAttribute('x1'),
+            tramo.getAttribute('y2') - tramo.getAttribute('y1'),
+          ),
+        0,
+      )
+      return tramos.length >= 4 && largo >= 10
+    },
+    undefined,
+    { polling: 'raf', timeout: 30_000 },
+  )
+  await capturar('balon', false, true)
+  if (!(await etiqueta.textContent())) throw new Error('El balón no lleva la etiqueta de quien lo tiene')
+  // Rendimiento a ×30: fotogramas por segundo durante 3 s y movimientos distintos del balón.
+  await boton('×30').click()
+  const medida = await pagina.evaluate(
+    () =>
+      new Promise((resolver) => {
+        const inicio = performance.now()
+        const posiciones = new Set()
+        let fotogramas = 0
+        requestAnimationFrame(function contar(ahora) {
+          fotogramas += 1
+          posiciones.add(document.querySelector('[data-balon]')?.getAttribute('transform'))
+          if (ahora - inicio < 3000) requestAnimationFrame(contar)
+          else resolver({ fps: (fotogramas * 1000) / (ahora - inicio), posiciones: posiciones.size })
+        })
+      }),
+  )
+  console.log(`Balón a ×30 (${pagina.viewportSize().width} px): ${medida.fps.toFixed(1)} fps, ${medida.posiciones} posiciones`)
+  if (medida.fps < 50) console.warn(`AVISO: el balón va a ${medida.fps.toFixed(1)} fps a ×30 (< 50)`)
+  if (medida.posiciones < 10) throw new Error('El balón no se mueve durante el replay')
+  await boton('Pausar').click()
+
+  // Los saltos no reproducen la secuencia del gol: el marcador cambia al instante.
   for (let i = 0; i < 60 && !(await marcador()).includes('España 1'); i += 1) {
     await minuto('ArrowRight')
   }
   await minuto('ArrowLeft')
+  // El gol (T802): se reproduce en directo y la secuencia de ~1,2 s se congela en su fotograma
+  // central. La marca para los temporizadores de la cola; `getAnimations()` pausa las
+  // animaciones CSS y les pone `currentTime` en 0,6 s (pase y tiro trazados, destello a medias).
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-gol', '1'))
   await boton('Reproducir').click()
-  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
+  await pagina.locator('[data-gol-activo]').waitFor({ state: 'attached', timeout: 30_000 })
   await boton('Pausar').click()
+  await pagina.evaluate((ms) => {
+    for (const animacion of document.getAnimations()) {
+      animacion.pause()
+      animacion.currentTime = ms
+    }
+  }, 600)
   await capturar('gol')
+  // La secuencia sigue su curso: el marcador cambia y la cola queda libre.
+  await pagina.evaluate(() => sessionStorage.removeItem('pizarra:congela-gol'))
+  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
+  await pagina.locator('[data-gol-activo]').waitFor({ state: 'detached', timeout: 5000 })
 
   await minuto('ArrowRight', 60)
   const final = await marcador()
@@ -65,6 +173,19 @@ async function replay(pagina, capturar) {
   if (!(await enlaces.first().getAttribute('href'))?.match(/^\/partido\/3943043\/jugador\/\d+$/)) {
     throw new Error('El enlace del jugador no apunta a su página')
   }
+
+  // La capa Amenaza (T804): 96 zonas, la leyenda y el xT de cada una en su <title>.
+  await boton('Amenaza').click()
+  const zonas = pagina.locator('g[data-capa="amenaza"] rect')
+  await zonas.first().waitFor({ timeout: 5000 })
+  if ((await zonas.count()) !== 96) throw new Error('La capa Amenaza no pinta las 96 zonas')
+  await pagina.getByText('Más intenso = más xT generado desde esa zona').waitFor()
+  if (!(await zonas.first().locator('title').textContent())?.match(/: \d+\.\d{2}$/)) {
+    throw new Error('Las zonas de Amenaza no enseñan su xT con dos decimales')
+  }
+  await capturar('amenaza')
+  await boton('Inglaterra').click()
+  await capturar('amenaza-visitante')
 
   await vestuario(pagina, capturar)
 }
@@ -184,6 +305,15 @@ async function caraACara(pagina, capturar) {
   if ((await filas.count()) !== 5) throw new Error('El cara a cara no tiene sus cinco filas')
   await capturar('cara-a-cara', true)
 
+  // «Quién generó más peligro»: 5 jugadores por selección, cada uno con enlace a su página.
+  const peligro = pagina.locator('section', { has: pagina.getByRole('heading', { name: 'Quién generó más peligro' }) })
+  await peligro.getByRole('link', { name: /Ver su página$/ }).first().waitFor({ timeout: 5000 })
+  if ((await peligro.getByRole('link', { name: /Ver su página$/ }).count()) !== 10) {
+    throw new Error('El ranking de xT no tiene 5 jugadores por selección')
+  }
+  await peligro.scrollIntoViewIfNeeded()
+  await capturar('jugadores-xt', true)
+
   // El mapa de tiros de la final: 3 goles y tiros de las dos selecciones.
   const mapa = pagina.getByRole('img', { name: /^Mapa de tiros: \d+ tiros y 3 goles/ })
   await mapa.waitFor({ timeout: 5000 })
@@ -201,8 +331,10 @@ async function pregunta(pagina, capturar) {
   await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
   // Mientras trabaja, cuenta qué consulta y cuándo revisa el Crítico.
   await pagina.getByText('Consulta el dominio por tramos').waitFor()
+  // El paso del Crítico dura medio segundo: se empieza a esperar antes de la captura, que tarda.
+  const critico = pagina.getByText('El Crítico comprueba cada cifra').waitFor()
   await capturar('pregunta-trabajando', true)
-  await pagina.getByText('El Crítico comprueba cada cifra').waitFor()
+  await critico
   // En el chat: el vestuario también tiene sellos (las alertas que el Analista explicó solo).
   const chat = pagina.getByLabel('Conversación')
   await chat.getByText('Revisado: verificado').waitFor()
@@ -220,6 +352,7 @@ async function estadosSeleccion(pagina, base, fallos) {
     await pagina.getByText('Aún no hay estilos de juego calculados').waitFor({ timeout: 5000 })
     await pagina.getByText('Esta selección todavía no tiene informe.').waitFor({ timeout: 5000 })
     await pagina.screenshot({ path: destinoPng('seleccion-vacio') })
+    for (const problema of await comprobarAccesibilidad(pagina)) fallos.push(`seleccion-vacio: ${problema}`)
   } catch {
     fallos.push('La selección sin datos no muestra el estado vacío')
   }
@@ -266,6 +399,7 @@ async function estadosRival(pagina, base, fallos) {
     await pagina.getByText('Todavía no hay ficha para preparar este rival.').waitFor({ timeout: 5000 })
     await pagina.getByText('Aún no hay estilos de juego calculados').waitFor({ timeout: 5000 })
     await pagina.screenshot({ path: destinoPng('rival-vacio') })
+    for (const problema of await comprobarAccesibilidad(pagina)) fallos.push(`rival-vacio: ${problema}`)
   } catch {
     fallos.push('Preparar rival sin datos no muestra el estado vacío')
   }
@@ -380,6 +514,86 @@ async function comprobarContrastes() {
   return malos
 }
 
+// T904 · Cargas y errores con forma de las páginas y zonas que aún no tenían captura.
+// `recurso` es la marca de prueba del mock (`pizarra:carga-lenta` / `pizarra:falla-una-vez`);
+// `forma` es el esqueleto que debe verse al cargar (`data-forma` de `Hueco`).
+const ESTADOS = [
+  { nombre: 'inicio', ruta: '/', recurso: 'partidos', forma: 'tarjetas', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'partido', ruta: RUTAS.partido, recurso: 'partido', forma: 'campo', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'partido-momentum', ruta: RUTAS.partido, recurso: 'metricas', forma: 'barras', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'partido-caraacara', ruta: RUTAS.partido, recurso: 'metricas', forma: 'filas', datos: true, pantallas: ['escritorio'] },
+  { nombre: 'partido-jugadores', ruta: RUTAS.partido, recurso: 'xt-jugadores', forma: 'filas', datos: true, pantallas: ['escritorio'] },
+  { nombre: 'partido-tiros', ruta: RUTAS.partido, recurso: 'tiros', forma: 'campo', datos: true, pantallas: ['escritorio'] },
+  { nombre: 'campo-red', ruta: RUTAS.partido, recurso: 'red-pases', forma: 'campo', capa: 'Red de pases', pantallas: ['escritorio'] },
+  { nombre: 'campo-amenaza', ruta: RUTAS.partido, recurso: 'xt-zonas', forma: 'campo', capa: 'Amenaza', pantallas: ['escritorio'] },
+  { nombre: 'jugador', ruta: RUTAS.jugador, recurso: 'jugador', forma: 'campo', pantallas: ['escritorio', 'movil'] },
+]
+
+async function estadosConForma(navegador, base, fallos) {
+  for (const estado of ESTADOS) {
+    for (const pantalla of estado.pantallas) {
+      const nombre = `${estado.nombre}-%-${pantalla}`
+      const png = (momento) => `${destino}${nombre.replace('%', momento)}.png`
+      // Una página nueva por estado: así las marcas de prueba no se arrastran a otros.
+      const abrir = async (marca) => {
+        const pagina = await navegador.newPage({ viewport: PANTALLAS[pantalla] })
+        await pagina.addInitScript(([clave, recurso]) => sessionStorage.setItem(clave, recurso), [
+          marca,
+          estado.recurso,
+        ])
+        return pagina
+      }
+      const preparar = async (pagina, espera) => {
+        await pagina.goto(base + estado.ruta, { waitUntil: espera })
+        if (estado.capa) await pagina.getByRole('button', { name: estado.capa, exact: true }).click()
+      }
+      const sobra = (pagina) =>
+        pagina.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+      // Carga: el esqueleto con la forma de lo que viene, sin scroll horizontal.
+      let pagina = await abrir('pizarra:carga-lenta')
+      try {
+        await preparar(pagina, 'domcontentloaded')
+        const esqueleto = pagina.locator(`[role="status"][data-forma="${estado.forma}"]`).first()
+        await esqueleto.waitFor({ state: 'visible', timeout: 8000 })
+        await pagina.waitForTimeout(200)
+        await pagina.screenshot({ path: png('carga'), fullPage: true })
+        const ancho = await sobra(pagina)
+        if (ancho > 0) fallos.push(`${estado.nombre}-carga ${pantalla}: ${ancho}px de scroll horizontal`)
+        for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+          fallos.push(`${estado.nombre}-carga ${pantalla}: ${problema}`)
+        }
+      } catch {
+        fallos.push(`${estado.nombre} ${pantalla}: no muestra el esqueleto «${estado.forma}» al cargar`)
+      }
+      await pagina.close()
+
+      // Error: dice qué hacer, tiene «Reintentar» y al reintentar vuelve a pedir los datos.
+      pagina = await abrir('pizarra:falla-una-vez')
+      try {
+        await preparar(pagina, 'networkidle')
+        const alerta = pagina.getByRole('alert').filter({ has: pagina.getByRole('button', { name: 'Reintentar' }) })
+        await alerta.first().waitFor({ state: 'visible', timeout: 8000 })
+        if (!(await alerta.first().textContent())?.includes('vuelve a intentarlo')) {
+          fallos.push(`${estado.nombre}-error ${pantalla}: el error no dice qué hacer`)
+        }
+        await pagina.screenshot({ path: png('error'), fullPage: true })
+        const ancho = await sobra(pagina)
+        if (ancho > 0) fallos.push(`${estado.nombre}-error ${pantalla}: ${ancho}px de scroll horizontal`)
+        for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+          fallos.push(`${estado.nombre}-error ${pantalla}: ${problema}`)
+        }
+        await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+        await pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' }).first().click()
+        await pagina.getByRole('alert').filter({ has: pagina.getByRole('button', { name: 'Reintentar' }) }).waitFor({ state: 'detached', timeout: 8000 })
+      } catch {
+        fallos.push(`${estado.nombre} ${pantalla}: el error no muestra «Reintentar» o no se recupera`)
+      }
+      await pagina.close()
+    }
+  }
+}
+
 // Comprobaciones sobre la página ya cargada. Devuelve la lista de problemas con mensaje claro.
 export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
   const problemas = await pagina.evaluate((movil) => {
@@ -410,6 +624,97 @@ export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
         salida.push(`Imagen sin nombre accesible: ${describir(i)}`)
       }
     }
+    // Todo control enfocable lleva nombre accesible (botón, enlace, campo, [tabindex], rol interactivo).
+    const ROLES = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex], [role=button], [role=tab], [role=link], [role=slider], [role=checkbox], [role=switch]'
+    for (const c of document.querySelectorAll(ROLES)) {
+      if (!visible(c) || c.matches('[tabindex="-1"]:not(button, a, input, select, textarea, summary, [role=tab])')) continue
+      if (c.tagName === 'INPUT' || c.tagName === 'SELECT' || c.tagName === 'TEXTAREA') {
+        const etiqueta = c.labels?.length ? [...c.labels].map((l) => l.textContent).join('').trim() : ''
+        if (!nombreDe(c) && !etiqueta && !c.getAttribute('placeholder')) {
+          salida.push(`Campo sin nombre accesible: ${describir(c)}`)
+        }
+      } else if (!nombreDe(c)) {
+        salida.push(`Control enfocable sin nombre accesible: ${describir(c)}`)
+      }
+    }
+    // SVG informativo (sin aria-hidden ni role=presentation) con nombre, o escondido.
+    for (const s of document.querySelectorAll('svg')) {
+      if (!visible(s) || s.closest('[aria-hidden=true]') || s.parentElement?.closest('svg')) continue
+      const rol = s.getAttribute('role')
+      if (rol === 'presentation' || rol === 'none') continue
+      const informativo = rol === 'img' || rol === 'group' || s.hasAttribute('aria-label') || s.hasAttribute('aria-labelledby')
+      const conTexto = s.querySelector('title') || (s.textContent || '').trim()
+      if (!informativo && !conTexto) salida.push(`SVG sin aria-hidden ni nombre: ${describir(s)}`)
+      else if (informativo && !nombreDe(s) && !s.querySelector(':scope > title')) {
+        salida.push(`SVG informativo sin nombre accesible: ${describir(s)}`)
+      }
+    }
+    // Contraste AA con colores computados sobre el fondo opaco más cercano (los degradados e
+    // imágenes se miden contra el color de fondo sólido que tienen debajo: aproximado).
+    const analizar = (texto) => {
+      const m = texto.match(/rgba?\(([^)]+)\)/)
+      if (!m) return null
+      const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).filter(Boolean).map(Number)
+      return [r, g, b, a]
+    }
+    const lum = ([r, g, b]) => {
+      const [x, y, z] = [r, g, b].map((c) => {
+        const s = c / 255
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * x + 0.7152 * y + 0.0722 * z
+    }
+    const fondoDe = (el) => {
+      const capas = []
+      for (let n = el; n; n = n.parentElement) {
+        const c = analizar(getComputedStyle(n).backgroundColor)
+        if (c && c[3] > 0) capas.push(c)
+        if (c && c[3] >= 1) break
+      }
+      let base = analizar(getComputedStyle(document.body).backgroundColor)
+      if (!base || base[3] < 1) base = [10, 20, 32, 1]
+      let rgb = capas.length && capas[capas.length - 1][3] >= 1 ? capas.pop().slice(0, 3) : base.slice(0, 3)
+      while (capas.length) {
+        const c = capas.pop()
+        rgb = rgb.map((v, i) => c[i] * c[3] + v * (1 - c[3]))
+      }
+      return rgb
+    }
+    const opacidad = (el) => {
+      let o = 1
+      for (let n = el; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity)
+      return o
+    }
+    for (const el of document.querySelectorAll('body *')) {
+      if (!visible(el) || el.closest('svg') && el.tagName !== 'text' && el.tagName !== 'tspan') continue
+      if (el.closest('[aria-hidden=true]')) continue
+      const propio = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+      if (!propio) continue
+      const e = getComputedStyle(el)
+      if (el.closest('[aria-disabled=true], :disabled')) continue
+      const c = analizar(el.tagName === 'text' || el.tagName === 'tspan' ? e.fill : e.color)
+      if (!c) continue
+      // El rótulo de una camiseta va sobre su tela (un trazo del SVG), no sobre el fondo de la página.
+      const tela = el.closest('svg')?.querySelector('[class*=tela]')
+      const telaRgb = tela && analizar(getComputedStyle(tela).fill)
+      const fondo = telaRgb ? telaRgb.slice(0, 3) : fondoDe(el)
+      const o = opacidad(el) * c[3]
+      const texto = c.slice(0, 3).map((v, i) => v * o + fondo[i] * (1 - o))
+      const [claro, oscuro] = [lum(texto), lum(fondo)].sort((x, y) => y - x)
+      const ratio = (claro + 0.05) / (oscuro + 0.05)
+      const px = parseFloat(e.fontSize)
+      const grande = px >= 24 || (px >= 18.66 && Number(e.fontWeight) >= 700)
+      if (ratio < (grande ? 3 : 4.5)) {
+        salida.push(`Contraste ${ratio.toFixed(2)}:1 (< ${grande ? 3 : 4.5}:1) en ${describir(el)}`)
+      }
+    }
+    // Vestuario: la lista de alertas es una región viva educada.
+    const vestuario = document.querySelector('aside[aria-label=Vestuario]')
+    if (vestuario && visible(vestuario)) {
+      const vivo = vestuario.querySelector('ol[aria-live=polite]')
+      if (!vivo) salida.push('El Vestuario no tiene aria-live="polite"')
+      else if (vivo.getAttribute('aria-relevant') !== 'additions') salida.push('El Vestuario no tiene aria-relevant="additions"')
+    }
     const h1 = [...document.querySelectorAll('h1')].filter(visible).length
     if (h1 !== 1) salida.push(`Debe haber un solo h1 y hay ${h1}`)
     if (movil) {
@@ -424,22 +729,85 @@ export async function comprobarAccesibilidad(pagina, { movil = false } = {}) {
     return salida
   }, movil)
 
-  // Foco visible: tras tabular al primer elemento enfocable debe verse un contorno o sombra.
-  await pagina.evaluate(() => document.activeElement?.blur())
-  await pagina.keyboard.press('Tab')
-  const foco = await pagina.evaluate(() => {
-    const el = document.activeElement
-    if (!el || el === document.body) return 'ninguno'
-    const e = getComputedStyle(el)
-    const contorno = e.outlineStyle !== 'none' && parseFloat(e.outlineWidth) > 0
-    return contorno || e.boxShadow !== 'none' ? 'ok' : `${el.tagName.toLowerCase()} «${(el.textContent || '').trim().slice(0, 30)}»`
+  // Foco visible en `--amarilla`: se tabula por los primeros controles y se mira el contorno calculado.
+  await pagina.evaluate(() => {
+    document.activeElement?.blur()
+    window.scrollTo(0, 0)
   })
-  if (foco !== 'ok' && foco !== 'ninguno') problemas.push(`El foco no se ve en ${foco}`)
+  const amarilla = await pagina.evaluate(() => {
+    const probe = document.createElement('i')
+    probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--amarilla')
+    document.body.appendChild(probe)
+    const color = getComputedStyle(probe).color
+    probe.remove()
+    return color
+  })
+  for (let i = 0; i < 25; i += 1) {
+    await pagina.keyboard.press('Tab')
+    const foco = await pagina.evaluate((amarilla) => {
+      const el = document.activeElement
+      if (!el || el === document.body) return null
+      const e = getComputedStyle(el)
+      const bien = e.outlineStyle !== 'none' && parseFloat(e.outlineWidth) > 0 && e.outlineColor === amarilla
+      return bien ? 'ok' : `${el.tagName.toLowerCase()} «${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 30)}» (contorno ${e.outlineStyle} ${e.outlineColor})`
+    }, amarilla)
+    if (foco === null) break
+    if (foco !== 'ok') problemas.push(`El foco no se ve en --amarilla en ${foco}`)
+  }
+  await pagina.evaluate(() => {
+    document.activeElement?.blur()
+    window.scrollTo(0, 0)
+  })
   return [...new Set(problemas)]
 }
 
 const raiz = fileURLToPath(new URL('..', import.meta.url))
 const destino = fileURLToPath(new URL('../capturas/', import.meta.url))
+
+// Enlazar un momento (T903): `?minuto=73` abre la final en 1-1, con las alertas anteriores en el
+// Vestuario, y el botón de cada tarjeta copia un enlace con `?minuto=`. `ruta` es la del partido
+// (con `#` en modo estático).
+async function momentoEnlazado(navegador, url, etiqueta, fallos) {
+  const pagina = await navegador.newPage({ viewport: PANTALLAS.escritorio })
+  try {
+    // El portapapeles de Chromium sin permisos no deja leer: se anota lo que se escribe.
+    await pagina.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (texto) => void (window.__copiado = texto) },
+      })
+    })
+    await pagina.goto(url, { waitUntil: 'networkidle' })
+    await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
+    await pagina.waitForFunction(
+      () => document.querySelector('h1')?.textContent === 'España 1, Inglaterra 1',
+      undefined,
+      { timeout: 10_000 },
+    )
+    const vestuario = pagina.getByRole('complementary', { name: 'Vestuario' })
+    const tarjetas = vestuario.locator('li')
+    if ((await tarjetas.count()) === 0) fallos.push(`${etiqueta}: el Vestuario no trae alertas anteriores`)
+    const boton = vestuario.getByRole('button', { name: /^Copiar enlace a este momento/ }).first()
+    await boton.click()
+    const aviso = vestuario.getByText('Enlace copiado')
+    await aviso.waitFor({ timeout: 2000 })
+    await pagina.waitForTimeout(300)
+    await tarjetas.first().screenshot({ path: `${destino}enlace-aviso-${etiqueta}.png` })
+    await pagina.screenshot({ path: `${destino}enlace-${etiqueta}.png` })
+    const copiado = await pagina.evaluate(() => window.__copiado)
+    if (!/\?minuto=\d+$/.test(copiado ?? '')) fallos.push(`${etiqueta}: el enlace copiado no lleva ?minuto= (${copiado})`)
+    if (url.includes('#') !== (copiado ?? '').includes('#/partido/'))
+      fallos.push(`${etiqueta}: el enlace no respeta el router (${copiado})`)
+    await aviso.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {})
+    if (await pagina.getByText('Enlace copiado').count()) fallos.push(`${etiqueta}: «Enlace copiado» no se va`)
+    // Un minuto que no existe no rompe nada.
+    await pagina.goto(url.replace('minuto=73', 'minuto=abc'), { waitUntil: 'networkidle' })
+    await pagina.locator('h1').first().waitFor()
+  } catch (error) {
+    fallos.push(`enlace ${etiqueta}: ${error.message}`)
+  }
+  await pagina.close()
+}
 
 // Modo estático (demo de GitHub Pages, T702): el recorrido de `demo.mjs` con capturas de
 // cada paso, en escritorio y móvil, sobre una exportación de la final hecha con T701.
@@ -447,6 +815,7 @@ async function variantEstatica(navegador, fallos) {
   const carpeta = exportarPrueba()
   const demo = await servirDemo(carpeta)
   try {
+    await momentoEnlazado(navegador, `${demo.base}/#/partido/3943043?minuto=73`, 'estatico', fallos)
     for (const pantalla of ['escritorio', 'movil']) {
       const pagina = await navegador.newPage({ viewport: PANTALLAS[pantalla] })
       try {
@@ -527,9 +896,10 @@ try {
         })
       }
       if (nombre === 'partido') {
-        await replay(pagina, async (momento, entera = false) => {
+        // `directa`: sin la espera, para fotografiar algo que dura menos (la estela del balón).
+        await replay(pagina, async (momento, entera = false, directa = false) => {
           if (!entera) await pagina.evaluate(() => window.scrollTo(0, 0))
-          await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
+          if (!directa) await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
           await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: entera })
           await medir(`${nombre}-${momento}`)
         })
@@ -567,12 +937,16 @@ try {
       await estadosRival(pagina, base, fallos)
       await estadosSeleccion(pagina, base, fallos)
     }
+    if (pantalla === 'escritorio') {
+      await momentoEnlazado(navegador, `${base}/partido/3943043?minuto=73`, 'normal', fallos)
+    }
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
       await entero(pagina)
     }
     await pagina.close()
   }
+  await estadosConForma(navegador, base, fallos)
   await variantEstatica(navegador, fallos)
 } finally {
   await navegador?.close()

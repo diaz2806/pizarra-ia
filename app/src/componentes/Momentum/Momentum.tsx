@@ -3,14 +3,22 @@ import { coloresPartido, sigla } from '../../estilos/selecciones'
 import { avance, minutoDeJuego } from '../../replay/juego'
 import type { Replay } from '../../replay/useReplay'
 import ChipFuente from '../ChipFuente/ChipFuente'
+import { tituloAlerta } from '../Vestuario/titulo'
 import estilos from './Momentum.module.css'
 
 // Medidas del SVG (unidades del viewBox).
 const ANCHO = 600
-const CENTRO = 96
+const FRANJA = 16 // franja propia de las marcas de alerta, encima de las barras
+const CENTRO = FRANJA + 4 + 96 // el eje, 4 de aire bajo la franja
 const MEDIA = 66 // alto máximo de una barra a cada lado
-const ALTO = 214
+const ALTO = 214 + FRANJA + 4
 const BARRA = 56
+const FICHA = { ancho: 8, alto: 12 }
+// Ancho aproximado de un carácter de la etiqueta, para no salirse del viewBox.
+// (el peor caso es el móvil, con letra de 20 px) y largo máximo de la etiqueta.
+const CARACTER = 11
+const MARGEN = 8
+const MAXIMO = 40
 
 /** Dominio territorial por tramo: arriba la local, abajo la visitante, con las alertas marcadas. */
 export default function Momentum({
@@ -102,6 +110,12 @@ export default function Momentum({
         {replay.alertas.map((alerta) => {
           const x = avance(alerta, false) * ANCHO
           const minuto = minutoDeJuego(alerta)
+          const completa = `${minuto} · ${tituloAlerta(alerta)}`
+          // El texto entero sigue en el `<title>` y en el Vestuario.
+          const etiqueta = completa.length > MAXIMO ? `${completa.slice(0, MAXIMO - 1)}…` : completa
+          // La etiqueta se ancla a la izquierda o a la derecha de la marca si no cabe centrada.
+          const mitad = (etiqueta.length * CARACTER) / 2
+          const xEtiqueta = Math.min(Math.max(x, mitad + MARGEN), ANCHO - mitad - MARGEN)
           return (
             <g
               key={`${alerta.periodo}-${alerta.t}-${alerta.tipo}-${alerta.seleccion}`}
@@ -119,8 +133,31 @@ export default function Momentum({
             >
               <title>{`${minuto} · ${alerta.descripcion}`}</title>
               <rect x={x - 16} y="0" width="32" height={CENTRO + MEDIA + 28} fill="transparent" />
-              <line x1={x} x2={x} y1={CENTRO - MEDIA - 2} y2={CENTRO + MEDIA + 4} stroke="var(--amarilla)" strokeWidth="1.5" />
-              <rect x={x - 4} y="0" width="8" height="12" rx="1.5" fill="var(--amarilla)" />
+              {/* Una línea fina y tenue baja de la ficha al eje: no cruza las cifras. */}
+              <line
+                className={estilos.hilo}
+                x1={x}
+                x2={x}
+                y1={(FRANJA + FICHA.alto) / 2}
+                y2={CENTRO}
+                stroke="var(--amarilla)"
+                strokeWidth="1"
+                opacity="0.35"
+              />
+              <rect
+                className={estilos.ficha}
+                x={x - FICHA.ancho / 2}
+                y={(FRANJA - FICHA.alto) / 2}
+                width={FICHA.ancho}
+                height={FICHA.alto}
+                rx="1.5"
+                fill="var(--amarilla)"
+              />
+              <g className={estilos.etiqueta} aria-hidden="true">
+                <text x={xEtiqueta} y={FRANJA - 3} textAnchor="middle">
+                  {etiqueta}
+                </text>
+              </g>
             </g>
           )
         })}

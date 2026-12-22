@@ -1,3 +1,5 @@
+import { Trophy } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, type Partido } from '../../api'
@@ -8,7 +10,8 @@ import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/seleccione
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
 import ListaSelecciones from '../Seleccion/ListaSelecciones'
-import { montarCuadro, RONDAS, type Cruce } from './cuadro'
+import { caminoDe, caminoHasta, campeona, montarCuadro, RONDAS, type Cruce } from './cuadro'
+import FinalDestacada from './FinalDestacada'
 import estilos from './Inicio.module.css'
 
 const GRUPOS = ['A', 'B', 'C', 'D', 'E', 'F'] as const
@@ -26,18 +29,44 @@ function Punto({ seleccion }: { seleccion: string }) {
   )
 }
 
-function CruceCuadro({ cruce: { partido, ganadora } }: { cruce: Cruce }) {
+interface Resaltado {
+  /** El cruce está en el camino de la campeona. */
+  camino: boolean
+  /** Se ilumina porque se pasa (o se enfoca) por un cruce al que llevan sus selecciones. */
+  iluminado: boolean
+  trofeo: boolean
+  alResaltar: (id: number | null) => void
+}
+
+function CruceCuadro({
+  cruce: { partido, ganadora },
+  resaltado: { camino, iluminado, trofeo, alResaltar },
+}: {
+  cruce: Cruce
+  resaltado: Resaltado
+}) {
   // Empate en una eliminatoria: quien pasa lo hizo en los penaltis.
   const porPenaltis = partido.goles_local === partido.goles_visitante ? ganadora : undefined
   const lineas = [
     [partido.local, partido.goles_local],
     [partido.visitante, partido.goles_visitante],
   ] as const
+  const clases = [
+    estilos.cruce,
+    camino && estilos.camino,
+    iluminado && estilos.iluminado,
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <Link
       to={`/partido/${partido.id}`}
-      className={estilos.cruce}
+      className={clases}
+      onMouseEnter={() => alResaltar(partido.id)}
+      onMouseLeave={() => alResaltar(null)}
+      onFocus={() => alResaltar(partido.id)}
+      onBlur={() => alResaltar(null)}
       aria-label={
         descripcion(partido) +
         (porPenaltis ? `, pasa ${nombreSeleccion(porPenaltis)} en los penaltis` : '')
@@ -51,6 +80,9 @@ function CruceCuadro({ cruce: { partido, ganadora } }: { cruce: Cruce }) {
           <Punto seleccion={seleccion} />
           <span className={estilos.sigla}>{sigla(seleccion)}</span>
           <span className={estilos.goles}>{goles}</span>
+          {trofeo && seleccion === ganadora && (
+            <Trophy className={estilos.trofeo} size={16} aria-hidden="true" />
+          )}
         </span>
       ))}
       <small>
@@ -88,6 +120,8 @@ function FilaGrupo({ partido }: { partido: Partido }) {
 
 export default function Inicio() {
   const { datos: consulta, error, reintentar } = useConsulta(() => api.partidos(), 'partidos')
+  // Cruce del cuadro sobre el que está el ratón o el foco.
+  const [resaltado, setResaltado] = useState<number | null>(null)
 
   if (error)
     return (
@@ -104,7 +138,7 @@ export default function Inicio() {
     return (
       <main>
         <h1 className="solo-lectores">Elige un partido</h1>
-        <Hueco texto="Cargando los partidos…" />
+        <Hueco forma="tarjetas" texto="Cargando los partidos…" />
       </main>
     )
 
@@ -118,6 +152,10 @@ export default function Inicio() {
     )
   const cuadro = montarCuadro(partidos)
   const grupos = partidos.filter((partido) => partido.fase === 'Group Stage')
+  const final = partidos.find((partido) => partido.fase === 'Final')
+  const campeon = campeona(cuadro)
+  const caminoCampeon = campeon ? caminoDe(cuadro, campeon) : new Set<number>()
+  const iluminados = resaltado === null ? new Set<number>() : caminoHasta(cuadro, resaltado)
 
   return (
     <main>
@@ -129,14 +167,31 @@ export default function Inicio() {
         <ChipFuente fuente={consulta.fuente} />
       </div>
 
+      {final && <FinalDestacada partido={final} />}
+
       <section className={`panel ${estilos.cuadro}`} aria-label="Cuadro de eliminatorias">
         {RONDAS.map(({ fase, titulo }, i) => (
           <div key={fase} className={estilos.ronda}>
             <h2>{titulo}</h2>
             <ol>
               {cuadro[i]!.map((cruce) => (
-                <li key={cruce.partido.id}>
-                  <CruceCuadro cruce={cruce} />
+                <li
+                  key={cruce.partido.id}
+                  className={
+                    caminoCampeon.has(cruce.partido.id) && i < RONDAS.length - 1
+                      ? estilos.conecta
+                      : undefined
+                  }
+                >
+                  <CruceCuadro
+                    cruce={cruce}
+                    resaltado={{
+                      camino: caminoCampeon.has(cruce.partido.id),
+                      iluminado: iluminados.has(cruce.partido.id),
+                      trofeo: fase === 'Final',
+                      alResaltar: setResaltado,
+                    }}
+                  />
                 </li>
               ))}
             </ol>

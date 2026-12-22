@@ -50,6 +50,27 @@
   aspect-ratio: 3 / 2;
 }
 
+/* El esqueleto del campo tapa el césped mientras llega la capa. */
+.carga {
+  position: absolute;
+  inset: 0;
+}
+
+.carga > div {
+  height: 100%;
+  margin: 0;
+}
+
+.carga svg {
+  max-width: none;
+  height: 100%;
+}
+
+.errorCapa {
+  margin: 0;
+  background: var(--grada);
+}
+
 .aviso {
   position: absolute;
   top: 50%;
@@ -125,17 +146,126 @@
   }
 }
 
-.destello {
-  fill: var(--amarilla);
-  opacity: 0;
-  pointer-events: none;
-  animation: destello 0.6s ease-out;
+/* La jugada del gol (T802). Los tiempos vienen de `TIEMPOS` en `replay/gol.ts` como
+   `--gol-tiro` y `--gol-destello`: pase 0–250 ms, tiro 250–500, destello y red 500–900. */
+.golPase,
+.golTiro {
+  stroke-dasharray: 1;
+  animation: trazaGol 0.25s ease-out both;
 }
 
-@keyframes destello {
-  from {
-    opacity: 0.6;
+.golTiro {
+  animation-delay: var(--gol-tiro);
+}
+
+/* La punta de flecha no debe verse antes de que la línea empiece a trazarse. */
+@keyframes trazaGol {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
   }
+
+  1% {
+    opacity: 1;
+  }
+}
+
+.golOrigen {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+  animation: aparece 0.1s ease-out var(--gol-tiro) both;
+}
+
+.golHilo {
+  stroke: var(--cal);
+  stroke-width: 0.4;
+  animation: vibra 0.3s linear both;
+}
+
+@keyframes vibra {
+  0% {
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+    transform: translateX(-0.8px);
+  }
+
+  30% {
+    transform: translateX(0.8px);
+  }
+
+  50% {
+    transform: translateX(-0.6px);
+  }
+
+  70% {
+    transform: translateX(0.6px);
+  }
+
+  90% {
+    opacity: 1;
+    transform: translateX(-0.3px);
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.golDestello,
+.golOnda {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: destelloGol 0.4s ease-out var(--gol-destello) both;
+}
+
+.golOnda {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.5;
+}
+
+@keyframes destelloGol {
+  from {
+    opacity: 0.85;
+    transform: scale(0.15);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* El balón (T803): lo mueve `Balon.tsx` con requestAnimationFrame, sin animaciones CSS. */
+.balon {
+  fill: var(--cal);
+  stroke: var(--estadio);
+  stroke-width: 0.4;
+}
+
+.estela {
+  stroke: var(--cal);
+  stroke-linecap: round;
+  stroke-width: 0.8;
+}
+
+.puntoEtiqueta {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.etiquetaBalon {
+  fill: var(--cal);
+  font: 600 3.4px var(--cond); /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--estadio);
+  stroke-linejoin: round;
+  stroke-width: 0.9;
 }
 
 .dorsal {
@@ -218,7 +348,12 @@
   .pase,
   .fallado,
   .anillo,
-  .destello {
+  .golPase,
+  .golTiro,
+  .golOrigen,
+  .golHilo,
+  .golDestello,
+  .golOnda {
     animation: none;
   }
 }
@@ -253,6 +388,14 @@
 
   .dorsal {
     font-size: 5.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  }
+
+  .balon {
+    r: 1.9;
+  }
+
+  .etiquetaBalon {
+    font-size: 4.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
   }
 
   /* Leyenda compacta: huecos pequeños y letra menor, para que quepa en dos líneas. */

@@ -120,6 +120,21 @@ def test_red_de_pases(cliente, consultas):
     assert cuerpo["datos"]["nodos"]
 
 
+def test_xt_de_los_jugadores(cliente, consultas):
+    cuerpo = cliente.get(f"{URL}/xt-jugadores").json()
+
+    assert cuerpo == consultas.xt_ranking(FINAL)
+    assert len(cuerpo["datos"]) == 10
+
+
+def test_xt_por_zonas(cliente, consultas):
+    cuerpo = cliente.get(f"{URL}/xt-zonas").json()
+
+    assert cuerpo == consultas.xt_zonas(FINAL)
+    assert cuerpo["fuente"]["tabla"] == "gold.evento, gold.xt_rejilla"
+    assert cliente.get("/api/partidos/1/xt-zonas").status_code == 404
+
+
 def test_tiros(cliente, consultas):
     cuerpo = cliente.get(f"{URL}/tiros").json()
 
@@ -155,6 +170,7 @@ def test_un_id_de_jugador_invalido_da_422(cliente, jugador):
         "/api/partidos/1/metricas",
         "/api/partidos/1",
         "/api/partidos/1/tiros",
+        "/api/partidos/1/xt-jugadores",
         "/api/partidos/1/red-pases/Spain",
         "/api/partidos/1/replay",
         "/api/partidos/1/informe",
@@ -462,6 +478,8 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/metricas",
         "/api/partidos/{partido_id}/red-pases/{seleccion}",
         "/api/partidos/{partido_id}/tiros",
+        "/api/partidos/{partido_id}/xt-jugadores",
+        "/api/partidos/{partido_id}/xt-zonas",
         "/api/partidos/{partido_id}/jugadores/{jugador_id}",
         "/api/partidos/{partido_id}/replay",
         "/api/partidos/{partido_id}/explicar",

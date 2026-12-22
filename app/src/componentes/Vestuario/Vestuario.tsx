@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { Link } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { api, type Respuesta } from '../../api'
+import { enlaceAlMomento } from '../../replay/enlace'
 import { minutoDeJuego } from '../../replay/juego'
 import { claveDeAlerta, type AlertaDelReplay, type Replay } from '../../replay/useReplay'
 import Camiseta from '../Camiseta/Camiseta'
@@ -21,6 +23,32 @@ type Explicacion =
 const clave = (alerta: AlertaDelReplay) =>
   `${alerta.periodo}-${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
 
+/** Copia `texto`; sin `navigator.clipboard` (HTTP, navegadores viejos) usa `execCommand`. */
+async function copiar(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto)
+    return true
+  } catch {
+    const campo = document.createElement('textarea')
+    campo.value = texto
+    campo.setAttribute('readonly', '')
+    campo.style.position = 'fixed'
+    campo.style.opacity = '0'
+    document.body.appendChild(campo)
+    campo.select()
+    try {
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      campo.remove()
+    }
+  }
+}
+
+/** Cuánto se ve «Enlace copiado». */
+const AVISO_MS = 2000
+
 /** Alertas del Observador, de más nueva a más vieja, con la explicación y el sello. */
 export default function Vestuario({
   partidoId,
@@ -33,8 +61,48 @@ export default function Vestuario({
   className?: string
 }) {
   const [explicaciones, setExplicaciones] = useState<Record<string, Explicacion>>({})
-  const alertas = replay.alertas
+  // La tarjeta de un gol espera su turno en la cola de la secuencia (T802).
+  const golDe = (alerta: AlertaDelReplay) =>
+    alerta.tipo === 'gol'
+      ? replay.goles.find(
+          (gol) => gol.seleccion === alerta.seleccion && gol.periodo === alerta.periodo && gol.t === alerta.t,
+        )
+      : undefined
+  const alertas = replay.alertas.filter((alerta) => {
+    const gol = golDe(alerta)
+    return !(gol && replay.secuencia.enCola.has(gol.n))
+  })
+  const { activo, ultimo } = replay.secuencia
+  // Los degradados de 24 px solo salen si hay más tarjetas en esa dirección.
+  const feed = useRef<HTMLOListElement>(null)
+  const [mas, setMas] = useState({ arriba: false, abajo: false })
+  const medir = useCallback(() => {
+    const el = feed.current
+    if (!el) return
+    const arriba = el.scrollTop > 1
+    const abajo = el.scrollTop + el.clientHeight < el.scrollHeight - 1
+    setMas((previo) => (previo.arriba === arriba && previo.abajo === abajo ? previo : { arriba, abajo }))
+  }, [])
+  useEffect(() => {
+    medir()
+    const el = feed.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observador = new ResizeObserver(medir)
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [medir, alertas.length, explicaciones])
   const ocupado = Object.values(explicaciones).some((e) => e.estado === 'trabajando')
+
+  // «Enlace copiado» (T903): la tarjeta que acaba de copiar, durante unos 2 s.
+  const [copiada, setCopiada] = useState<string | null>(null)
+  const aviso = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(aviso.current), [])
+  async function copiarEnlace(alerta: AlertaDelReplay) {
+    if (!(await copiar(enlaceAlMomento(partidoId, alerta)))) return
+    setCopiada(clave(alerta))
+    clearTimeout(aviso.current)
+    aviso.current = setTimeout(() => setCopiada(null), AVISO_MS)
+  }
 
   async function explicar(alerta: AlertaDelReplay) {
     if (ocupado) return
@@ -63,7 +131,9 @@ export default function Vestuario({
         <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: partidoId } }} />
       </div>
 
-      <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
+      <div className={estilos.zonaFeed}>
+        <span className={`${estilos.degradado} ${estilos.arriba} ${mas.arriba ? estilos.visible : ''}`} aria-hidden="true" />
+        <ol ref={feed} onScroll={medir} className={estilos.feed} aria-live="polite" aria-relevant="additions">
         {alertas
           .map((alerta, i) => ({ alerta, activa: i === alertas.length - 1 }))
           .reverse()
@@ -73,8 +143,14 @@ export default function Vestuario({
             const explicacion: Explicacion | undefined =
               explicaciones[id] ?? (sola && { estado: 'lista', respuesta: sola, sola: true })
             const titulo = tituloAlerta(alerta)
+            // La tarjeta del gol que se está orquestando entra a ~1,0 s y su punto late dos veces.
+            const nGol = golDe(alerta)?.n
+            const entraGol = nGol !== undefined && (nGol === activo?.n || nGol === ultimo?.n)
             return (
-              <li key={id} className={`${estilos.alerta} ${activa ? estilos.activa : ''}`}>
+              <li
+                key={id}
+                className={`${estilos.alerta} ${activa ? estilos.activa : ''} ${entraGol ? estilos.entraGol : ''}`}
+              >
                 <div className={estilos.cab}>
                   {alerta.tipo === 'amenaza_sostenida' ? (
                     // Llama: la amenaza que no se apaga (ADR 0008).
@@ -84,7 +160,10 @@ export default function Vestuario({
                   ) : (
                     <span className={estilos.tarjeta} aria-hidden="true" />
                   )}
-                  <span className={estilos.minuto}>{minutoDeJuego(alerta)}</span>
+                  <span className={estilos.minuto}>
+                    {minutoDeJuego(alerta)}
+                    {entraGol && <i className={estilos.latido} />}
+                  </span>
                   <div className={estilos.texto}>
                     <h3>{titulo}</h3>
                     <p className={estilos.firma}>
@@ -94,6 +173,15 @@ export default function Vestuario({
                       Observador
                     </p>
                   </div>
+                  <button
+                    type="button"
+                    className={estilos.enlace}
+                    title="Copiar enlace a este momento"
+                    aria-label={`Copiar enlace a este momento: ${minutoDeJuego(alerta)}`}
+                    onClick={() => copiarEnlace(alerta)}
+                  >
+                    <Link size={16} aria-hidden="true" />
+                  </button>
                   {(!explicacion || explicacion.estado === 'error') && (
                     <button
                       type="button"
@@ -107,6 +195,9 @@ export default function Vestuario({
                   )}
                 </div>
 
+                <p className={estilos.copiado} role="status">
+                  {copiada === id ? 'Enlace copiado' : ''}
+                </p>
                 {explicacion?.estado === 'trabajando' && (
                   <p className={estilos.escribiendo}>
                     <Camiseta agente="analista" estado="trabajando" />
@@ -114,7 +205,7 @@ export default function Vestuario({
                   </p>
                 )}
                 {explicacion?.estado === 'error' && (
-                  <p className={estilos.fallo}>
+                  <p className={estilos.fallo} role="alert">
                     No se ha podido obtener la explicación. Vuelve a intentarlo en unos segundos.
                   </p>
                 )}
@@ -137,14 +228,32 @@ export default function Vestuario({
               </li>
             )
           })}
-      </ol>
+        </ol>
+        <span className={`${estilos.degradado} ${estilos.abajo} ${mas.abajo ? estilos.visible : ''}`} aria-hidden="true" />
+      </div>
 
       {alertas.length === 0 && (
-        <p className={estilos.vacio}>
-          {replay.estado === 'sin-empezar'
-            ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
-            : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
-        </p>
+        <div className={estilos.vacio}>
+          <ul className={estilos.agentes} aria-label="Agentes del equipo">
+            <li>
+              <Camiseta agente="observador" tamano={64} />
+              Observador
+            </li>
+            <li>
+              <Camiseta agente="analista" tamano={64} />
+              Analista
+            </li>
+            <li>
+              <Camiseta agente="critico" tamano={64} />
+              Crítico
+            </li>
+          </ul>
+          <p className={estilos.ayuda}>
+            {replay.estado === 'sin-empezar'
+              ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
+              : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
+          </p>
+        </div>
       )}
     </aside>
   )

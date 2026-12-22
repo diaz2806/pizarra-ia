@@ -20,37 +20,42 @@ function clienteMockPerezoso(): ClienteApi {
   let modulo: Promise<ClienteApi> | undefined
   const cargar = () => (modulo ??= import('../mocks/cliente').then((m) => m.clienteMock))
 
-  return {
-    partidos: async () => (await cargar()).partidos(),
-    partido: async (id) => (await cargar()).partido(id),
-    metricas: async (id) => (await cargar()).metricas(id),
-    redPases: async (id, seleccion) => (await cargar()).redPases(id, seleccion),
-    tiros: async (id) => (await cargar()).tiros(id),
-    jugador: async (id, jugadorId) => (await cargar()).jugador(id, jugadorId),
-    // `replay` es síncrono: se arranca al cargar el módulo, salvo que ya se haya detenido.
-    replay(id, opciones, manejadores) {
-      let detenido = false
-      let parar: (() => void) | undefined
-      void cargar().then((cliente) => {
-        if (!detenido) parar = cliente.replay(id, opciones, manejadores)
-      })
-      return () => {
-        detenido = true
-        parar?.()
+  // `replay` es síncrono: se arranca al cargar el módulo, salvo que ya se haya detenido.
+  const replay: ClienteApi['replay'] = (id, opciones, manejadores) => {
+    let detenido = false
+    let parar: (() => void) | undefined
+    void cargar().then((cliente) => {
+      if (!detenido) parar = cliente.replay(id, opciones, manejadores)
+    })
+    return () => {
+      detenido = true
+      parar?.()
+    }
+  }
+
+  // El resto de métodos son asíncronos y se reenvían tal cual. Con un Proxy, un método
+  // nuevo de `ClienteApi` no hay que añadirlo aquí a mano (se olvidó con xtZonas).
+  return new Proxy({} as ClienteApi, {
+    get(_, nombre) {
+      if (nombre === 'replay') return replay
+      return async (...argumentos: unknown[]) => {
+        const cliente = (await cargar()) as unknown as Record<
+          PropertyKey,
+          (...a: unknown[]) => unknown
+        >
+        return cliente[nombre](...argumentos)
       }
     },
-    explicar: async (id, alerta) => (await cargar()).explicar(id, alerta),
-    preguntar: async (id, pregunta, alProgreso) => (await cargar()).preguntar(id, pregunta, alProgreso),
-    preguntarDelTorneo: async (pregunta, alProgreso) =>
-      (await cargar()).preguntarDelTorneo(pregunta, alProgreso),
-    informe: async (id) => (await cargar()).informe(id),
-    informeSeleccion: async (seleccion) => (await cargar()).informeSeleccion(seleccion),
-    prepararRival: async (seleccion) => (await cargar()).prepararRival(seleccion),
-    estilo: async (seleccion) => (await cargar()).estilo(seleccion),
-  }
+  })
 }
 
-export const api: ClienteApi = demo ?? (base ? clienteHttp(base) : clienteMockPerezoso())
+// Ternario sobre constantes de build (no `??`): así Rollup descarta la rama de los mocks
+// y su `import()` en los modos API y estático, y sus JSON no llegan a `dist/`.
+export const api: ClienteApi = modoDemo
+  ? (demo as ClienteApi)
+  : base
+    ? clienteHttp(base)
+    : clienteMockPerezoso()
 
 /** Solo en la demo: ¿hay respuesta guardada para esta pregunta? `id` `null` es el torneo. */
 export const tieneRespuesta = (id: number | null, pregunta: string): Promise<boolean> =>

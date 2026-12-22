@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { api, type Alerta, type EventoReplay, type Respuesta } from '../api'
+import { useSecuenciaGol } from './gol'
 import { esGol, esTiro, TANDA } from './juego'
 
 export const VELOCIDADES = [1, 10, 30] as const
@@ -54,6 +55,27 @@ function flujoVacio() {
 export const claveDeAlerta = (alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>) =>
   `${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
 
+/** El reloj que lee el balón (`Balon.tsx`) en cada fotograma, sin pasar por React. */
+export interface RelojVivo {
+  /** Segundo de juego en la última `marca`. */
+  t: number
+  /** `performance.now()` de la última vez que se fijó `t`. */
+  marca: number
+  velocidad: number
+  reproduciendo: boolean
+  /** Lo descargado hasta ahora, ordenado por `t`. */
+  jugadas: () => Jugada[]
+}
+
+/** Como el reloj de `useReplay`: nunca más de 250 ms sin avisar y nunca más allá de lo descargado. */
+export function tiempoVivo(reloj: RelojVivo, ahora = performance.now()): number {
+  if (!reloj.reproduciendo) return reloj.t
+  const jugadas = reloj.jugadas()
+  const tope = jugadas[jugadas.length - 1]?.t ?? 0
+  const paso = (Math.min(ahora - reloj.marca, 250) / 1000) * reloj.velocidad
+  return Math.max(reloj.t, Math.min(reloj.t + paso, tope))
+}
+
 /** Cuántos elementos, ordenados por `t`, han ocurrido ya. */
 function hasta(lista: { t: number }[], t: number): number {
   let [bajo, alto] = [0, lista.length]
@@ -74,10 +96,34 @@ export function useReplay(id: number) {
   const [velocidad, setVelocidad] = useState<Velocidad>(30)
   // Cambia cuando se corta o se completa la descarga, para repintar.
   const [, setCierre] = useState(0)
+  // Cuenta los saltos del usuario: tras uno, la cola de goles se vacía (T802).
+  const [salto, setSalto] = useState(0)
+  // Minuto pedido por `abrirEn` (T903) que aún espera a que llegue el flujo.
+  const apertura = useRef<number | null>(null)
+
+  // El reloj del balón (T803): React solo repinta cada 50 ms, así que el balón se extrapola
+  // desde la última marca con su propio `requestAnimationFrame`, sin renderizar.
+  const vivo = useRef<RelojVivo>({
+    t: 0,
+    marca: 0,
+    velocidad: 30,
+    reproduciendo: false,
+    jugadas: () => flujo.current.jugadas,
+  })
 
   function mover(nuevo: number) {
     reloj.current = nuevo
+    vivo.current.t = nuevo
+    vivo.current.marca = performance.now()
     setT(nuevo)
+  }
+
+  /** Deja el reloj en `destino` como un salto del usuario y en pausa (o al final). */
+  function cerrarApertura(destino: number, final: boolean) {
+    apertura.current = null
+    mover(destino)
+    setSalto((veces) => veces + 1)
+    setEstado(final ? 'terminado' : 'pausa')
   }
 
   function descargar() {
@@ -90,6 +136,9 @@ export function useReplay(id: number) {
       {
         alEvento(evento) {
           const anterior = ultimo()
+          // El primer evento del minuto pedido o posterior: el reloj queda en el anterior.
+          if (apertura.current !== null && evento.minuto >= apertura.current)
+            cerrarApertura(anterior?.t ?? 0, false)
           const segundo = evento.minuto * 60 + evento.segundo
           if (anterior && evento.periodo !== anterior.periodo) datos.desfase = anterior.t - segundo
           const jugada = {
@@ -112,6 +161,12 @@ export function useReplay(id: number) {
           datos.cortado = !completo
           // Si se ha saltado más allá de lo que había, el reloj vuelve al último evento.
           const fin = ultimo()?.t
+          // El minuto pedido supera el final de lo recibido: se abre al final.
+          if (apertura.current !== null) {
+            cerrarApertura(fin ?? 0, completo)
+            setCierre((veces) => veces + 1)
+            return
+          }
           if (fin !== undefined && reloj.current >= fin) {
             mover(fin)
             if (completo) setEstado('terminado')
@@ -129,6 +184,19 @@ export function useReplay(id: number) {
     },
     [],
   )
+
+  useEffect(() => {
+    const reloj = vivo.current
+    reloj.marca = performance.now()
+    reloj.velocidad = velocidad
+    reloj.reproduciendo = estado === 'reproduciendo'
+    // Al cambiar de velocidad o de estado, el reloj vivo conserva donde estaba.
+    return () => {
+      reloj.t = tiempoVivo(reloj)
+      reloj.marca = performance.now()
+      reloj.reproduciendo = false
+    }
+  }, [estado, velocidad])
 
   useEffect(() => {
     if (estado !== 'reproduciendo') return
@@ -164,6 +232,7 @@ export function useReplay(id: number) {
     const tope = completo ? jugadas[jugadas.length - 1]!.t : Infinity
     const destino = Math.min(Math.max(reloj.current + segundos, 0), tope)
     mover(destino)
+    setSalto((veces) => veces + 1)
     if (destino === tope) setEstado('terminado')
     else if (estado === 'sin-empezar' || estado === 'terminado') setEstado('pausa')
   }
@@ -174,6 +243,20 @@ export function useReplay(id: number) {
     saltar(destino - reloj.current)
   }
 
+  /**
+   * Abre el replay en pausa en el `minuto` de juego (el que se canta: el 73' incluye hasta
+   * el 73:59), con las alertas anteriores ya en el Vestuario. Pasado el final, abre al final.
+   */
+  function abrirEn(minuto: number) {
+    apertura.current = minuto
+    if (!parar.current) return descargar()
+    // Ya había una descarga: se resuelve con lo recibido, o espera a lo que falta.
+    const { jugadas, completo } = flujo.current
+    const i = jugadas.findIndex((jugada) => jugada.minuto >= minuto)
+    if (i >= 0) cerrarApertura(jugadas[i - 1]?.t ?? 0, false)
+    else if (completo) cerrarApertura(jugadas[jugadas.length - 1]?.t ?? 0, true)
+  }
+
   const { jugadas, tiros, alertas, completo, cortado } = flujo.current
   const empezado = estado !== 'sin-empezar'
   const jugados = empezado ? hasta(jugadas, t) : 0
@@ -182,6 +265,8 @@ export function useReplay(id: number) {
   const actual = jugados ? jugadas[jugados - 1] : undefined
   // El reloj sigue corriendo en las interrupciones, aunque no haya eventos.
   const segundos = actual && actual.minuto * 60 + actual.segundo + Math.floor(t - actual.t)
+  const goles = tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro))
+  const secuencia = useSecuenciaGol(goles, { t, ventana, salto })
 
   return {
     estado,
@@ -190,6 +275,7 @@ export function useReplay(id: number) {
     alternar,
     saltar,
     saltarA,
+    abrirEn,
     /** Segundo de juego que marca el reloj. */
     t,
     ventana,
@@ -202,7 +288,14 @@ export function useReplay(id: number) {
     recientes: jugadas.slice(hasta(jugadas, t - ventana * DURA_GOL), jugados),
     /** Todos los tiros hasta ahora, sin la tanda. */
     tiros: tirados.filter((tiro) => tiro.periodo !== TANDA),
-    goles: tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro)),
+    /** Todos los goles hasta ahora. */
+    goles,
+    /** Los goles que ya cuentan en el marcador: sin los que aún esperan su secuencia. */
+    golesVisibles: goles.filter((gol) => !secuencia.pendientes.has(gol.n)),
+    /** La secuencia del gol: cuál se orquesta, cuál fue el último y cuáles esperan. */
+    secuencia,
+    /** Reloj del balón: se lee en `requestAnimationFrame`, no cambia con cada render. */
+    vivo: vivo.current,
     alertas: alertas.slice(0, empezado ? hasta(alertas, t) : 0),
     /** Lo que el Analista ya ha explicado solo, por `claveDeAlerta`. */
     explicaciones: flujo.current.explicaciones,

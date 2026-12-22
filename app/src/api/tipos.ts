@@ -92,6 +92,31 @@ export interface RedPases {
   aristas: AristaRed[]
 }
 
+/** Una zona de la rejilla de xT (12 × 8) con el xT que generó la selección desde ella. */
+export interface ZonaXt {
+  /** 0 .. 11, de la propia portería al ataque (en los datos, sin invertir). */
+  columna: number
+  /** 0 .. 7. */
+  fila: number
+  xt: number
+}
+
+export interface XtDeSeleccion {
+  seleccion: string
+  seleccion_id: number
+  /** Solo las zonas con xT positivo. */
+  zonas: ZonaXt[]
+  /** El mayor `xt` de sus zonas (0 si no hay): la escala de la capa. */
+  maximo: number
+}
+
+/** `GET /api/partidos/{id}/xt-zonas`: vacío (`selecciones: []`) si Gold no tiene la rejilla. */
+export interface XtZonas {
+  columnas: number
+  filas: number
+  selecciones: XtDeSeleccion[]
+}
+
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
 export interface TiroDePartido {
   periodo: number
@@ -107,6 +132,23 @@ export interface TiroDePartido {
   resultado: string | null
   es_gol: boolean
   penalti: boolean
+}
+
+/**
+ * Un jugador del ranking de xT (`GET /api/partidos/{id}/xt-jugadores`): los 5 con más xT de
+ * cada selección, la local primero y cada grupo de más a menos.
+ */
+export interface XtDeJugador {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  xt: number
+  acciones: number
+  /** `null` si no fue titular. */
+  dorsal: number | null
 }
 
 /** Lo que se pinta en el mapa de un jugador; son las claves de `acciones_por_tipo`. */
@@ -189,6 +231,17 @@ export interface EstiloJuego {
   pases: number | null
   /** Las otras selecciones del mismo grupo de estilo. */
   similares: string[]
+  /** Media de cada rasgo entre todas las selecciones del torneo. */
+  media_torneo: RasgosEstilo
+  /** Mínimo y máximo de cada rasgo en el torneo: solo para dibujar el radar. */
+  rango_torneo: { [R in keyof RasgosEstilo]: { min: number | null; max: number | null } }
+}
+
+export interface RasgosEstilo {
+  ppda: number | null
+  altura_recuperacion: number | null
+  field_tilt: number | null
+  pases: number | null
 }
 
 export interface EventoReplay {
@@ -276,6 +329,8 @@ export interface ClienteApi {
   metricas(id: number): Promise<Metricas>
   redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
   tiros(id: number): Promise<Consulta<TiroDePartido[]>>
+  xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
+  xtZonas(id: number): Promise<Consulta<XtZonas>>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void

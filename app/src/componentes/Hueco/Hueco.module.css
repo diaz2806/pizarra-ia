@@ -42,12 +42,126 @@
   }
 }
 
-/* Sin animación el esqueleto queda como una barra fija. */
+.sinMarco {
+  align-items: stretch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Piezas de los esqueletos: --grada-alta con un barrido suave. */
+.bloque {
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--grada-alta) 25%, var(--linea) 50%, var(--grada-alta) 75%) 0 0 / 200% 100%;
+  animation: brillo 1.6s linear infinite;
+}
+
+.forma {
+  display: flex;
+  width: 100%;
+}
+
+.campo {
+  display: block;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  border-radius: var(--radio-dato);
+}
+
+.fondo {
+  fill: var(--grada-alta);
+}
+
+.lineas {
+  fill: none;
+  stroke: var(--linea);
+  stroke-width: 0.5;
+}
+
+.barras {
+  align-items: flex-end;
+  gap: 6px;
+  height: 120px;
+}
+
+.barras .bloque {
+  flex: 1;
+}
+
+.filas {
+  flex-direction: column;
+  gap: var(--espacio-md);
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+}
+
+.etiqueta {
+  width: 28%;
+  height: 12px;
+}
+
+.valor {
+  flex: 1;
+  height: 12px;
+}
+
+.tarjetas {
+  flex-direction: column;
+  gap: var(--espacio-sm);
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-md);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+}
+
+.cabeza {
+  width: 45%;
+  height: 12px;
+}
+
+.cuerpo {
+  width: 90%;
+  height: 10px;
+}
+
+.reloj {
+  width: 56px;
+  height: 14px;
+}
+
+/* Sin animación el esqueleto queda fijo. */
 @media (prefers-reduced-motion: reduce) {
-  .esqueleto {
+  .esqueleto,
+  .bloque {
     animation: none;
+  }
+  .esqueleto {
     background: var(--linea);
   }
+  .bloque {
+    background: var(--grada-alta);
+  }
+}
+
+/* Los enlaces de salida de un error («Elegir otro partido») son objetivos táctiles de 44 px. */
+.hueco a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--espacio-md);
 }
 
 .reintentar {

@@ -29,6 +29,8 @@ from pizarra.gold import modelo  # noqa: E402
 from pizarra.ingesta import pipeline  # noqa: E402
 from pizarra.ingesta.bronze import ruta_bronze  # noqa: E402
 from pizarra.ingesta.silver import partido_silver  # noqa: E402
+from pizarra.metricas.calcular import cargar_rejilla  # noqa: E402
+from pizarra.metricas.xt import rejilla_xt  # noqa: E402
 from pizarra.replay.fuente import ReplaySource  # noqa: E402
 
 FINAL = 3943043
@@ -147,6 +149,12 @@ def main():
                 for nombre in ("Spain", "England")
             },
         )
+        guardar("xt-jugadores.json", consultas.xt_ranking(FINAL))
+        # Sin Gold completo no hay `gold.xt_rejilla`: se carga la entrenada con la propia
+        # final (como el xT del replay) para que la capa Amenaza tenga datos.
+        eventos_final = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")
+        cargar_rejilla(engine, rejilla_xt(eventos_final), "final (datos de ejemplo)")
+        guardar("xt-zonas.json", consultas.xt_zonas(FINAL))
         # Cada jugador que pisó el campo en la final, para la página de jugador.
         guardar("jugadores.json", jugadores(consultas))
         mensajes, alertas = replay(base)

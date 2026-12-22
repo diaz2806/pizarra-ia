@@ -18,6 +18,7 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import { coloresPartido, nombreSeleccion, textoSobre } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Jugador.module.css'
+import { minutoDeJuego } from '../../replay/juego'
 
 /** Nombre en la leyenda y forma en el mapa: la forma distingue sin depender del color. */
 const TIPOS: { tipo: TipoAccion; nombre: string }[] = [
@@ -65,7 +66,7 @@ export default function Jugador() {
     return (
       <main>
         <h1 className="solo-lectores">Jugador en el partido</h1>
-        <Hueco texto="Cargando al jugador…" />
+        <Hueco forma="campo" texto="Cargando al jugador…" />
       </main>
     )
 
@@ -249,7 +250,7 @@ function descripcion(accion: AccionDeJugador, nombre: string) {
         ? 'gol'
         : null
   const xg = accion.xg === null ? null : `xG ${coma(accion.xg)}`
-  return [nombre, `minuto ${accion.minuto}`, resultado, xg].filter(Boolean).join(', ')
+  return [nombre, `minuto ${minutoDeJuego(accion)}`, resultado, xg].filter(Boolean).join(', ')
 }
 
 function Mapa({
