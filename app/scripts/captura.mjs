@@ -290,8 +290,10 @@ async function pregunta(pagina, capturar) {
   await pagina.getByRole('img', { name: 'Analista, trabajando' }).waitFor()
   // Mientras trabaja, cuenta qué consulta y cuándo revisa el Crítico.
   await pagina.getByText('Consulta el dominio por tramos').waitFor()
+  // El paso del Crítico dura medio segundo: se empieza a esperar antes de la captura, que tarda.
+  const critico = pagina.getByText('El Crítico comprueba cada cifra').waitFor()
   await capturar('pregunta-trabajando', true)
-  await pagina.getByText('El Crítico comprueba cada cifra').waitFor()
+  await critico
   // En el chat: el vestuario también tiene sellos (las alertas que el Analista explicó solo).
   const chat = pagina.getByLabel('Conversación')
   await chat.getByText('Revisado: verificado').waitFor()
@@ -467,6 +469,80 @@ async function comprobarContrastes() {
     if (c < 4.5) malos.push(`Contraste ${c.toFixed(2)}:1 (< 4,5:1) en ${nombre}`)
   }
   return malos
+}
+
+// T904 · Cargas y errores con forma de las páginas y zonas que aún no tenían captura.
+// `recurso` es la marca de prueba del mock (`pizarra:carga-lenta` / `pizarra:falla-una-vez`);
+// `forma` es el esqueleto que debe verse al cargar (`data-forma` de `Hueco`).
+const ESTADOS = [
+  { nombre: 'inicio', ruta: '/', recurso: 'partidos', forma: 'tarjetas', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'partido', ruta: RUTAS.partido, recurso: 'partido', forma: 'campo', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'partido-momentum', ruta: RUTAS.partido, recurso: 'metricas', forma: 'barras', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'partido-caraacara', ruta: RUTAS.partido, recurso: 'metricas', forma: 'filas', datos: true, pantallas: ['escritorio'] },
+  { nombre: 'partido-jugadores', ruta: RUTAS.partido, recurso: 'xt-jugadores', forma: 'filas', datos: true, pantallas: ['escritorio'] },
+  { nombre: 'partido-tiros', ruta: RUTAS.partido, recurso: 'tiros', forma: 'campo', datos: true, pantallas: ['escritorio'] },
+  { nombre: 'campo-red', ruta: RUTAS.partido, recurso: 'red-pases', forma: 'campo', capa: 'Red de pases', pantallas: ['escritorio'] },
+  { nombre: 'campo-amenaza', ruta: RUTAS.partido, recurso: 'xt-zonas', forma: 'campo', capa: 'Amenaza', pantallas: ['escritorio'] },
+  { nombre: 'jugador', ruta: RUTAS.jugador, recurso: 'jugador', forma: 'campo', pantallas: ['escritorio', 'movil'] },
+]
+
+async function estadosConForma(navegador, base, fallos) {
+  for (const estado of ESTADOS) {
+    for (const pantalla of estado.pantallas) {
+      const nombre = `${estado.nombre}-%-${pantalla}`
+      const png = (momento) => `${destino}${nombre.replace('%', momento)}.png`
+      // Una página nueva por estado: así las marcas de prueba no se arrastran a otros.
+      const abrir = async (marca) => {
+        const pagina = await navegador.newPage({ viewport: PANTALLAS[pantalla] })
+        await pagina.addInitScript(([clave, recurso]) => sessionStorage.setItem(clave, recurso), [
+          marca,
+          estado.recurso,
+        ])
+        return pagina
+      }
+      const preparar = async (pagina, espera) => {
+        await pagina.goto(base + estado.ruta, { waitUntil: espera })
+        if (estado.capa) await pagina.getByRole('button', { name: estado.capa, exact: true }).click()
+      }
+      const sobra = (pagina) =>
+        pagina.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+      // Carga: el esqueleto con la forma de lo que viene, sin scroll horizontal.
+      let pagina = await abrir('pizarra:carga-lenta')
+      try {
+        await preparar(pagina, 'domcontentloaded')
+        const esqueleto = pagina.locator(`[role="status"][data-forma="${estado.forma}"]`).first()
+        await esqueleto.waitFor({ state: 'visible', timeout: 8000 })
+        await pagina.waitForTimeout(200)
+        await pagina.screenshot({ path: png('carga'), fullPage: true })
+        const ancho = await sobra(pagina)
+        if (ancho > 0) fallos.push(`${estado.nombre}-carga ${pantalla}: ${ancho}px de scroll horizontal`)
+      } catch {
+        fallos.push(`${estado.nombre} ${pantalla}: no muestra el esqueleto «${estado.forma}» al cargar`)
+      }
+      await pagina.close()
+
+      // Error: dice qué hacer, tiene «Reintentar» y al reintentar vuelve a pedir los datos.
+      pagina = await abrir('pizarra:falla-una-vez')
+      try {
+        await preparar(pagina, 'networkidle')
+        const alerta = pagina.getByRole('alert').filter({ has: pagina.getByRole('button', { name: 'Reintentar' }) })
+        await alerta.first().waitFor({ state: 'visible', timeout: 8000 })
+        if (!(await alerta.first().textContent())?.includes('vuelve a intentarlo')) {
+          fallos.push(`${estado.nombre}-error ${pantalla}: el error no dice qué hacer`)
+        }
+        await pagina.screenshot({ path: png('error'), fullPage: true })
+        const ancho = await sobra(pagina)
+        if (ancho > 0) fallos.push(`${estado.nombre}-error ${pantalla}: ${ancho}px de scroll horizontal`)
+        await pagina.evaluate(() => sessionStorage.removeItem('pizarra:falla-una-vez'))
+        await pagina.getByRole('alert').getByRole('button', { name: 'Reintentar' }).first().click()
+        await pagina.getByRole('alert').filter({ has: pagina.getByRole('button', { name: 'Reintentar' }) }).waitFor({ state: 'detached', timeout: 8000 })
+      } catch {
+        fallos.push(`${estado.nombre} ${pantalla}: el error no muestra «Reintentar» o no se recupera`)
+      }
+      await pagina.close()
+    }
+  }
 }
 
 // Comprobaciones sobre la página ya cargada. Devuelve la lista de problemas con mensaje claro.
@@ -712,6 +788,7 @@ try {
     }
     await pagina.close()
   }
+  await estadosConForma(navegador, base, fallos)
   await variantEstatica(navegador, fallos)
 } finally {
   await navegador?.close()

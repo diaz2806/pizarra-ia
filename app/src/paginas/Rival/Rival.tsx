@@ -41,7 +41,7 @@ function Comparativa({ propia, rival }: { propia: string; rival: string }) {
         alReintentar={reintentar}
       />
     )
-  if (datos === undefined) return <Hueco texto="Comparando los estilos de juego…" />
+  if (datos === undefined) return <Hueco forma="filas" texto="Comparando los estilos de juego…" />
   const [mio, suyo] = datos
   if (!mio || !suyo)
     return (

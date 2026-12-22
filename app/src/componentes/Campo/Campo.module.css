@@ -50,6 +50,27 @@
   aspect-ratio: 3 / 2;
 }
 
+/* El esqueleto del campo tapa el césped mientras llega la capa. */
+.carga {
+  position: absolute;
+  inset: 0;
+}
+
+.carga > div {
+  height: 100%;
+  margin: 0;
+}
+
+.carga svg {
+  max-width: none;
+  height: 100%;
+}
+
+.errorCapa {
+  margin: 0;
+  background: var(--grada);
+}
+
 .aviso {
   position: absolute;
   top: 50%;

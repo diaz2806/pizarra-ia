@@ -65,7 +65,7 @@ export default function Jugador() {
     return (
       <main>
         <h1 className="solo-lectores">Jugador en el partido</h1>
-        <Hueco texto="Cargando al jugador…" />
+        <Hueco forma="campo" texto="Cargando al jugador…" />
       </main>
     )
 

@@ -45,7 +45,7 @@ export default function Jugadores({ partido }: { partido: Partido }) {
     return (
       <>
         {titulo}
-        <Hueco texto="Cargando los jugadores…" />
+        <Hueco forma="filas" texto="Cargando los jugadores…" />
       </>
     )
   if (datos.datos.length === 0)

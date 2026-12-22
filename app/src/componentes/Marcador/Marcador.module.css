@@ -77,6 +77,29 @@
   font: 600 20px var(--cond);
 }
 
+/* Esqueleto del reloj mientras llega el primer evento del replay. */
+.relojCarga {
+  display: block;
+  width: 56px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--grada-alta) 25%, var(--linea) 50%, var(--grada-alta) 75%) 0 0 / 200% 100%;
+  animation: barrido 1.6s linear infinite;
+}
+
+@keyframes barrido {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relojCarga {
+    animation: none;
+    background: var(--grada-alta);
+  }
+}
+
 .vivo {
   width: 8px;
   height: 8px;

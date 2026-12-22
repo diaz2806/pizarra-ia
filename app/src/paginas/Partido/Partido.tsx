@@ -48,7 +48,8 @@ export default function Partido() {
     return (
       <main>
         <h1 className="solo-lectores">Partido</h1>
-        <Hueco texto="Cargando el partido…" />
+        <Hueco forma="campo" texto="Cargando el partido…" />
+        <Hueco forma="barras" texto="Cargando quién mandó en cada tramo…" />
       </main>
     )
 
@@ -71,15 +72,17 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
     error: errorMetricas,
     reintentar,
   } = useConsulta(() => api.metricas(partido.datos.id), partido.datos.id)
-  const huecoMetricas = errorMetricas ? (
-    <Hueco
-      estado="error"
-      texto={`No se han podido cargar las métricas. ${errorMetricas}.`}
-      alReintentar={reintentar}
-    />
-  ) : (
-    <Hueco texto="Cargando las métricas…" />
-  )
+  // Cada zona espera con la forma de lo suyo: barras en el Momentum, filas en el Cara a cara.
+  const huecoMetricas = (forma: 'barras' | 'filas') =>
+    errorMetricas ? (
+      <Hueco
+        estado="error"
+        texto={`No se han podido cargar las métricas. ${errorMetricas}.`}
+        alReintentar={reintentar}
+      />
+    ) : (
+      <Hueco forma={forma} texto="Cargando las métricas…" />
+    )
 
   const zona = (nombre: string, de: Pestana, panel = true) =>
     `${panel ? 'panel ' : ''}${nombre} ${pestana === de ? '' : estilos.oculta}`
@@ -129,7 +132,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           ) : (
             <>
               <h2>Quién mandó en cada tramo</h2>
-              {huecoMetricas}
+              {huecoMetricas('barras')}
             </>
           )}
         </section>
@@ -145,7 +148,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           ) : (
             <>
               <h2>Cara a cara</h2>
-              {huecoMetricas}
+              {huecoMetricas('filas')}
             </>
           )}
           <Link to={`/partido/${partido.datos.id}/informe`} className={estilos.informe}>

@@ -138,7 +138,7 @@ export default function Inicio() {
     return (
       <main>
         <h1 className="solo-lectores">Elige un partido</h1>
-        <Hueco texto="Cargando los partidos…" />
+        <Hueco forma="tarjetas" texto="Cargando los partidos…" />
       </main>
     )
 
