@@ -1,0 +1,117 @@
+/* Modo televisión (T1003): ocupa todo el viewport (con o sin Fullscreen API). */
+.tele {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--estadio);
+}
+
+/* El campo toma el hueco que queda y le da su tamaño: `Campo` usa `cqw` y `cqh` de aquí. */
+.campo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+/* Rótulo de la última alerta: tercio inferior, entra desde la izquierda y se retira solo. */
+.rotulo {
+  position: absolute;
+  bottom: 88px; /* Excepción: sobre la barra de controles, que mide ~76 px. */
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-lg);
+  max-width: min(720px, 88vw);
+  padding: var(--espacio-md) var(--espacio-xl) var(--espacio-md) var(--espacio-lg);
+  background: var(--grada);
+  border-left: 6px solid var(--amarilla); /* Excepción: filete del rótulo, como el del marcador. */
+  border-radius: 0 var(--radio-panel) var(--radio-panel) 0;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+  animation: entra 0.45s ease-out both;
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+}
+
+.texto {
+  min-width: 0;
+}
+
+.minuto {
+  color: var(--amarilla);
+  font: 600 var(--texto-sm) var(--cond);
+}
+
+.texto h2 {
+  margin: 0;
+  font: 700 28px/1.1 var(--cond);
+}
+
+/* Una sola línea de lo que dice el Analista. */
+.lectura {
+  display: -webkit-box;
+  margin: var(--espacio-xs) 0;
+  overflow: hidden;
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+/* Los controles flotan abajo y se esconden a los 3 s sin mover el ratón. */
+.controles {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: var(--espacio-sm) var(--espacio-lg);
+  background: linear-gradient(transparent, rgb(15 30 46 / 0.92));
+  transition: opacity 0.3s ease-out;
+}
+
+.controles > div {
+  margin: 0;
+}
+
+.escondidos {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Sin movimiento: el rótulo aparece donde va, sin desplazarse ni fundirse. */
+@media (prefers-reduced-motion: reduce) {
+  .rotulo {
+    animation: none;
+  }
+
+  .controles {
+    transition: none;
+  }
+}
+
+/* Horizontal en un móvil (844 × 390): rótulo y controles más compactos. */
+@media (max-height: 500px) {
+  .rotulo {
+    bottom: 60px; /* Excepción: sobre los controles compactos de ~52 px. */
+    gap: var(--espacio-md);
+    padding: var(--espacio-sm) var(--espacio-lg) var(--espacio-sm) var(--espacio-md);
+  }
+
+  .texto h2 {
+    font-size: 20px;
+  }
+
+  .controles {
+    padding: var(--espacio-xs) var(--espacio-lg);
+  }
+}

@@ -44,6 +44,20 @@
   border-radius: 6px;
 }
 
+/* Modo televisión (T1003): el hueco que le da `ModoTele` es un contenedor; el campo mide lo
+   que cabe en ancho y en alto manteniendo el 3:2. */
+.marco.tele {
+  width: min(100cqw, 150cqh);
+  max-width: none;
+  margin: 0 auto;
+  border-radius: 0;
+}
+
+.cabecera.teleOculto,
+.leyenda.teleOculto {
+  display: none;
+}
+
 .marco svg {
   display: block;
   width: 100%;
