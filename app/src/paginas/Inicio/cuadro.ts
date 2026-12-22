@@ -87,6 +87,7 @@ export function caminoHasta(cuadro: Cruce[][], idPartido: number): Set<number> {
 export interface Goleador {
   seleccion: string
   jugador: string
+  apodo: string | null
   minuto: number
   /** Para escribir el minuto como el marcador (`minutoDeJuego`): «47'», «45+2'». */
   periodo: number
@@ -95,6 +96,7 @@ export interface Goleador {
 interface TiroMinimo {
   seleccion: string
   jugador: string | null
+  apodo?: string | null
   minuto: number
   es_gol: boolean
   periodo: number
@@ -105,9 +107,10 @@ export function goleadores(tiros: TiroMinimo[]): Goleador[] {
   return tiros
     .filter((tiro) => tiro.es_gol && tiro.periodo < 5)
     .sort((a, b) => a.minuto - b.minuto)
-    .map(({ seleccion, jugador, minuto, periodo }) => ({
+    .map(({ seleccion, jugador, apodo, minuto, periodo }) => ({
       seleccion,
       jugador: jugador ?? 'Sin nombre',
+      apodo: apodo ?? null,
       minuto,
       periodo,
     }))

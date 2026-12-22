@@ -9,6 +9,7 @@ import { coloresPartido } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import { escribirCifra, filasComparacion } from './lectura'
 import estilos from './Comparar.module.css'
+import { nombreCorto } from '../../estilos/nombres'
 
 /** Dos jugadores del mismo partido frente a frente, con las cifras que da el endpoint de jugador. */
 export default function Comparar() {
@@ -66,8 +67,8 @@ export default function Comparar() {
     )
 
   const filas = filasComparacion(ja.datos, jb.datos)
-  const nombreA = ja.datos.jugador
-  const nombreB = jb.datos.jugador
+  const nombreA = nombreCorto(ja.datos)
+  const nombreB = nombreCorto(jb.datos)
 
   return (
     <main className={estilos.pagina}>

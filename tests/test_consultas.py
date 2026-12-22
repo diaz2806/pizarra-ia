@@ -746,3 +746,13 @@ def test_xt_zonas_sin_rejilla_devuelve_datos_vacios(consultas):
 def test_xt_zonas_de_un_partido_inexistente_es_un_error(consultas):
     with pytest.raises(ValueError, match="No existe el partido 123"):
         consultas.xt_zonas(123)
+
+
+def test_tiros_y_red_de_pases_traen_el_apodo(consultas):
+    tiros = consultas.tiros(FINAL)["datos"]
+    assert all("apodo" in tiro for tiro in tiros)
+    nodos = consultas.red_pases(FINAL, "Spain", dorsales=True)["datos"]["nodos"]
+    assert all({"apodo", "dorsal"} <= set(nodo) for nodo in nodos)
+    # Los agentes no lo piden: sin `dorsales`, ni dorsal ni apodo.
+    sin = consultas.red_pases(FINAL, "Spain")["datos"]["nodos"]
+    assert not any("apodo" in nodo for nodo in sin)

@@ -11,6 +11,7 @@ import campo from '../Campo/Campo.module.css'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Hueco from '../Hueco/Hueco'
 import estilos from './JugadorMapa.module.css'
+import { nombreVisible } from '../../estilos/nombres'
 
 /** Nombre en la leyenda y forma en el mapa: la forma distingue sin depender del color. */
 const TIPOS: { tipo: TipoAccion; nombre: string }[] = [
@@ -43,7 +44,9 @@ export function Cabecera({
   nivel?: 1 | 2
   enlace?: string
 }) {
-  const { jugador: nombre, dorsal, seleccion, titular, minutos } = jugador
+  const { jugador: completo, dorsal, seleccion, titular, minutos } = jugador
+  // El apodo como título («Nico Williams»); el nombre completo, debajo en pequeño.
+  const nombre = nombreVisible(jugador)
   const Titulo = nivel === 1 ? 'h1' : 'h2'
   return (
     <header className={`panel ${estilos.cabecera}`}>
@@ -64,6 +67,7 @@ export function Cabecera({
       </svg>
       <div>
         <Titulo>{enlace ? <Link to={enlace}>{nombre}</Link> : nombre}</Titulo>
+        {nombre !== completo && <p className={estilos.completo}>{completo}</p>}
         <p className={estilos.subtitulo}>
           <Bandera seleccion={seleccion} />
           {nombreSeleccion(seleccion)} · {titular ? 'Titular' : 'Suplente'} · {minutos}{' '}

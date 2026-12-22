@@ -172,6 +172,7 @@ def main():
             },
         )
         guardar("xt-jugadores.json", consultas.xt_ranking(FINAL))
+        guardar("tiros.json", consultas.tiros(FINAL))
         # Sin Gold completo no hay `gold.xt_rejilla`: se carga la entrenada con la propia
         # final (como el xT del replay) para que la capa Amenaza tenga datos.
         eventos_final = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")

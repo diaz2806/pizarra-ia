@@ -6,6 +6,7 @@ import type { Jugada, Replay } from '../../replay/useReplay'
 import Bandera from '../Bandera/Bandera'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import estilos from './Marcador.module.css'
+import { nombreCorto } from '../../estilos/nombres'
 
 /** Rótulo de televisión: el resultado final y, con el replay en marcha, el del momento. */
 export default function Marcador({
@@ -34,7 +35,8 @@ export default function Marcador({
       <ul className={estilos.goleadores}>
         {goles.map((gol) => (
           <li key={gol.n}>
-            {gol.tipo === 'Own Goal For' ? 'En propia puerta' : gol.jugador} {minutoDeJuego(gol)}
+            {gol.tipo === 'Own Goal For' ? 'En propia puerta' : nombreCorto({ jugador: gol.jugador ?? '' })}{' '}
+            {minutoDeJuego(gol)}
           </li>
         ))}
       </ul>

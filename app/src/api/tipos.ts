@@ -124,6 +124,8 @@ export interface TiroDePartido {
   segundo: number
   seleccion: string
   jugador: string | null
+  /** El `player_nickname` de StatsBomb («Nico Williams»), o `null`. */
+  apodo: string | null
   /** Campo de 120 × 80 de StatsBomb; cada selección ataca hacia x = 120. */
   x: number | null
   y: number | null
