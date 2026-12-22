@@ -11,6 +11,7 @@ import Inicio from './paginas/Inicio/Inicio'
 
 // Inicio es la ruta de entrada: va en el bundle inicial. El resto se carga al navegar.
 const Camisetas = lazy(() => import('./paginas/Camisetas/Camisetas'))
+const Comparar = lazy(() => import('./paginas/Comparar/Comparar'))
 const Informe = lazy(() => import('./paginas/Informe/Informe'))
 const Jugador = lazy(() => import('./paginas/Jugador/Jugador'))
 const Partido = lazy(() => import('./paginas/Partido/Partido'))
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/partido/:id" element={<Partido />} />
           <Route path="/partido/:id/informe" element={<Informe />} />
           <Route path="/partido/:id/jugador/:jid" element={<Jugador />} />
+          <Route path="/partido/:id/comparar/:a/:b" element={<Comparar />} />
           <Route path="/seleccion/:nombre" element={<Seleccion vista="informe" />} />
           <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
           <Route path="/torneo" element={<Torneo />} />

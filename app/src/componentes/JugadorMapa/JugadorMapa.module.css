@@ -1,0 +1,85 @@
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-lg);
+}
+
+.camiseta {
+  flex: none;
+  overflow: visible;
+}
+
+.dorsal {
+  font: 700 16px var(--cond);
+  text-anchor: middle;
+}
+
+.cabecera h1,
+.cabecera h2 {
+  margin: 0;
+  font-size: var(--texto-xl);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.cabecera h2 a {
+  color: inherit;
+  /* Objetivo táctil de 44 px (skill pizarra-ui) también cuando el nombre es corto. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* La tela de la camiseta: captura.mjs mide el contraste del dorsal sobre ella. */
+.tela {
+  stroke-linejoin: round;
+}
+
+.subtitulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-sm);
+  margin: var(--espacio-xs) 0 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-md);
+}
+
+.mapa h2 {
+  margin: 0;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-sm);
+  margin-top: var(--espacio-md);
+}
+
+.filtros button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  padding: var(--espacio-xs) var(--espacio-md);
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.filtros button[aria-pressed='true'] {
+  background: var(--grada-alta);
+  border-color: var(--cal-tenue);
+  color: var(--cal);
+}
+
+@media (max-width: 768px) {
+  .cabecera h1,
+  .cabecera h2 {
+    font-size: var(--texto-lg);
+  }
+}
