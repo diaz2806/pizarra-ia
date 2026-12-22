@@ -15,6 +15,8 @@ const RUTAS = {
   informe: '/partido/3943043/informe',
   // Oyarzabal: suplente de España que marcó el gol de la victoria.
   jugador: '/partido/3943043/jugador/6685',
+  // T1004: Oyarzabal (España) frente a Kane (Inglaterra).
+  comparar: '/partido/3943043/comparar/6685/10955',
   camisetas: '/camisetas',
   seleccion: '/seleccion/Spain',
   rival: '/seleccion/Spain/rival',
@@ -216,6 +218,58 @@ async function paginaJugador(pagina, capturar) {
   if ((await marcas.count()) !== todas) throw new Error('El filtro de pases no vuelve a mostrarlos')
   await mapa.scrollIntoViewIfNeeded()
   await capturar('mapa', true)
+}
+
+// El selector «Comparar con…» de la página de jugador (T1004): abre un diálogo con los
+// jugadores agrupados por selección, sin el propio jugador; Esc lo cierra y devuelve el
+// foco al botón; elegir a uno navega a la comparación.
+async function selectorComparar(pagina, capturar) {
+  const boton = pagina.getByRole('button', { name: 'Comparar con…' })
+  await boton.click()
+  const dialogo = pagina.getByRole('dialog', { name: 'Comparar con…' })
+  await dialogo.waitFor({ timeout: 5000 })
+  const grupos = dialogo.getByRole('heading', { level: 3 })
+  await dialogo.getByRole('link').first().waitFor({ timeout: 5000 })
+  if ((await grupos.count()) !== 2) throw new Error('El selector no agrupa por las dos selecciones')
+  if (await dialogo.getByRole('link', { name: /Oyarzabal/ }).count()) {
+    throw new Error('El selector ofrece comparar al jugador consigo mismo')
+  }
+  if ((await dialogo.getByRole('link').count()) < 10) throw new Error('El selector trae pocos jugadores')
+  await capturar('selector')
+  await pagina.keyboard.press('Escape')
+  await dialogo.waitFor({ state: 'hidden', timeout: 2000 })
+  if (!(await boton.evaluate((el) => el === document.activeElement))) {
+    throw new Error('Al cerrar el selector con Esc el foco no vuelve al botón')
+  }
+  await boton.click()
+  const kane = dialogo.getByRole('link', { name: /Harry Kane/ })
+  await kane.waitFor({ timeout: 5000 })
+  await kane.click()
+  await pagina.waitForURL(/\/partido\/3943043\/comparar\/6685\/10955$/, { timeout: 5000 })
+}
+
+// La comparación: dos cabeceras, las 8 filas de cifras, y los dos mapas con su fuente, uno
+// al lado del otro (apilados en móvil).
+async function paginaComparar(pagina, capturar) {
+  await pagina.getByRole('img', { name: /^Mapa de acciones de .*Oyarzabal/ }).waitFor({ timeout: 5000 })
+  const mapas = pagina.getByRole('img', { name: /^Mapa de acciones de / })
+  if ((await mapas.count()) !== 2) throw new Error('La comparación no tiene sus dos mapas')
+  const [m1, m2] = await Promise.all([mapas.nth(0).boundingBox(), mapas.nth(1).boundingBox()])
+  const apilados = m2.y > m1.y + m1.height / 2
+  const movil = pagina.viewportSize().width <= 768
+  if (apilados !== movil) {
+    throw new Error(`Los mapas ${apilados ? 'están apilados' : 'están en columnas'} en ${pagina.viewportSize().width} px`)
+  }
+  if ((await pagina.getByRole('heading', { level: 2, name: /^Camiseta|Oyarzabal|Kane/ }).count()) < 2) {
+    throw new Error('Faltan las cabeceras de los dos jugadores')
+  }
+  if ((await pagina.getByRole('img', { name: /^Camiseta de / }).count()) !== 2) {
+    throw new Error('Faltan las camisetas')
+  }
+  const filas = pagina.getByRole('list').locator('li', { has: pagina.getByRole('img', { name: /Oyarzabal .*Harry Kane/ }) })
+  if ((await filas.count()) !== 8) throw new Error('La comparación no tiene sus 8 filas de cifras')
+  if ((await pagina.getByLabel(/^Fuente: /).count()) < 4) throw new Error('Faltan los chips de fuente')
+  await capturar('completa')
 }
 
 // El vestuario con la final ya jugada: el Analista ha explicado solo el último gol, con
@@ -976,6 +1030,18 @@ try {
       }
       if (nombre === 'jugador') {
         await paginaJugador(pagina, async (momento) => {
+          await pagina.waitForTimeout(200)
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: true })
+          await medir(`${nombre}-${momento}`)
+        })
+        await selectorComparar(pagina, async (momento) => {
+          await pagina.waitForTimeout(200)
+          await pagina.screenshot({ path: `${destino}comparar-${momento}-${pantalla}.png` })
+          await medir(`comparar-${momento}`)
+        })
+      }
+      if (nombre === 'comparar') {
+        await paginaComparar(pagina, async (momento) => {
           await pagina.waitForTimeout(200)
           await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: true })
           await medir(`${nombre}-${momento}`)
