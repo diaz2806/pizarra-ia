@@ -12,6 +12,7 @@ Uso: python scripts/precalentar.py --partido 3943043 [--alertas]
 """
 
 import argparse
+from collections import Counter
 import os
 import sys
 from pathlib import Path
@@ -27,6 +28,7 @@ from pizarra.api.respuestas import Respuestas, precalentar, propuestas  # noqa: 
 from pizarra.consultas import Consultas  # noqa: E402
 from pizarra.ingesta.gold import resultado_eventos  # noqa: E402
 from pizarra.ingesta.pipeline import leer_eventos_silver  # noqa: E402
+from pizarra.metricas.calcular import rejilla_gold  # noqa: E402
 
 CARPETA = RAIZ / "informes" / "respuestas"
 EXPLICACIONES = RAIZ / "informes" / "explicaciones"
@@ -44,14 +46,24 @@ def main(argumentos=None):
     url = os.environ.get(VARIABLE_URL)
     if not url:
         raise SystemExit(f"Define la variable de entorno {VARIABLE_URL}")
-    analista = Analista(crear_llm(), Consultas(url))
+    consultas = Consultas(url)
+    analista = Analista(crear_llm(), consultas)
     preguntas = propuestas()
     verificadas = precalentar(args.partido, analista, Respuestas(CARPETA), preguntas)
     print(f"{verificadas} de {len(preguntas)} preguntas listas para la app.")
     if args.alertas:
         base = os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
         eventos = leer_eventos_silver(base, args.partido)
-        alertas = list(_alertas(eventos.assign(resultado=resultado_eventos(eventos))))
+        # La misma rejilla de xT que usa la API en el replay: sin ella no salen las
+        # alertas `amenaza_sostenida` y el replay pediría sus explicaciones en vivo.
+        rejilla = rejilla_gold(consultas.engine)
+        if rejilla is None:
+            print("Aviso: gold.xt_rejilla está vacía; no habrá alertas de amenaza.")
+        alertas = list(
+            _alertas(eventos.assign(resultado=resultado_eventos(eventos)), rejilla)
+        )
+        tipos = Counter(alerta.tipo for alerta in alertas)
+        print("Alertas por tipo: " + ", ".join(f"{t} {n}" for t, n in sorted(tipos.items())))
         explicadas = precalentar_alertas(
             args.partido, analista, Respuestas(EXPLICACIONES), alertas
         )
