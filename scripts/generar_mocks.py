@@ -21,7 +21,7 @@ import pandas as pd  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 
 from pizarra.agentes.analista import Analista  # noqa: E402
-from pizarra.agentes.informe import generar_informe  # noqa: E402
+from pizarra.agentes.informe import datos_informe, generar_informe  # noqa: E402
 from pizarra.agentes.llm import LLMFalso  # noqa: E402
 from pizarra.agentes.observador import Observador, xt_de_eventos  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
@@ -177,7 +177,11 @@ def main():
                 "pregunta": asdict(analista.responder("¿Cómo fue el partido?", FINAL)),
             },
         )
-        guardar("informe.json", {"markdown": generar_informe(FINAL, analista, consultas)})
+        markdown = generar_informe(FINAL, analista, consultas)
+        guardar("informe.json", {"markdown": markdown})
+        # El informe por secciones (`/informe/datos`): las mismas consultas, las alertas del
+        # replay de arriba y el Markdown de ejemplo para la descarga.
+        guardar("informe-datos.json", datos_informe(FINAL, consultas, alertas, markdown))
         engine.dispose()
     print(f"Datos de ejemplo en {DESTINO.relative_to(RAIZ)}")
 

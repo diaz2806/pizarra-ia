@@ -195,6 +195,7 @@ def test_un_id_de_jugador_invalido_da_422(cliente, jugador):
         "/api/partidos/1/red-pases/Spain",
         "/api/partidos/1/replay",
         "/api/partidos/1/informe",
+        "/api/partidos/1/informe/datos",
         f"{URL}/red-pases/Narnia",
         f"{URL}/red-pases/99999999999999999999",
     ],
@@ -334,6 +335,59 @@ def test_informe_generado(cliente, tmp_path):
     [guardado] = tmp_path.iterdir()  # sin restos temporales
     assert guardado.name == f"{FINAL}.md"
     assert guardado.read_text(encoding="utf-8") == respuesta.text
+
+
+SECCIONES_INFORME = ("partido", "resumen", "momentos", "jugadores", "tramos", "texto")
+
+
+def test_informe_datos_por_secciones_con_su_fuente(cliente, consultas):
+    respuesta = cliente.get(f"{URL}/informe/datos")
+
+    assert respuesta.status_code == 200
+    cuerpo = respuesta.json()
+    assert tuple(cuerpo) == SECCIONES_INFORME
+    for nombre, seccion in cuerpo.items():
+        assert {"datos", "fuente"} <= set(seccion), nombre  # `tramos` añade su `lectura`
+        assert seccion["fuente"]["tabla"], nombre
+    # Las cifras son las de las consultas, sin recalcular.
+    assert cuerpo["resumen"] == consultas.resumen_partido(FINAL)
+    assert cuerpo["tramos"] == consultas.metricas_tramos(FINAL)
+    assert cuerpo["partido"] == consultas.partido(FINAL)
+
+
+def test_informe_datos_momentos_en_orden_y_son_las_alertas_del_replay(cliente):
+    momentos = cliente.get(f"{URL}/informe/datos").json()["momentos"]["datos"]
+    recibidos = mensajes(cliente.get(f"{URL}/replay?velocidad={api.VELOCIDAD_MAXIMA}"))
+
+    assert momentos == de(recibidos, "alerta")
+    assert any(momento["tipo"] == "gol" for momento in momentos)
+    tiempos = [(m["minuto"], m["segundo"]) for m in momentos]
+    assert tiempos == sorted(tiempos)
+
+
+def test_informe_datos_tres_jugadores_por_seleccion(cliente):
+    jugadores = cliente.get(f"{URL}/informe/datos").json()["jugadores"]["datos"]
+
+    assert len(jugadores) == 6
+    assert [j["seleccion"] for j in jugadores] == ["Spain"] * 3 + ["England"] * 3
+    for lado in (jugadores[:3], jugadores[3:]):
+        xt = [j["xt"] for j in lado]
+        assert xt == sorted(xt, reverse=True)
+
+
+def test_informe_datos_sin_informe_guardado_no_llama_al_modelo(crear, tmp_path):
+    cliente = crear(llm=LLMFalso([]))  # sin respuestas: llamarlo fallaría
+
+    cuerpo = cliente.get(f"{URL}/informe/datos").json()
+
+    assert cuerpo["texto"]["datos"] == ""
+    assert list(tmp_path.iterdir()) == []  # y no genera nada
+
+
+def test_informe_datos_con_el_markdown_guardado(cliente, tmp_path):
+    (tmp_path / f"{FINAL}.md").write_text("# Guardado\n", encoding="utf-8")
+
+    assert cliente.get(f"{URL}/informe/datos").json()["texto"]["datos"] == "# Guardado\n"
 
 
 def test_el_segundo_informe_no_llama_al_analista(crear):
@@ -507,6 +561,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/pregunta",
         "/api/partidos/{partido_id}/pregunta/flujo",
         "/api/partidos/{partido_id}/informe",
+        "/api/partidos/{partido_id}/informe/datos",
         "/api/torneo/ranking",
         "/api/torneo/goleadores",
         "/api/torneo/pregunta",

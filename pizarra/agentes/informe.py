@@ -9,6 +9,7 @@ Ni el texto del modelo ni el de los datos pueden meter enlaces, imágenes o HTML
 """
 
 import re
+from dataclasses import asdict
 
 from pizarra.agentes.limpieza import DIRECCION, ENLACE
 
@@ -71,6 +72,47 @@ def generar_informe(partido_id, analista, consultas):
         CITA,
     ]
     return "\n".join(lineas) + "\n"
+
+
+JUGADORES_POR_SELECCION = 3
+
+
+def datos_informe(partido_id, consultas, alertas, texto=""):
+    """El informe de un partido por secciones, para pintarlo (`/informe/datos`).
+
+    Cada sección es `{"datos": ..., "fuente": ...}`. Todo sale de las consultas a Gold y
+    de las alertas del Observador: no llama al modelo ni calcula ninguna cifra.
+
+    - `partido`: fecha, fase, selecciones y marcador (la cabecera).
+    - `resumen`: `resumen_partido`, las cifras clave de cada selección.
+    - `momentos`: las `alertas` del Observador, en el orden en que ocurren.
+    - `jugadores`: los 3 con más xT de cada selección (la local primero).
+    - `tramos`: `metricas_tramos`, el dominio por tramos.
+    - `texto`: el informe en Markdown (el de `informes/`), para la descarga. Vacío si
+      aún no se ha generado; su fuente es el propio informe.
+
+    Lanza `ValueError` si el partido o sus métricas no están en Gold.
+    """
+    partido = consultas.partido(partido_id)
+    resumen = consultas.resumen_partido(partido_id)
+    tramos = consultas.metricas_tramos(partido_id)
+    if not resumen["datos"] or not tramos["datos"]:
+        raise ValueError(f"Faltan las métricas del partido {partido_id} en Gold")
+    jugadores = consultas.xt_ranking(partido_id, JUGADORES_POR_SELECCION)
+    return {
+        "partido": partido,
+        "resumen": resumen,
+        "momentos": {
+            "datos": [asdict(alerta) for alerta in alertas],
+            "fuente": {"tabla": "gold.evento", "filtros": {"partido_id": partido_id}},
+        },
+        "jugadores": jugadores,
+        "tramos": tramos,
+        "texto": {
+            "datos": texto,
+            "fuente": {"tabla": "informes", "filtros": {"partido_id": partido_id}},
+        },
+    }
 
 
 def _resultado(partido):

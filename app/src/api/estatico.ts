@@ -194,6 +194,9 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     },
 
     informe: (id) => texto(`api/partidos/${id}/informe.md`),
+    async informeDatos(id) {
+      return (await traer(`${delPartido(id, '/informe/datos')}`))?.json() ?? null
+    },
     informeSeleccion: (seleccion) => texto(`${deSeleccion(seleccion, 'informe')}.md`),
     prepararRival: (seleccion) => texto(`${deSeleccion(seleccion, 'rival')}.md`),
     async estilo(seleccion) {

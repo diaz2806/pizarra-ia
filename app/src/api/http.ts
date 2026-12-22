@@ -80,6 +80,13 @@ export function clienteHttp(base: string): ClienteApi {
     preguntarDelTorneo: (pregunta, alProgreso) =>
       preguntarEnFlujo(pedir('/api/torneo/pregunta/flujo', { texto: pregunta }, true), alProgreso),
     informe: async (id) => (await pedir(`/${id}/informe`)).text(),
+    // 404 = aún no hay datos del partido: la pantalla lo enseña como vacío.
+    async informeDatos(id) {
+      const respuesta = await fetch(url(`/${id}/informe/datos`))
+      if (respuesta.status === 404) return null
+      if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+      return respuesta.json()
+    },
     // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
     informeSeleccion: async (seleccion) =>
       (await pedirSeleccion(seleccion, 'informe'))?.text() ?? '',

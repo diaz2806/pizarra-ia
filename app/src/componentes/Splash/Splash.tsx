@@ -42,7 +42,7 @@ export default function Splash() {
 
   return (
     <div
-      className={`${estilos.splash} ${saliendo ? estilos.saliendo : ''}`}
+      className={`${estilos.splash} ${saliendo ? estilos.saliendo : ''} no-imprimir`}
       role="status"
       aria-label="Cargando TacticFox"
       onClick={() => setSaliendo(true)}

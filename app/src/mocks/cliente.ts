@@ -7,6 +7,7 @@ import type {
   EventoReplay,
   FilaRanking,
   Goleador,
+  InformeDatos,
   JugadorEnPartido,
   Metricas,
   Partido,
@@ -362,5 +363,13 @@ export const clienteMock: ClienteApi = {
     // Para fotografiar el estado de carga: con esta marca el informe no llega nunca.
     if (sessionStorage.getItem(CARGA_LENTA) === 'informe') await new Promise<never>(() => {})
     return (await import('./datos/informe.json')).default.markdown
+  },
+
+  async informeDatos(id) {
+    soloLaFinal(id)
+    if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'informe') throw new Error('Fallo de prueba')
+    if (sessionStorage.getItem(CARGA_LENTA) === 'informe') await new Promise<never>(() => {})
+    const { default: datos } = await import('./datos/informe-datos.json')
+    return datos as unknown as InformeDatos
   },
 }
