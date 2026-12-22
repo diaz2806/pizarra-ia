@@ -45,6 +45,13 @@
 .desplazable {
   overflow-x: auto;
   border-radius: var(--radio-dato);
+  /* Aviso de que hay más columnas: una sombra en el borde derecho que desaparece al llegar
+     al final (la tapa la capa «local», que se desplaza con el contenido). Funcional, no
+     de adorno: en el móvil la tabla corta «xG/partido» y no se notaba que seguía. */
+  background:
+    linear-gradient(to left, var(--grada) 40%, transparent) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.5), transparent) right center / 16px 100%
+      no-repeat scroll;
 }
 
 .tabla {

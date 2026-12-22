@@ -226,7 +226,7 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
       {turnos.length === 0 && (
         <p className={estilos.vacio}>
           Aún no has preguntado nada. Elige una propuesta o escribe tu pregunta: el Analista responde con
-          datos de {ambito} y el Crítico comprueba cada cifra antes de darla por buena.
+          datos {partido ? 'del partido' : 'del torneo'} y el Crítico comprueba cada cifra antes de darla por buena.
         </p>
       )}
       <p role="status" className="solo-lectores">

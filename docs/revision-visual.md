@@ -63,10 +63,25 @@ Revisadas las capturas de mapa de tiros, página de jugador y pregunta del torne
 | --- | --- | --- | --- |
 | Abierto (baja) | Mapa de tiros: los círculos son pequeños y se amontonan junto a la portería de Inglaterra; en móvil cuesta distinguir los tiros sin gol | móvil | `partido-mapa-tiros-movil` |
 | Abierto (baja) | Página de jugador: «Volver al partido» sigue siendo un enlace subrayado, distinto del botón secundario que ya usa el informe | todos | `jugador-movil`, `jugador-mapa-movil` |
-| Abierto (baja) | Pregunta del torneo en Inicio: el texto vacío dice «datos de el torneo» (debería ser «del torneo»; se construye con `ambito` en `Pregunta.tsx`) | todos | `inicio-tableta-completa` |
+| Resuelto (22/12) | Pregunta del torneo en Inicio: el texto vacío dice «datos de el torneo» (debería ser «del torneo»; se construye con `ambito` en `Pregunta.tsx`) | todos | `inicio-tableta-completa` |
 
 Los demás puntos (tarjetas con su chip de fuente, filtros del mapa con objetivo de 44 px, colores
 de selección, propuestas del torneo) cumplen la skill.
+
+## Pasada antes del vídeo (T1203, 22/12)
+
+Hecha por Claude con todas las capturas (188) de `pre-deploy` tras el lote 12, en el orden de
+`docs/video-demo.md`.
+
+| Estado | Hallazgo | Tamaño | Cómo se ve |
+| --- | --- | --- | --- |
+| Resuelto | La cabecera ocupaba dos filas en el móvil en Partido, Informe, Jugador y Comparar («Euro 2024» + dos botones con texto). Ahora cabe en una: sin «Euro 2024» y con los botones solo de icono (el texto sigue para el lector de pantalla) | móvil | `partido-movil`, `informe-movil` |
+| Resuelto | «La Euro en datos»: en el móvil la tabla corta la columna «xG/partido» y no se nota que se puede desplazar. Sombra en el borde derecho que desaparece al llegar al final | móvil | `torneo-movil` |
+| Resuelto | «datos de el torneo» en el texto vacío de la pregunta del torneo | todos | `inicio-tableta-completa` |
+| Visto, sin cambio | Modo televisión: campo a toda la altura y controles en su franja (T1201), también a 1920 × 1080 | escritorio | `partido-tele-escritorio-fhd` |
+| Visto, sin cambio | Goleadores en una línea en el móvil (T1202) | móvil | `inicio-movil` |
+| Abierto (baja) | Las capturas `partido-momentum` y `partido-pregunta` salen con la capa «Amenaza» porque el paso anterior de `captura.mjs` la deja elegida (se recuerda por visitante). Es del guion de capturas, no de la app | escritorio | `partido-momentum-escritorio` |
+| Abierto (baja) | El radar de la selección es pequeño en escritorio frente a sus tarjetas de cifras | escritorio | `seleccion-escritorio` |
 
 ## Resultado de las comprobaciones automáticas
 
