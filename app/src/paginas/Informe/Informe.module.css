@@ -1,248 +1,343 @@
 .informe {
-  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--separacion);
+  max-width: 1100px;
   margin: 0 auto;
-  /* Excepción: 32 px de pie no está en la escala. */
-  padding: var(--espacio-xl) var(--espacio-xl) 32px;
-  font-size: var(--texto-md);
-  line-height: 1.65;
-  overflow-wrap: anywhere;
+  padding-bottom: var(--espacio-xl);
 }
 
-/* Botón secundario, con el estilo de los enlaces de la cabecera de selección. */
-.informe .volver {
+/* Volver y descargar: los controles, que no salen en papel. */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-sm) var(--espacio-md);
+}
+
+.boton {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-sm);
   min-height: 44px;
   min-width: 44px;
-  margin-bottom: var(--espacio-md);
   padding: 0 var(--espacio-md);
   background: var(--estadio);
   border: 1px solid var(--linea);
   border-radius: var(--radio-dato);
   color: var(--cal);
+  cursor: pointer;
   font-size: var(--texto-sm);
   line-height: 1.2;
   text-decoration: none;
   transition: background-color 150ms;
 }
 
-.informe .volver:hover {
+.boton:hover:not(:disabled) {
   background: var(--grada-alta);
-  text-decoration: none;
 }
 
-.informe .volver::before {
+.boton:disabled {
+  color: var(--cal-tenue);
+  cursor: progress;
+}
+
+a.boton::before {
   content: '←';
 }
 
-/* El nombre de una selección en una tabla: bandera y barra con su color, como en el marcador. */
-.seleccion {
-  display: inline-flex;
+.aviso {
+  flex-basis: 100%;
+}
+
+/* Cabecera: local · marcador · visitante, como el rótulo de televisión pero quieto. */
+.cabecera {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    'local resultado visitante'
+    'contexto contexto contexto';
+  align-items: center;
+  gap: var(--espacio-md) var(--separacion);
+}
+
+.cabecera > :nth-child(2) {
+  grid-area: local;
+}
+
+.cabecera > :nth-child(3) {
+  grid-area: resultado;
+}
+
+.cabecera > :nth-child(4) {
+  grid-area: visitante;
+  justify-self: end;
+  flex-direction: row-reverse;
+  border-left: 0;
+  border-right: 3px solid var(--color-seleccion);
+  padding: 0 var(--espacio-md) 0 0;
+  text-align: right;
+}
+
+.equipo {
+  display: flex;
   align-items: center;
   gap: var(--espacio-sm);
+  padding-left: var(--espacio-md);
+  border-left: 3px solid var(--color-seleccion);
 }
 
-.seleccion > svg {
-  width: 20px;
-  height: 14px;
+.equipo > svg {
+  flex: none;
+  width: 32px;
+  height: 22px;
 }
 
-.seleccion::after {
-  order: -1;
-  width: 3px;
-  height: 1.2em;
-  background: var(--color-seleccion);
-  border-radius: 2px;
+.sigla {
+  font: 700 var(--texto-xl) var(--cond);
+}
+
+.nombre {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  font: 700 64px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.guion {
+  color: var(--cal-tenue);
+}
+
+.contexto {
+  grid-area: contexto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-xs);
+}
+
+/* Cifras clave y jugadores, lado a lado cuando cabe. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--separacion);
+}
+
+.selecciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-md) var(--separacion);
+  margin-top: var(--espacio-md);
+}
+
+.seleccionJugadores {
+  margin: 0 0 var(--espacio-sm);
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.filas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jugador {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  padding: var(--espacio-xs) 6px;
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  text-decoration: none;
+}
+
+.jugador:hover {
+  background: var(--grada-alta);
+}
+
+.apellido {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cifra {
+  color: var(--cal-tenue);
+  font: 600 16px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Línea de tiempo vertical: el eje pasa por los iconos. */
+.linea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: var(--espacio-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linea::before {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: calc(48px + var(--espacio-md) + 15px);
+  width: 2px;
+  background: var(--linea);
   content: '';
 }
 
-.informe h1 {
-  margin: 0 0 var(--espacio-md);
-  font-size: 40px; /* Excepción: titular mayor que --texto-xl. */
-  font-weight: 700;
-  line-height: 1.15;
+.momento {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 32px minmax(0, 1fr);
+  gap: var(--espacio-md);
+  padding: var(--espacio-sm) 0;
+  break-inside: avoid;
 }
 
-.informe h2 {
-  margin: var(--espacio-xl) 0 var(--espacio-sm);
-  padding-top: var(--espacio-lg);
-  border-top: 1px solid var(--linea);
-  font-size: var(--texto-xl);
-  line-height: 1.25;
-}
-
-.informe h3 {
-  margin: var(--espacio-lg) 0 var(--espacio-sm);
-  font-size: var(--texto-lg);
-  line-height: 1.3;
-}
-
-/* Ancho de lectura: unos 70 caracteres por línea. */
-.informe p,
-.informe ul,
-.informe ol,
-.informe blockquote {
-  max-width: 70ch;
-  margin: var(--espacio-sm) 0;
-}
-
-.informe ul,
-.informe ol {
-  padding-left: var(--espacio-xl);
-}
-
-.informe li + li {
-  margin-top: var(--espacio-xs);
-}
-
-.informe blockquote {
-  padding-left: var(--espacio-lg);
-  border-left: 3px solid var(--linea);
+.minuto {
+  padding-top: 4px;
   color: var(--cal-tenue);
+  font: 600 var(--texto-lg) var(--cond);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-.informe code {
-  padding: 1px var(--espacio-xs);
-  background: var(--estadio);
-  border-radius: var(--radio-dato);
-  font-size: 0.9em;
+/* La amarilla marca el aviso del Observador; el icono dice de qué tipo es. */
+.icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--grada-alta);
+  border: 2px solid var(--amarilla);
+  border-radius: 50%;
+  color: var(--cal);
 }
 
-/* Los bloques de código largos se desplazan solos. */
-.informe pre {
-  max-width: 100%;
-  margin: var(--espacio-sm) 0;
-  padding: var(--espacio-md);
-  overflow-x: auto;
-  background: var(--estadio);
-  border-radius: var(--radio-dato);
-  font-size: var(--texto-sm);
-  line-height: 1.5;
+.texto p {
+  margin: 4px 0 0;
 }
 
-.informe pre code {
-  padding: 0;
-  background: none;
-  overflow-wrap: normal;
-}
-
-/* Subrayado: el enlace se distingue sin depender del color. */
-.informe a {
-  color: var(--amarilla);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-
-/* La cita de StatsBomb cierra el informe: su enlace tiene objetivo táctil de 44 px. */
-.informe > p:last-child a {
+.ver {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-}
-
-.informe a:hover {
-  text-decoration-style: double;
-}
-
-.informe a:focus-visible {
-  outline: var(--foco-ancho) solid var(--foco);
-  outline-offset: var(--foco-separacion);
-}
-
-.tabla {
-  max-width: 100%;
-  margin: var(--espacio-sm) 0 var(--espacio-md);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
-
-.informe table {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--texto);
+  color: var(--amarilla);
   font-size: var(--texto-sm);
-  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.informe th,
-.informe td {
-  padding: var(--espacio-sm) var(--espacio-md);
-  border-bottom: 1px solid var(--linea);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  text-align: left;
+.cita {
+  text-align: center;
 }
 
-.informe th {
-  color: var(--cal-tenue);
-  font-weight: 500;
-}
-
-.informe tbody tr:last-child td {
-  border-bottom: 0;
+@media (max-width: 1024px) {
+  .rejilla {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 768px) {
   .informe {
-    padding: var(--espacio-lg) var(--espacio-md) var(--espacio-xl);
+    gap: var(--espacio-lg);
   }
 
-  .informe h1 {
-    font-size: var(--texto-xl);
+  .resultado {
+    font-size: 40px;
+  }
+
+  .cabecera {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--espacio-md);
+  }
+
+  /* El nombre largo no cabe junto al marcador: bastan la sigla y la bandera. */
+  .nombre {
+    display: none;
+  }
+
+  .selecciones {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
+/* Impresión: fondo blanco, sin controles y a dos hojas A4. Los colores (--cal, --grada…) los
+   pasa a tinta `base.css`; aquí solo se compacta. */
 @media print {
+  .acciones,
+  .ver {
+    display: none;
+  }
+
   .informe {
     max-width: none;
+    gap: var(--espacio-md);
     padding: 0;
-    background: #fff;
-    color: #000;
-    border: 0;
-    box-shadow: none;
+    font-size: 11px;
   }
 
-  .informe a,
-  .informe h1,
-  .informe h2,
-  .informe h3,
-  .informe th,
-  .informe blockquote,
-  .volver {
-    color: #000;
-  }
-
-  .informe a[href^='http']::after {
-    content: ' (' attr(href) ')';
-    font-size: 0.85em;
-    overflow-wrap: anywhere;
-  }
-
-  .informe h2,
-  .informe h3 {
-    break-after: avoid;
-  }
-
-  .informe table,
-  .informe pre {
+  .cabecera,
+  .rejilla > *,
+  .momentum,
+  .cita {
     break-inside: avoid;
   }
 
-  .tabla {
-    overflow: visible;
-  }
-
-  .informe th,
-  .informe td {
-    white-space: normal;
+  .informe :global(.panel) {
+    padding: var(--espacio-sm) var(--espacio-md);
     border-color: #999;
+    border-radius: var(--radio-dato);
   }
 
-  .informe pre,
-  .informe code {
-    background: #eee;
-    white-space: pre-wrap;
+  .informe h2 {
+    font-size: var(--texto-md);
+    break-after: avoid;
+  }
+
+  .rejilla {
+    gap: var(--espacio-md);
+  }
+
+  .resultado {
+    font-size: 40px;
+  }
+
+  .momento {
+    padding: 2px 0;
+  }
+
+  .momento p {
+    margin: 0;
+  }
+
+  .minuto {
+    font-size: var(--texto-md);
+  }
+
+  .jugador {
+    min-height: 0;
+  }
+
+  /* Las barras y las camisetas llevan el color de su selección: que el papel lo respete. */
+  .informe,
+  .informe * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

@@ -356,6 +356,23 @@ export interface ManejadoresReplay {
   alCerrar?: (completo: boolean) => void
 }
 
+/**
+ * El informe del partido por secciones (`GET /api/partidos/{id}/informe/datos`), cada una con
+ * su fuente. Todo viene de Gold: el front no calcula nada.
+ */
+export interface InformeDatos {
+  /** La cabecera: selecciones y marcador. */
+  partido: Consulta<Partido>
+  resumen: Consulta<ResumenSeleccion[]>
+  /** Las alertas del Observador, en el orden en que ocurren. */
+  momentos: Consulta<Alerta[]>
+  /** Los 3 con más xT de cada selección (la local primero). */
+  jugadores: Consulta<XtDeJugador[]>
+  tramos: Consulta<MetricaTramo[]>
+  /** El Markdown del informe, para la descarga. Vacío si aún no se ha generado. */
+  texto: Consulta<string>
+}
+
 export interface ClienteApi {
   partidos(): Promise<Consulta<Partido[]>>
   partido(id: number): Promise<Consulta<Partido>>
@@ -381,6 +398,8 @@ export interface ClienteApi {
   ): Promise<Respuesta>
   /** Markdown. */
   informe(id: number): Promise<string>
+  /** El informe por secciones, sin Markdown que pintar. `null` si aún no hay datos. */
+  informeDatos(id: number): Promise<InformeDatos | null>
   /** Markdown del informe de selección (nombre en Gold o id). Vacío si aún no hay datos. */
   informeSeleccion(seleccion: string): Promise<string>
   /** Markdown de «Preparar rival». Vacío si aún no hay datos. */

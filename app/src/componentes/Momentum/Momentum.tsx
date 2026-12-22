@@ -28,8 +28,10 @@ export default function Momentum({
 }: {
   partido: Partido
   tramos: Consulta<MetricaTramo[]>
-  replay: Replay
+  /** Sin replay (el informe) solo se dibujan los tramos: ni alertas ni reloj. */
+  replay?: Replay
 }) {
+  const alertas = replay?.alertas ?? []
   const [colorLocal, colorVisitante] = coloresPartido(partido.local, partido.visitante)
   const nombres = [...new Set(tramos.datos.map((fila) => fila.tramo))]
   const valor = (tramo: string, seleccion: string) =>
@@ -55,10 +57,12 @@ export default function Momentum({
           <span className={estilos.punto} style={{ background: colorVisitante }} aria-hidden="true" />
           {sigla(partido.visitante)} (abajo)
         </li>
-        <li>
-          <span className={estilos.tarjeta} aria-hidden="true" />
-          Alerta: púlsala para ir a ese minuto
-        </li>
+        {replay && (
+          <li>
+            <span className={estilos.tarjeta} aria-hidden="true" />
+            Alerta: púlsala para ir a ese minuto
+          </li>
+        )}
       </ul>
 
       <svg
@@ -94,7 +98,7 @@ export default function Momentum({
         })}
 
         {/* El momento que se está viendo. */}
-        {replay.reloj && (
+        {replay?.reloj && (
           <line
             x1={avance(replay.reloj, false) * ANCHO}
             x2={avance(replay.reloj, false) * ANCHO}
@@ -107,7 +111,7 @@ export default function Momentum({
         )}
 
         {/* Una marca por alerta: al pulsarla, el replay salta a ese minuto. */}
-        {replay.alertas.map((alerta) => {
+        {alertas.map((alerta) => {
           const x = avance(alerta, false) * ANCHO
           const minuto = minutoDeJuego(alerta)
           const completa = `${minuto} · ${tituloAlerta(alerta)}`
@@ -123,11 +127,11 @@ export default function Momentum({
               role="button"
               tabIndex={0}
               aria-label={`Ir a la alerta del ${minuto}`}
-              onClick={() => replay.saltarA(alerta.t)}
+              onClick={() => replay?.saltarA(alerta.t)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()
-                  replay.saltarA(alerta.t)
+                  replay?.saltarA(alerta.t)
                 }
               }}
             >
@@ -163,7 +167,7 @@ export default function Momentum({
         })}
       </svg>
 
-      {replay.alertas.length === 0 && (
+      {replay && alertas.length === 0 && (
         <p className="sub">Aún no hay alertas. Pulsa Reproducir para empezar el partido.</p>
       )}
     </>

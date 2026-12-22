@@ -21,7 +21,7 @@ const porcentaje = (n: number) => `${entero(n)}%`
  * Barras enfrentadas con los totales del partido de `resumen_partido` (gold.evento):
  * xG, tiros, pases, acierto de pase y field tilt ya vienen calculados del backend.
  */
-export function filasCaraACara(partido: Partido, metricas: Metricas): Fila[] {
+export function filasCaraACara(partido: Partido, metricas: Pick<Metricas, 'resumen'>): Fila[] {
   const filas = metricas.resumen.datos
   const de = (seleccion: string) => filas.find((fila) => fila.seleccion === seleccion)
   // Sin fila de una selección no hay cifra, no un cero.
@@ -44,7 +44,14 @@ export function filasCaraACara(partido: Partido, metricas: Metricas): Fila[] {
   ]
 }
 
-export default function CaraACara({ partido, metricas }: { partido: Partido; metricas: Metricas }) {
+export default function CaraACara({
+  partido,
+  metricas,
+}: {
+  partido: Partido
+  /** Solo se usa `resumen`: el informe no necesita los tramos. */
+  metricas: Pick<Metricas, 'resumen'>
+}) {
   const [colorLocal, colorVisitante] = coloresPartido(partido.local, partido.visitante)
   const filas = filasCaraACara(partido, metricas)
 

@@ -553,6 +553,56 @@ async function estadosRival(pagina, base, fallos) {
   }
 }
 
+// T1102: el informe en tarjetas. Comprueba la descarga del Markdown, los enlaces al replay y la
+// vista de impresión (sin controles y en dos hojas A4 como máximo), y la fotografía.
+async function informeVisual(pagina, base, destino, fallos) {
+  await pagina.goto(base + RUTAS.informe, { waitUntil: 'networkidle' })
+  await pagina.getByRole('heading', { name: 'Momentos clave' }).waitFor({ timeout: 5000 })
+  await pagina.evaluate(() => document.fonts.ready)
+
+  const enlaces = pagina.getByRole('link', { name: /^Ver en el replay/ })
+  const total = await enlaces.count()
+  if (total === 0) fallos.push('El informe no tiene momentos con enlace al replay')
+  else {
+    const href = (await enlaces.first().getAttribute('href')) ?? ''
+    if (!/\/partido\/3943043\?minuto=\d+$/.test(href)) fallos.push(`Enlace al replay del informe: «${href}»`)
+  }
+  if ((await pagina.getByRole('group', { name: /^Jugadores de / }).count()) !== 2) {
+    fallos.push('El informe no muestra los jugadores de las dos selecciones')
+  }
+
+  try {
+    const [descarga] = await Promise.all([
+      pagina.waitForEvent('download', { timeout: 5000 }),
+      pagina.getByRole('button', { name: 'Descargar Markdown' }).click(),
+    ])
+    const ruta = await descarga.path()
+    const texto = await readFile(ruta, 'utf8')
+    if (!descarga.suggestedFilename().endsWith('.md') || !texto.startsWith('# Informe')) {
+      fallos.push(`La descarga del informe no es el Markdown: ${descarga.suggestedFilename()}`)
+    }
+  } catch (error) {
+    fallos.push(`El botón «Descargar Markdown» no descarga: ${error.message}`)
+  }
+
+  // Impresión: una hoja A4 son 794 × 1123 px a 96 ppp.
+  await pagina.setViewportSize({ width: 794, height: 1123 })
+  await pagina.emulateMedia({ media: 'print' })
+  await pagina.waitForTimeout(300)
+  await pagina.screenshot({ path: `${destino}informe-impresion-escritorio.png`, fullPage: true })
+  if (await pagina.getByRole('button', { name: 'Descargar Markdown' }).isVisible()) {
+    fallos.push('La vista de impresión del informe enseña los controles')
+  }
+  const fondo = await pagina.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  if (fondo !== 'rgb(255, 255, 255)') fallos.push(`La impresión del informe no tiene fondo blanco: ${fondo}`)
+  const pdf = await pagina.pdf({ format: 'A4', printBackground: true })
+  const hojas = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length
+  console.log(`Informe impreso: ${hojas} hojas A4`)
+  if (hojas < 1 || hojas > 2) fallos.push(`El informe impreso ocupa ${hojas} hojas A4 (máximo 2)`)
+  await pagina.emulateMedia({ media: null })
+  await pagina.setViewportSize(PANTALLAS.escritorio)
+}
+
 // Con `npm run captura -- --entero` (unos 4 minutos más) la final se reproduce además
 // entera a ×30, en tiempo real, mirando cada fotograma: sin parones ni saltos de reloj.
 async function entero(pagina) {
@@ -1120,6 +1170,11 @@ try {
           await medir(`${nombre}-${momento}`)
         })
       }
+    }
+    if (pantalla === 'escritorio') {
+      // Antes de los estados de carga y error: el de error deja un script de inicio que
+      // rompe el informe en cada navegación posterior.
+      await informeVisual(pagina, base, destino, fallos)
     }
     if (pantalla === 'escritorio') {
       // Estado de carga: con la marca, el informe de ejemplo no llega y se ve el esqueleto.
