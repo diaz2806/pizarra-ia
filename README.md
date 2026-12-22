@@ -12,7 +12,26 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 
 > Capstone Project del curso «Desarrollador 10x con IA» (IIA). En construcción.
 
-<!-- CAPTURAS: el cierre visual añadirá aquí las capturas de la app. No editar a mano. -->
+<p align="center">
+  <img src="docs/img/partido-replay.webp" alt="Replay de la final con el balón recorriendo el campo y el Vestuario de alertas" width="100%">
+  <br><em>La final, en pleno replay: el balón recorre el campo y el Vestuario recoge las alertas del Observador.</em>
+</p>
+
+| | |
+| --- | --- |
+| <img src="docs/img/partido-gol.webp" alt="El gol: la jugada dibujada en el campo y el marcador girando"><br><em>El gol: la jugada se dibuja, la red tiembla y el marcador gira.</em> | <img src="docs/img/capa-amenaza.webp" alt="Capa Amenaza: zonas desde donde una selección generó xT"><br><em>Capa «Amenaza»: desde dónde generó peligro cada selección (xT por zonas).</em> |
+| <img src="docs/img/modo-television.webp" alt="Modo televisión con el marcador y una alerta como rótulo"><br><em>Modo televisión: marcador y alertas como rótulos, para pantalla grande.</em> | <img src="docs/img/euro-en-datos.webp" alt="La Euro en datos: ranking de selecciones y goleadores"><br><em>«La Euro en datos»: las 24 selecciones y los goleadores, goles frente a xG.</em> |
+| <img src="docs/img/comparar-jugadores.webp" alt="Comparación de dos jugadores del mismo partido"><br><em>Comparar dos jugadores del mismo partido.</em> | <img src="docs/img/informe.webp" alt="Informe visual del partido"><br><em>Informe del partido: cifras clave, momentos y jugadores destacados.</em> |
+| <img src="docs/img/como-funciona.webp" alt="Página Cómo funciona con los diagramas de la arquitectura"><br><em>«Cómo funciona»: la arquitectura contada en cuatro diagramas.</em> | <img src="docs/img/inicio.webp" alt="Inicio con la final destacada y el cuadro de eliminatorias"><br><em>Inicio: la final destacada y el camino del campeón.</em> |
+
+<p align="center">
+  <img src="docs/img/movil-partido.webp" alt="Partido en el móvil" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/img/movil-inicio.webp" alt="Inicio en el móvil" width="260">
+  <br><em>En el móvil, con pestañas abajo.</em>
+</p>
+
+> Capturas con los datos de ejemplo (`npm --prefix app run captura`); se regeneran con la app.
 
 ## Qué es
 

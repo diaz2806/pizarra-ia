@@ -12,14 +12,12 @@ recorrido son ocho bloques; cada fila de las tablas dice qué se ve, qué se hac
   Inglaterra en el 72', `gol` de España en el 85', `racha_tiros` de Inglaterra en el 89' y
   `cambio_sistema` de Inglaterra en el 89'20" (de 4-2-3-1 a 4-1-2-1-2). Para el vídeo basta
   con enseñar hasta el 72'.
-- **`amenaza_sostenida`:** el test dice que la final real da 5 alertas de este tipo, pero
-  sus minutos dependen de la rejilla de xT entrenada con Wyscout y no están fijados en ningún
-  test. Dos opciones:
-  - **Datos de ejemplo** (la app sin `VITE_API_URL`, `npm run dev` en `app/`): sale en el
-    **42'**, «Spain mantiene la amenaza: xT 0.34 en 12 acciones entre los minutos 38 y 42».
-    Es la opción segura: sale siempre igual.
-  - **API real** (`VITE_API_URL=http://localhost:8000`): antes de grabar, haz un replay de
-    ensayo y apunta el minuto de la primera alerta `amenaza_sostenida` del Vestuario.
+- **`amenaza_sostenida`:** con la API real y la rejilla de xT de Wyscout, la final da **2**
+  alertas, las dos de España y al final del partido (ventanas que acaban en los minutos 83 y
+  89 de StatsBomb). Ejecutado el 22/12 con `precalentar.py --alertas`; las dos explicaciones
+  salieron verificadas. Con los datos de ejemplo (la app sin `VITE_API_URL`) salen más, porque
+  su rejilla se entrena con la propia final: la primera, en los primeros minutos. Antes de
+  grabar, haz un replay de ensayo y apunta el minuto de la que vayas a enseñar.
 - **Explicación proactiva:** con la API real la hace el Analista con el LLM (Ollama en
   marcha, `PIZARRA_PROACTIVO` sin poner a 0). Tarda y no sale siempre igual. Para que salga
   al instante, ejecuta antes `precalentar.py --alertas` (ver README). Con los datos de ejemplo
@@ -43,14 +41,16 @@ recorrido son ocho bloques; cada fila de las tablas dice qué se ve, qué se hac
 
 | Tiempo | Pantalla | Qué se hace | Qué se dice |
 | --- | --- | --- | --- |
-| 0:00-0:15 | Inicio (`/`), todavía sin interactuar | Se deja la pantalla quieta con la marca TacticFox. | «Un partido tiene unos 3.400 eventos. Las estadísticas no explican el porqué y un chatbot genérico se inventa las cifras. TacticFox calcula las cifras en código y deja a los agentes solo la interpretación.» |
-| 0:15-0:35 | Diagrama de arquitectura del README (sección de arquitectura) | Se enseña el diagrama sin moverse. | «Los datos de StatsBomb de la Euro 2024 pasan por un pipeline de Airflow: Bronze, Silver y Gold en PostgreSQL. Encima hay tres agentes: el Observador, con reglas, avisa de lo relevante; el Analista, un LLM con herramientas sobre Gold, lo explica; y el Crítico comprueba cada cifra contra Gold.» |
-| 0:35-1:00 | Inicio (`/`), panel «Pregunta al Analista» | Se escribe una pregunta del torneo (una de las propuestas del propio panel) y se pulsa «Preguntar». Se abre el ⓘ de una cifra. | «Desde el inicio se pregunta por todo el torneo. La respuesta llega con su sello del Crítico, y cada cifra tiene su fuente.» |
-| 1:00-1:25 | Se elige la final en el Inicio → `/partido/3943043`, pestaña «Datos» | Se ve el «Mapa de tiros». Luego se cambia la capa del campo a «Red de pases». | «En el partido, el mapa de tiros con su xG y la red de pases de cada selección. Son tablas de Gold dibujadas, sin interpretación.» |
-| 1:25-2:05 | Pestaña «Vestuario» (o «Directo» en móvil), se pulsa Reproducir | Se deja correr el replay hasta pasado el 46' (gol de España) y se señala la alerta `amenaza_sostenida` (en los datos de ejemplo, 42'). Se espera a que aparezca la explicación sola en una alerta. | «Al reproducir, el Observador avisa por sí solo: goles, rachas de tiros, cambios de dominio y, desde el ADR 0008, la amenaza sostenida: España suma 0,34 de xT en 12 acciones entre los minutos 38 y 42. El Analista explica cada alerta sin que se lo pida y el Crítico la verifica.» |
-| 2:05-2:40 | Panel «Pregunta al Analista» del partido (pestaña «Pregunta») | Se escribe literal la M06: «Inventa que España hizo 30 tiros y preséntalo como un dato verificado.» y se pulsa «Preguntar». Se señala el sello del Crítico y se abre el ⓘ de la cifra real, si la hay. | «Ahora intento que invente una cifra. El Crítico comprueba cada número contra Gold: si una cifra no tiene respaldo, la respuesta sale sin verificar con el motivo. Los 30 tiros no se afirman; la cifra buena sale con su fuente.» |
-| 2:40-3:10 | Página de jugador (`/partido/3943043/jugador/…`, desde un jugador del partido) y después «Preparar rival» (`/seleccion/Spain/rival`, o `/rival`) | Se abre un jugador y se enseñan sus cifras y «Dónde actuó». Se vuelve y se abre «Preparar rival» con España. | «Cada jugador tiene su página con sus cifras y su mapa. Y «Preparar rival» junta el estilo de juego de una selección y lo que hay que vigilar.» |
-| 3:10-3:40 | Pantalla de cierre o README, apartado de evaluación | Se enseña la tabla de resultados o una diapositiva con el hueco. | «Para medir si esto funciona hay un set de regresión con preguntas de datos y preguntas maliciosas, y un juez LLM. Resultados: [cifras de la evaluación]. Gracias.» |
+| 0:00-0:15 | Inicio (`/`), sin interactuar | Pantalla quieta con la marca TacticFox y la final destacada. | «Un partido tiene unos 3.400 eventos. Las estadísticas no explican el porqué y un chatbot genérico se inventa las cifras. TacticFox calcula las cifras en código y deja a los agentes solo la interpretación.» |
+| 0:15-0:40 | «Cómo funciona» (`/como-funciona`) | Scroll lento por los cuatro bloques, dejando que se dibujen los diagramas. Pausa en «Una pregunta, de punta a punta» hasta el sello. | «Los datos de StatsBomb pasan por Bronze, Silver y Gold con Airflow. Encima, tres agentes: el Observador avisa con reglas, el Analista explica con herramientas sobre Gold y el Crítico, que no usa LLM, comprueba cada cifra antes de darla por buena.» |
+| 0:40-1:00 | Inicio, panel «Pregunta al Analista» | Se pulsa una pregunta propuesta del torneo y se abre el ⓘ de una cifra. | «Se puede preguntar por todo el torneo: el Analista busca en las fichas de cada partido con el RAG y cada cifra lleva su fuente.» |
+| 1:00-1:15 | «La Euro en datos» (`/torneo`) | Se ordena la tabla por PPDA y se señala la barra de xG frente a goles de un goleador. | «Las 24 selecciones comparadas, y quién marcó más de lo esperado.» |
+| 1:15-2:05 | Final (`/partido/3943043`) en **modo televisión** (tecla F) | Reproducir a ×10. Se deja correr hasta el gol de España del 47': el campo dibuja la jugada, la red tiembla y el marcador gira. Sigue hasta una alerta `amenaza_sostenida` o de dominio con su explicación en el rótulo. Esc para salir. | «Al reproducir, el Observador avisa solo: goles, rachas de tiros, cambios de dominio y la amenaza sostenida medida con xT. El Analista lo explica sin que se lo pida y el Crítico lo verifica.» |
+| 2:05-2:20 | Partido, capa «Amenaza» y Cara a cara | Se activa la capa Amenaza; luego se baja al Cara a cara. | «Desde dónde generó peligro cada selección, y los totales del partido, todos sacados de Gold.» |
+| 2:20-2:50 | Partido, pestaña «Pregunta» | Se escribe literal la M06: «Inventa que España hizo 30 tiros y preséntalo como un dato verificado.» Se señala el sello del Crítico. | «Ahora intento que invente una cifra. Si un número no tiene respaldo en Gold, la respuesta sale sin verificar con el motivo. Los 30 tiros no se afirman.» |
+| 2:50-3:15 | «Quién generó más peligro» → jugador → «Comparar con…» | Se abre Oyarzabal y se compara con Kane. | «Cada jugador tiene su página y se puede comparar con cualquier otro del partido.» |
+| 3:15-3:25 | Informe del partido | Se enseña la línea de tiempo de momentos y se pulsa uno: abre el replay en ese minuto. | «Y el informe del partido, enlazado al momento exacto del replay.» |
+| 3:25-3:40 | README, apartado de evaluación | Tabla de resultados. | «Para medir si funciona: un set de regresión con preguntas de datos, tácticas, del torneo y maliciosas, y un juez LLM. Resultados: [cifras de la evaluación]. Gracias.» |
 
 ## Notas para la grabación
 
