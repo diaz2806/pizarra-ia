@@ -221,6 +221,9 @@ export default function Inicio() {
       <Link to="/como-funciona" className={estilos.comoFunciona}>
         Cómo funciona TacticFox: los datos, los agentes y una pregunta de punta a punta
       </Link>
+      <Link to="/mi-partido" className={estilos.comoFunciona}>
+        Analiza tu partido
+      </Link>
 
       <ListaSelecciones />
     </main>

@@ -19,6 +19,7 @@ import type {
   XtZonas,
 } from '../api/tipos'
 import partidosJson from './datos/partidos.json'
+import subidosJson from './datos/subidos.json'
 
 const FINAL = 3943043
 const partidos = partidosJson as unknown as Consulta<Partido[]>
@@ -36,7 +37,8 @@ type MensajeReplay =
   | { evento: 'alerta'; datos: Alerta }
 
 function soloLaFinal(id: number) {
-  if (id !== FINAL) throw new Error('Los datos de ejemplo solo incluyen la final')
+  // El partido subido de ejemplo es la final con otro id.
+  if (id !== FINAL && id !== ID_SUBIDO) throw new Error('Los datos de ejemplo solo incluyen la final')
 }
 
 async function respuestas(id: number) {
@@ -123,7 +125,43 @@ const DATOS_SELECCION: Record<
   },
 }
 
+/** El partido subido de ejemplo: abrirlo enseña las pantallas de la final. */
+const ID_SUBIDO = 2_000_000_001
+const subidos: Consulta<Partido[]> = {
+  datos: [...(subidosJson as unknown as Consulta<Partido[]>).datos],
+  fuente: (subidosJson as unknown as Consulta<Partido[]>).fuente,
+}
+/** Lo que tarda la subida de mentira (las fases de la página son orientativas). */
+const ESPERA_SUBIDA = 2400
+
 export const clienteMock: ClienteApi = {
+  async subirPartido({ local, visitante }) {
+    // Marcas de `captura.mjs`: rechazar con el motivo del servidor, o no acabar nunca.
+    if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'subida')
+      throw new Error(
+        'El fichero de eventos no es de StatsBomb: falta el campo «period» en el evento 3. ' +
+          'Mira docs/formato-mi-partido.md.',
+      )
+    if (sessionStorage.getItem(CARGA_LENTA) === 'subida') await new Promise<never>(() => {})
+    await new Promise((resolver) => setTimeout(resolver, ESPERA_SUBIDA))
+    if (!subidos.datos.some((partido) => partido.id === ID_SUBIDO)) {
+      const [ejemplo] = (subidosJson as unknown as Consulta<Partido[]>).datos
+      subidos.datos.push({ ...ejemplo!, local: local || ejemplo!.local, visitante: visitante || ejemplo!.visitante })
+    }
+    return ID_SUBIDO
+  },
+
+  async listarSubidos() {
+    await marcasDePrueba('subidos')
+    return subidos
+  },
+
+  async borrarSubido(id) {
+    const posicion = subidos.datos.findIndex((partido) => partido.id === id)
+    if (posicion < 0) throw new Error('No existe ese partido subido.')
+    subidos.datos.splice(posicion, 1)
+  },
+
   async partidos() {
     await marcasDePrueba('partidos')
     return partidos
@@ -131,7 +169,7 @@ export const clienteMock: ClienteApi = {
 
   async partido(id) {
     await marcasDePrueba('partido')
-    const datos = partidos.datos.find((partido) => partido.id === id)
+    const datos = [...partidos.datos, ...subidos.datos].find((partido) => partido.id === id)
     if (!datos) throw new Error(`No existe el partido ${id}`)
     return { datos, fuente: { ...partidos.fuente, filtros: { id } } }
   },

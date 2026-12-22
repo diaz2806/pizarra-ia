@@ -24,6 +24,18 @@ export interface Partido {
   goles_visitante: number
   local: string
   visitante: string
+  /** `euro2024` o `subido` (ADR 0010). */
+  origen?: 'euro2024' | 'subido'
+}
+
+/** Lo que pide el formulario de «Mi partido»: los dos ficheros de StatsBomb y los datos. */
+export interface SubidaPartido {
+  eventos: File
+  alineaciones: File
+  local: string
+  visitante: string
+  fecha: string
+  competicion: string
 }
 
 export interface MetricaPartido {
@@ -412,4 +424,13 @@ export interface ClienteApi {
   rankingTorneo(): Promise<Consulta<FilaRanking[]>>
   /** Los máximos goleadores del torneo (10), de más a menos goles. */
   goleadoresTorneo(): Promise<Consulta<Goleador[]>>
+  /**
+   * Sube un partido (ADR 0010) y devuelve su id. Si el servidor lo rechaza (422), el error
+   * lleva su motivo. En la demo estática no hay servidor y rechaza siempre.
+   */
+  subirPartido(subida: SubidaPartido): Promise<number>
+  /** Los partidos que ha subido el usuario; en la demo estática, ninguno. */
+  listarSubidos(): Promise<Consulta<Partido[]>>
+  /** Borra un partido subido. */
+  borrarSubido(id: number): Promise<void>
 }
