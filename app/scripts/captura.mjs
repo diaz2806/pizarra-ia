@@ -21,6 +21,7 @@ const RUTAS = {
   seleccion: '/seleccion/Spain',
   rival: '/seleccion/Spain/rival',
   preparar: '/rival?propia=Spain&rival=England',
+  torneo: '/torneo',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -586,6 +587,8 @@ const ESTADOS = [
   { nombre: 'campo-red', ruta: RUTAS.partido, recurso: 'red-pases', forma: 'campo', capa: 'Red de pases', pantallas: ['escritorio'] },
   { nombre: 'campo-amenaza', ruta: RUTAS.partido, recurso: 'xt-zonas', forma: 'campo', capa: 'Amenaza', pantallas: ['escritorio'] },
   { nombre: 'jugador', ruta: RUTAS.jugador, recurso: 'jugador', forma: 'campo', pantallas: ['escritorio', 'movil'] },
+  { nombre: 'torneo-ranking', ruta: RUTAS.torneo, recurso: 'torneo-ranking', forma: 'filas', datos: true, pantallas: ['escritorio', 'movil'] },
+  { nombre: 'torneo-goleadores', ruta: RUTAS.torneo, recurso: 'torneo-goleadores', forma: 'filas', datos: true, pantallas: ['escritorio'] },
 ]
 
 async function estadosConForma(navegador, base, fallos) {

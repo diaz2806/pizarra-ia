@@ -85,6 +85,8 @@ export function clienteHttp(base: string): ClienteApi {
       (await pedirSeleccion(seleccion, 'informe'))?.text() ?? '',
     prepararRival: async (seleccion) => (await pedirSeleccion(seleccion, 'rival'))?.text() ?? '',
     estilo: async (seleccion) => (await pedirSeleccion(seleccion, 'estilo'))?.json() ?? null,
+    rankingTorneo: async () => (await pedir('/api/torneo/ranking', undefined, true)).json(),
+    goleadoresTorneo: async () => (await pedir('/api/torneo/goleadores', undefined, true)).json(),
   }
 }
 

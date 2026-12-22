@@ -163,6 +163,12 @@
   margin: var(--espacio-lg) 0 0;
 }
 
+.accesos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-sm);
+}
+
 .enlace {
   display: inline-flex;
   align-items: center;

@@ -70,6 +70,8 @@ def test_cada_fichero_es_la_respuesta_del_endpoint(app, exportado):
         f"api/partidos/{FINAL}/red-pases/Spain.json",
         f"api/partidos/{FINAL}/red-pases/England.json",
         "api/selecciones/Spain/informe.md",
+        "api/torneo/ranking.json",
+        "api/torneo/goleadores.json",
     }
     assert esperados <= {f.relative_to(destino).as_posix() for f in ficheros}
     assert any((destino / f"api/partidos/{FINAL}/jugadores").glob("*.json"))

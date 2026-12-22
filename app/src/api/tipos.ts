@@ -244,6 +244,39 @@ export interface RasgosEstilo {
   pases: number | null
 }
 
+/** Una selección en todo el torneo (`GET /api/torneo/ranking`, ya calculado en Gold). */
+export interface FilaRanking {
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  /** Partidos con eventos en Gold. */
+  partidos: number
+  goles: number
+  /** `null` si aún no ha jugado (también en el resto de medias). */
+  xg_por_partido: number | null
+  tiros_por_partido: number | null
+  ppda: number | null
+  /** De 0 a 100. */
+  field_tilt: number | null
+  /** De 0 a 100. */
+  acierto_pase: number | null
+}
+
+/** Un máximo goleador del torneo (`GET /api/torneo/goleadores`). */
+export interface Goleador {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  seleccion: string
+  /** `null` si Gold no lo trae. */
+  dorsal: number | null
+  goles: number
+  /** xG de todos sus tiros, sin la tanda de penaltis. */
+  xg: number
+  tiros: number
+}
+
 export interface EventoReplay {
   /** 1 y 2, las partes; 3 y 4, la prórroga; 5, la tanda de penaltis. */
   periodo: number
@@ -354,4 +387,8 @@ export interface ClienteApi {
   prepararRival(seleccion: string): Promise<string>
   /** `null` si aún no se han calculado los estilos de juego. */
   estilo(seleccion: string): Promise<Consulta<EstiloJuego> | null>
+  /** Una fila por selección con sus cifras de todo el torneo. */
+  rankingTorneo(): Promise<Consulta<FilaRanking[]>>
+  /** Los máximos goleadores del torneo (10), de más a menos goles. */
+  goleadoresTorneo(): Promise<Consulta<Goleador[]>>
 }

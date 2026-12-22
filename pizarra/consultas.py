@@ -492,6 +492,167 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(ocasiones) > limite
         return respuesta
 
+    def ranking_torneo(self):
+        """Una fila por selección con sus cifras de todo el torneo.
+
+        Cuenta solo los partidos con eventos en Gold (`partidos`); una selección que no
+        ha jugado sale con `partidos` 0 y el resto a 0 o nulo, sin dividir por cero.
+        Las cifras son las de `resumen_partido` y `metricas_partido` de cada partido:
+
+        - `goles`: suma de goles (con los `Own Goal For`), sin la tanda de penaltis.
+        - `xg_por_partido` y `tiros_por_partido`: `xg` y `tiros` sumados entre `partidos`.
+        - `ppda`: media de la PPDA de sus partidos (sin los que no la tienen).
+        - `field_tilt`: media del field tilt de sus partidos (de 0 a 100).
+        - `acierto_pase`: % de `pases_completados` sobre `pases` en todo el torneo.
+
+        De más a menos goles; a igualdad, más xG y luego el nombre.
+        """
+        filas = {
+            fila["id"]: {
+                "seleccion_id": fila["id"],
+                "seleccion": fila["nombre"],
+                "partidos": 0,
+                "goles": 0,
+                "xg": 0.0,
+                "tiros": 0,
+                "pases": 0,
+                "pases_completados": 0,
+                "_ppda": [],
+                "_tilt": [],
+            }
+            for fila in self._filas(select(modelo.seleccion.c.id, modelo.seleccion.c.nombre))
+        }
+        ppda = {
+            (fila["partido_id"], fila["seleccion_id"]): fila["ppda"]
+            for fila in self._filas(
+                select(
+                    metricas.metrica_partido.c.partido_id,
+                    metricas.metrica_partido.c.seleccion_id,
+                    metricas.metrica_partido.c.ppda,
+                )
+            )
+        }
+        for partido in self.listar_partidos()["datos"]:
+            for resumen in self.resumen_partido(partido["id"])["datos"]:
+                fila = filas[resumen["seleccion_id"]]
+                fila["partidos"] += 1
+                for campo in ("goles", "xg", "tiros", "pases", "pases_completados"):
+                    fila[campo] += resumen[campo]
+                valor = ppda.get((partido["id"], resumen["seleccion_id"]))
+                if valor is not None:
+                    fila["_ppda"].append(valor)
+                if resumen["field_tilt"] is not None:
+                    fila["_tilt"].append(resumen["field_tilt"])
+
+        def media(valores, decimales):
+            return round(sum(valores) / len(valores), decimales) if valores else None
+
+        datos = []
+        for fila in filas.values():
+            jugados = fila["partidos"]
+            datos.append(
+                {
+                    "seleccion_id": fila["seleccion_id"],
+                    "seleccion": fila["seleccion"],
+                    "partidos": jugados,
+                    "goles": fila["goles"],
+                    "xg_por_partido": round(fila["xg"] / jugados, 2) if jugados else None,
+                    "tiros_por_partido": (
+                        round(fila["tiros"] / jugados, 1) if jugados else None
+                    ),
+                    "ppda": media(fila["_ppda"], 2),
+                    "field_tilt": media(fila["_tilt"], 1),
+                    "acierto_pase": (
+                        round(100 * fila["pases_completados"] / fila["pases"], 1)
+                        if fila["pases"]
+                        else None
+                    ),
+                    "_xg": fila["xg"],
+                }
+            )
+        datos.sort(key=lambda f: (-f["goles"], -f["_xg"], f["seleccion"]))
+        for fila in datos:
+            del fila["_xg"]
+        return _respuesta(
+            datos, modelo.evento, modelo.partido, metricas.metrica_partido
+        )
+
+    def goleadores_torneo(self, limite=10):
+        """Los máximos goleadores del torneo, con el xG de todos sus tiros.
+
+        `goles`: tiros que acaban en gol, sin la tanda de penaltis; un gol en propia
+        puerta no cuenta para quien lo mete. `xg`: suma del xG de todos sus tiros
+        (también los fallados y los penaltis), que se compara con `goles` para ver si
+        marcó más o menos de lo esperado. `dorsal` sale de las alineaciones y de los
+        cambios tácticos, y es nulo si no consta. De más a menos goles; a igualdad,
+        más xG y luego el nombre.
+        """
+        limite = max(int(limite), 0)
+        evento = modelo.evento.c
+        jugador = modelo.jugador
+        goles = func.sum(case((evento.resultado == "Goal", 1), else_=0))
+        xg = func.coalesce(func.sum(evento.xg), 0.0)
+        filas = self._filas(
+            select(
+                evento.jugador_id,
+                jugador.c.nombre.label("jugador"),
+                jugador.c.apodo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                goles.label("goles"),
+                xg.label("xg"),
+                func.count().label("tiros"),
+            )
+            .select_from(
+                modelo.evento.join(jugador, evento.jugador_id == jugador.c.id).join(
+                    modelo.seleccion, evento.seleccion_id == modelo.seleccion.c.id
+                )
+            )
+            .where(evento.tipo == "Shot", evento.periodo < TANDA_DE_PENALTIS)
+            .group_by(
+                evento.jugador_id,
+                jugador.c.nombre,
+                jugador.c.apodo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre,
+            )
+            .having(goles > 0)
+            .order_by(goles.desc(), xg.desc(), jugador.c.nombre)
+            .limit(limite)
+        )
+        ids = [fila["jugador_id"] for fila in filas]
+        dorsales = {}
+        for tabla in (modelo.cambio_tactico, modelo.alineacion):  # la alineación pisa
+            if not ids:
+                break
+            for fila in self._filas(
+                select(tabla.c.jugador_id, func.max(tabla.c.dorsal).label("dorsal"))
+                .where(tabla.c.jugador_id.in_(ids), tabla.c.dorsal.is_not(None))
+                .group_by(tabla.c.jugador_id)
+            ):
+                dorsales[fila["jugador_id"]] = fila["dorsal"]
+        datos = [
+            {
+                "jugador_id": fila["jugador_id"],
+                "jugador": fila["jugador"],
+                "apodo": fila["apodo"],
+                "seleccion_id": fila["seleccion_id"],
+                "seleccion": fila["seleccion"],
+                "dorsal": dorsales.get(fila["jugador_id"]),
+                "goles": int(fila["goles"]),
+                "xg": round(float(fila["xg"]), 2),
+                "tiros": fila["tiros"],
+            }
+            for fila in filas
+        ]
+        return _respuesta(
+            datos,
+            modelo.evento,
+            modelo.jugador,
+            modelo.alineacion,
+            limite=limite,
+        )
+
     def tiros(self, partido_id):
         """Todos los tiros del partido con su posición y xG, en orden de juego.
 
