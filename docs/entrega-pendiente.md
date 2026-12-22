@@ -24,6 +24,6 @@ Estado a 20/12/2026 sobre `pre-deploy` (96 commits por delante de `main`).
 - [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md`, si sobra tiempo.
 
 ## Entrega (28/01)
-- [ ] Capturas en el README (marca `CAPTURAS`).
+- [x] Capturas en el README (22/12, T1103).
 - [ ] Vídeo de demostración y enlace en el README.
 - [ ] Repasar el README con el estado final y las cifras de la evaluación.
