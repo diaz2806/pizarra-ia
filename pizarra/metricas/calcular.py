@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from pizarra.gold import metricas as tablas
 from pizarra.gold import modelo
-from pizarra.ingesta.gold import _filas, _insertar
+from pizarra.ingesta.gold import _filas, _insertar, transaccion
 from pizarra.metricas.dominio import dominio_por_tramos
 from pizarra.metricas.estilos import RASGOS, agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import formacion_inicial
@@ -122,7 +122,8 @@ def cargar_metricas(
 ):
     """Sustituye en Gold las métricas de un partido, todo en una transacción.
 
-    Las tablas deben existir (`crear_tablas`) y el partido estar ya en Gold.
+    Las tablas deben existir (`crear_tablas`) y el partido estar ya en Gold. `engine`
+    puede ser también una `Connection` con la transacción abierta (`transaccion`).
     """
     datos = (
         metrica_tramo,
@@ -132,7 +133,7 @@ def cargar_metricas(
         xt_jugador,
         xt_seleccion,
     )
-    with modelo.preparar_engine(engine).begin() as conexion:
+    with transaccion(engine) as conexion:
         for tabla, filas in zip(TABLAS, datos):
             conexion.execute(tabla.delete().where(tabla.c.partido_id == partido_id))
             mapa = {columna: columna for columna in _columnas(tabla)}
@@ -147,6 +148,10 @@ def rasgos_del_torneo(engine):
     completados del partido (suma de los tramos). Ordenado por `seleccion_id`.
     """
     tramo, partido = tablas.metrica_tramo.c, tablas.metrica_partido.c
+    # Solo los partidos de la Euro: los subidos (ADR 0010) no entran en los estilos.
+    de_la_euro = select(modelo.partido.c.id).where(
+        modelo.partido.c.origen == modelo.ORIGEN_EURO
+    )
     with modelo.preparar_engine(engine).connect() as conexion:
         nombres = conexion.execute(
             select(modelo.seleccion.c.id, modelo.seleccion.c.nombre)
@@ -157,7 +162,7 @@ def rasgos_del_torneo(engine):
                 partido.seleccion_id,
                 partido.ppda,
                 partido.altura_recuperacion,
-            )
+            ).where(partido.partido_id.in_(de_la_euro))
         ).fetchall()
         tramos = conexion.execute(
             select(
@@ -165,7 +170,7 @@ def rasgos_del_torneo(engine):
                 tramo.seleccion_id,
                 tramo.field_tilt,
                 tramo.pases_completados,
-            )
+            ).where(tramo.partido_id.in_(de_la_euro))
         ).fetchall()
     nombres = pd.DataFrame(nombres, columns=["seleccion_id", "seleccion"])
     por_partido = pd.DataFrame(

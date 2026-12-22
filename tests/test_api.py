@@ -548,6 +548,8 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
 
     assert cliente.get("/docs").status_code == 200
     assert set(cliente.get("/openapi.json").json()["paths"]) == {
+        "/api/mi-partido",
+        "/api/mi-partido/{partido_id}",
         "/api/partidos",
         "/api/partidos/{partido_id}",
         "/api/partidos/{partido_id}/metricas",
@@ -769,3 +771,126 @@ def test_el_explicador_no_repite_y_reintenta_si_falla():
     explicador.pedir(FINAL, alerta)  # ya está: no se repite
     assert explicador.lista(FINAL, alerta) == {"texto": "ok", "verificada": True}
     assert llamadas == [46, 46]
+
+
+# --- Mi partido: subir, listar y borrar partidos (ADR 0010) ---
+
+ID_SUBIDO = 2_000_000_000
+
+
+@pytest.fixture
+def mi_partido(datos, tmp_path):
+    """API con su propia Gold: subir y borrar escriben, y no deben tocar la de los demás."""
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    modelo.crear_tablas(engine)
+    pipeline.cargar_silver(engine, datos, FINAL)
+    pipeline.cargar_metricas_silver(engine, datos, FINAL)
+    cliente = TestClient(
+        api.crear_app(
+            consultas=Consultas(engine),
+            datos=tmp_path / "datos",
+            llm=LLMFalso(),
+            informes=tmp_path / "informes",
+            dormir=lambda segundos: None,
+            proactivo=False,
+        )
+    )
+    yield cliente
+    engine.dispose()
+
+
+def subir_final(cliente, **formulario):
+    formulario = {
+        "local": "Spain",
+        "visitante": "England",
+        "fecha": "2024-07-14",
+        "competicion": "Euro 2024 (subida)",
+        **formulario,
+    }
+    return cliente.post(
+        "/api/mi-partido",
+        data=formulario,
+        files={
+            "eventos": ("eventos.json", (FIXTURES / f"eventos_{FINAL}.json").read_bytes()),
+            "alineaciones": (
+                "alineaciones.json",
+                (FIXTURES / f"alineaciones_{FINAL}.json").read_bytes(),
+            ),
+        },
+    )
+
+
+def test_subir_un_partido_y_abrirlo_con_las_rutas_de_siempre(mi_partido):
+    respuesta = subir_final(mi_partido)
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"partido_id": ID_SUBIDO}
+    partido = mi_partido.get(f"/api/partidos/{ID_SUBIDO}").json()["datos"]
+    assert partido["origen"] == "subido" and partido["local"] == "Spain"
+    metricas = mi_partido.get(f"/api/partidos/{ID_SUBIDO}/metricas").json()
+    assert metricas["partido"]["datos"] and metricas["resumen"]["datos"]
+    recibidos = mensajes(
+        mi_partido.get(f"/api/partidos/{ID_SUBIDO}/replay?velocidad={api.VELOCIDAD_MAXIMA}")
+    )
+    assert any(a["tipo"] == "gol" for a in de(recibidos, "alerta"))
+
+
+def test_listar_y_borrar_los_subidos(mi_partido):
+    assert mi_partido.get("/api/mi-partido").json()["datos"] == []
+    subir_final(mi_partido)
+
+    subidos = mi_partido.get("/api/mi-partido").json()["datos"]
+    assert [p["id"] for p in subidos] == [ID_SUBIDO]
+    # Inicio sigue viendo solo la Euro.
+    assert [p["id"] for p in mi_partido.get("/api/partidos").json()["datos"]] == [FINAL]
+
+    assert mi_partido.delete(f"/api/mi-partido/{ID_SUBIDO}").status_code == 200
+    assert mi_partido.get("/api/mi-partido").json()["datos"] == []
+    assert mi_partido.get(f"/api/partidos/{ID_SUBIDO}").status_code == 404
+    assert mi_partido.get(f"/api/partidos/{ID_SUBIDO}/replay").status_code == 404
+
+
+def test_un_partido_de_la_euro_no_se_borra_por_la_api(mi_partido):
+    respuesta = mi_partido.delete(f"/api/mi-partido/{FINAL}")
+
+    assert respuesta.status_code == 403
+    assert "Solo se pueden borrar" in respuesta.json()["detail"]
+    assert mi_partido.get(f"/api/partidos/{FINAL}").status_code == 200
+    assert mi_partido.delete("/api/mi-partido/777").status_code == 404
+
+
+def test_subir_algo_que_no_es_de_statsbomb_da_un_422_en_espanol(mi_partido):
+    respuesta = mi_partido.post(
+        "/api/mi-partido",
+        data={"local": "A", "visitante": "B"},
+        files={
+            "eventos": ("e.json", b'{"no": "statsbomb"}'),
+            "alineaciones": ("a.json", b"[]"),
+        },
+    )
+
+    assert respuesta.status_code == 422
+    assert "se esperaba una lista de eventos" in respuesta.json()["detail"]
+    assert mi_partido.get("/api/mi-partido").json()["datos"] == []
+
+
+def test_subir_con_un_nombre_larguisimo_da_un_422(mi_partido):
+    respuesta = subir_final(mi_partido, local="x" * 81)
+
+    assert respuesta.status_code == 422
+    assert "80 caracteres" in respuesta.json()["detail"]
+
+
+def test_subir_un_fichero_demasiado_grande_da_un_422(mi_partido, monkeypatch):
+    monkeypatch.setattr(api.subida, "MAX_BYTES", 1000)
+
+    respuesta = subir_final(mi_partido)
+
+    assert respuesta.status_code == 422
+    assert "demasiado grandes" in respuesta.json()["detail"]  # lo corta el tamaño total
+
+
+def test_subir_sin_los_ficheros_da_un_422(mi_partido):
+    assert mi_partido.post("/api/mi-partido", data={"local": "A"}).status_code == 422

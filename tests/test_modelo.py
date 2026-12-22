@@ -8,6 +8,7 @@ COLUMNAS = {
     "jugador": {"id", "nombre", "apodo", "seleccion_id"},
     "partido": {
         "id", "fecha", "fase", "local_id", "visitante_id", "goles_local", "goles_visitante",
+        "origen",
     },
     "evento": {
         "id", "partido_id", "indice", "periodo", "minuto", "segundo", "tipo", "subtipo",
