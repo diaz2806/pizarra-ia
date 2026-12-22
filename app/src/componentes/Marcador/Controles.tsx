@@ -16,6 +16,8 @@ export default function Controles({ replay }: { replay: Replay }) {
       if (evento.altKey || evento.ctrlKey || evento.metaKey) return
       const foco = evento.target as HTMLElement
       if (foco.closest('input, textarea, select, [contenteditable]')) return
+      // Las flechas ya mueven pestañas y controles deslizantes: ahí no saltan el replay.
+      if (evento.key.startsWith('Arrow') && foco.closest('[role=tab], [role=slider], [role=tablist]')) return
       if (evento.key === 'ArrowLeft') saltar(-UN_MINUTO)
       else if (evento.key === 'ArrowRight') saltar(UN_MINUTO)
       // Sobre un botón o un desplegable, Espacio ya hace lo suyo.
