@@ -111,8 +111,17 @@
     padding: var(--espacio-sm) var(--espacio-lg) var(--espacio-sm) var(--espacio-md);
   }
 
+  /* El campo mide ~200 px de alto: el rótulo deja el título y el sello y quita la frase. */
+  .rotulo {
+    max-width: min(420px, 60%);
+  }
+
   .texto h2 {
-    font-size: 20px;
+    font-size: 16px;
+  }
+
+  .lectura {
+    display: none;
   }
 
   .controles {
