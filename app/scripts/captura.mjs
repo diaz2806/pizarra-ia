@@ -269,7 +269,7 @@ async function paginaComparar(pagina, capturar) {
   if ((await pagina.getByRole('img', { name: /^Camiseta de / }).count()) !== 2) {
     throw new Error('Faltan las camisetas')
   }
-  const filas = pagina.getByRole('list').locator('li', { has: pagina.getByRole('img', { name: /Oyarzabal .*Harry Kane/ }) })
+  const filas = pagina.getByRole('list').locator('li', { has: pagina.getByRole('img', { name: /Oyarzabal .*Kane/ }) })
   if ((await filas.count()) !== 8) throw new Error('La comparación no tiene sus 8 filas de cifras')
   if ((await pagina.getByLabel(/^Fuente: /).count()) < 4) throw new Error('Faltan los chips de fuente')
   await capturar('completa')

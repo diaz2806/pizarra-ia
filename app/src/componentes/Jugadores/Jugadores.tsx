@@ -7,12 +7,11 @@ import CamisetaJugador from '../Camiseta/CamisetaJugador'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Hueco from '../Hueco/Hueco'
 import estilos from './Jugadores.module.css'
+import { nombreCorto } from '../../estilos/nombres'
 
 /** El apodo si lo hay («Lamine Yamal»); si no, la última palabra del nombre. */
-export function apellido({ jugador, apodo }: Pick<XtDeJugador, 'jugador' | 'apodo'>): string {
-  if (apodo?.trim()) return apodo.trim()
-  return jugador.trim().split(/\s+/).at(-1) ?? jugador
-}
+/** El nombre corto del ranking: el de toda la app (`nombreCorto`). */
+export const apellido = (fila: Pick<XtDeJugador, 'jugador' | 'apodo'>) => nombreCorto(fila)
 
 const decimal = (n: number) =>
   n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })

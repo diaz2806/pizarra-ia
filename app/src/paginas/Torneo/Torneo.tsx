@@ -11,6 +11,7 @@ import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/seleccione
 import { useConsulta } from '../../useConsulta'
 import { invertir, ordenar, type Direccion } from './ordenar'
 import estilos from './Torneo.module.css'
+import { nombreVisible } from '../../estilos/nombres'
 
 type Clave = Exclude<keyof FilaRanking, 'seleccion_id'>
 
@@ -175,7 +176,7 @@ function Goleadores() {
       <ol className={estilos.goleadores}>
         {lista.map((g) => {
           const color = datosSeleccion(g.seleccion)?.color ?? 'var(--cal-tenue)'
-          const nombre = g.apodo ?? g.jugador
+          const nombre = nombreVisible(g)
           return (
             <li key={g.jugador_id}>
               <CamisetaJugador dorsal={g.dorsal} color={color} tamano={36} />

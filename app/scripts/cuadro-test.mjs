@@ -48,9 +48,9 @@ test('los goleadores salen por minuto y sin la tanda de penaltis', () => {
   assert.deepEqual(
     goleadores([tiro('Y', 70, true, 2), tiro('X', 20, true), tiro('Q', 46, true), tiro('Z', 30, false), tiro('P', 120, true, 5)]),
     [
-      { seleccion: 'A', jugador: 'X', minuto: 20, periodo: 1 },
-      { seleccion: 'A', jugador: 'Q', minuto: 46, periodo: 1 },
-      { seleccion: 'A', jugador: 'Y', minuto: 70, periodo: 2 },
+      { seleccion: 'A', jugador: 'X', apodo: null, minuto: 20, periodo: 1 },
+      { seleccion: 'A', jugador: 'Q', apodo: null, minuto: 46, periodo: 1 },
+      { seleccion: 'A', jugador: 'Y', apodo: null, minuto: 70, periodo: 2 },
     ],
   )
 })

@@ -657,7 +657,8 @@ class Consultas:
         """Todos los tiros del partido con su posición y xG, en orden de juego.
 
         Para el mapa de tiros. Cada tiro trae `minuto`, `segundo`, `periodo`,
-        `seleccion`, `jugador`, `x` e `y` (campo de 120×80 de StatsBomb, atacando hacia
+        `seleccion`, `jugador`, `apodo` (el `player_nickname` de StatsBomb o `None`), `x` e
+        `y` (campo de 120×80 de StatsBomb, atacando hacia
         la derecha), `xg` (`None` si StatsBomb no lo da), `resultado`, `es_gol` y
         `penalti`. Sin la tanda de penaltis. Los goles en propia puerta no son tiros y
         no salen.
@@ -671,6 +672,7 @@ class Consultas:
                 evento.periodo,
                 modelo.seleccion.c.nombre.label("seleccion"),
                 modelo.jugador.c.nombre.label("jugador"),
+                modelo.jugador.c.apodo,
                 evento.x,
                 evento.y,
                 evento.xg,
@@ -696,6 +698,7 @@ class Consultas:
                 "periodo": fila["periodo"],
                 "seleccion": fila["seleccion"],
                 "jugador": fila["jugador"],
+                "apodo": fila["apodo"],
                 "x": fila["x"],
                 "y": fila["y"],
                 "xg": round(fila["xg"], 2) if fila["xg"] is not None else None,
@@ -1277,7 +1280,7 @@ class Consultas:
     def red_pases(self, partido_id, seleccion, dorsales=False):
         """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas).
 
-        Con `dorsales`, cada nodo lleva el suyo (`None` si no fue titular). Lo pide el
+        Con `dorsales`, cada nodo lleva el suyo (`None` si no fue titular) y su `apodo`. Lo pide el
         campo de la app; los agentes no, para que el Crítico no lo tome por una cifra.
         """
         self._comprobar_partido(partido_id)
@@ -1302,7 +1305,7 @@ class Consultas:
                 titular,
                 (titular.c.partido_id == nodo.c.partido_id)
                 & (titular.c.jugador_id == nodo.c.jugador_id),
-            ).add_columns(titular.c.dorsal)
+            ).add_columns(jugador.c.apodo, titular.c.dorsal)
             tablas.append(titular)
         de = jugador.alias("de")
         a = jugador.alias("a")
