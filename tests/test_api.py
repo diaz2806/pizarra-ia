@@ -142,6 +142,27 @@ def test_tiros(cliente, consultas):
     assert cuerpo["datos"]
 
 
+def test_ranking_del_torneo(cliente, consultas):
+    cuerpo = cliente.get("/api/torneo/ranking").json()
+
+    assert cuerpo == consultas.ranking_torneo()
+    espana = next(f for f in cuerpo["datos"] if f["seleccion"] == "Spain")
+    assert (espana["partidos"], espana["goles"]) == (1, 2)
+
+
+def test_goleadores_del_torneo(cliente, consultas):
+    cuerpo = cliente.get("/api/torneo/goleadores").json()
+
+    assert cuerpo == consultas.goleadores_torneo()
+    assert len(cuerpo["datos"]) == 3  # los tres goles de la final
+    assert cliente.get("/api/torneo/goleadores?limite=2").json() == consultas.goleadores_torneo(2)
+
+
+@pytest.mark.parametrize("limite", ["0", "51", "muchos"])
+def test_limite_de_goleadores_fuera_de_rango_da_422(cliente, limite):
+    assert cliente.get(f"/api/torneo/goleadores?limite={limite}").status_code == 422
+
+
 def _autor_del_primer_gol(consultas):
     [gol, *_] = consultas.goles_y_ocasiones(FINAL)["datos"]["goles"]
     [jugador] = consultas.buscar_jugador(gol["jugador"])["datos"]
@@ -486,6 +507,8 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/pregunta",
         "/api/partidos/{partido_id}/pregunta/flujo",
         "/api/partidos/{partido_id}/informe",
+        "/api/torneo/ranking",
+        "/api/torneo/goleadores",
         "/api/torneo/pregunta",
         "/api/torneo/pregunta/flujo",
         "/api/selecciones/{seleccion}/informe",

@@ -199,6 +199,9 @@ def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
         if desconocidos:
             raise ValueError(f"No existen los partidos {desconocidos}")
 
+    exportacion.traer("/api/torneo/ranking")
+    exportacion.traer("/api/torneo/goleadores")
+
     selecciones = {}  # nombre -> id
     for partido_id in ids:
         base = f"/api/partidos/{partido_id}"

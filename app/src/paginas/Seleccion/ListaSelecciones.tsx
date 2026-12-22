@@ -23,7 +23,10 @@ export default function ListaSelecciones() {
     <section className={`panel ${estilos.lista}`} aria-label="Selecciones">
       <h2>Selecciones</h2>
       <p className="sub">Informe, estilo de juego y ficha para preparar al rival.</p>
-      <p>
+      <p className={estilos.accesos}>
+        <Link to="/torneo" className={estilos.enlace}>
+          La Euro en datos
+        </Link>
         <Link to="/rival" className={estilos.enlace}>
           Preparar rival
         </Link>

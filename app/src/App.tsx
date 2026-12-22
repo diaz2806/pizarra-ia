@@ -16,6 +16,7 @@ const Jugador = lazy(() => import('./paginas/Jugador/Jugador'))
 const Partido = lazy(() => import('./paginas/Partido/Partido'))
 const Rival = lazy(() => import('./paginas/Rival/Rival'))
 const Seleccion = lazy(() => import('./paginas/Seleccion/Seleccion'))
+const Torneo = lazy(() => import('./paginas/Torneo/Torneo'))
 
 export default function App() {
   const { pathname } = useLocation()
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/partido/:id/jugador/:jid" element={<Jugador />} />
           <Route path="/seleccion/:nombre" element={<Seleccion vista="informe" />} />
           <Route path="/seleccion/:nombre/rival" element={<Seleccion vista="rival" />} />
+          <Route path="/torneo" element={<Torneo />} />
           <Route path="/rival" element={<Rival />} />
           <Route path="/camisetas" element={<Camisetas />} />
           <Route path="*" element={<Navigate to="/" replace />} />

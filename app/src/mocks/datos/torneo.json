@@ -1,0 +1,47 @@
+{
+  "nota": "Datos de ejemplo inventados para la maqueta: no son cifras de la Euro 2024. Con la API o la demo estática, el torneo sale de Gold.",
+  "ranking": {
+    "datos": [
+      { "seleccion_id": 1, "seleccion": "Spain", "partidos": 7, "goles": 15, "xg_por_partido": 2.1, "tiros_por_partido": 16.4, "ppda": 8.4, "field_tilt": 62.1, "acierto_pase": 89.3 },
+      { "seleccion_id": 2, "seleccion": "Germany", "partidos": 5, "goles": 10, "xg_por_partido": 2.4, "tiros_por_partido": 17.2, "ppda": 9.1, "field_tilt": 60.4, "acierto_pase": 90.1 },
+      { "seleccion_id": 3, "seleccion": "England", "partidos": 7, "goles": 9, "xg_por_partido": 1.6, "tiros_por_partido": 13.1, "ppda": 10.9, "field_tilt": 54.3, "acierto_pase": 87.8 },
+      { "seleccion_id": 4, "seleccion": "Netherlands", "partidos": 6, "goles": 8, "xg_por_partido": 1.5, "tiros_por_partido": 11.8, "ppda": 11.2, "field_tilt": 51.0, "acierto_pase": 85.2 },
+      { "seleccion_id": 5, "seleccion": "Portugal", "partidos": 5, "goles": 5, "xg_por_partido": 1.9, "tiros_por_partido": 15.0, "ppda": 9.8, "field_tilt": 58.7, "acierto_pase": 88.6 },
+      { "seleccion_id": 6, "seleccion": "France", "partidos": 6, "goles": 4, "xg_por_partido": 1.2, "tiros_por_partido": 12.5, "ppda": 12.0, "field_tilt": 55.9, "acierto_pase": 88.0 },
+      { "seleccion_id": 7, "seleccion": "Switzerland", "partidos": 5, "goles": 8, "xg_por_partido": 1.3, "tiros_por_partido": 10.6, "ppda": 10.4, "field_tilt": 47.2, "acierto_pase": 86.9 },
+      { "seleccion_id": 8, "seleccion": "Turkey", "partidos": 5, "goles": 7, "xg_por_partido": 1.4, "tiros_por_partido": 12.2, "ppda": 9.3, "field_tilt": 48.5, "acierto_pase": 82.4 },
+      { "seleccion_id": 9, "seleccion": "Romania", "partidos": 4, "goles": 4, "xg_por_partido": 1.0, "tiros_por_partido": 9.0, "ppda": 12.6, "field_tilt": 44.1, "acierto_pase": 81.7 },
+      { "seleccion_id": 10, "seleccion": "Austria", "partidos": 4, "goles": 6, "xg_por_partido": 1.7, "tiros_por_partido": 14.5, "ppda": 7.6, "field_tilt": 52.8, "acierto_pase": 83.5 },
+      { "seleccion_id": 11, "seleccion": "Slovakia", "partidos": 4, "goles": 4, "xg_por_partido": 0.9, "tiros_por_partido": 9.8, "ppda": 11.7, "field_tilt": 41.6, "acierto_pase": 80.9 },
+      { "seleccion_id": 12, "seleccion": "Belgium", "partidos": 4, "goles": 3, "xg_por_partido": 1.6, "tiros_por_partido": 15.3, "ppda": 10.1, "field_tilt": 55.0, "acierto_pase": 87.1 },
+      { "seleccion_id": 13, "seleccion": "Georgia", "partidos": 4, "goles": 4, "xg_por_partido": 1.1, "tiros_por_partido": 10.3, "ppda": 13.9, "field_tilt": 38.2, "acierto_pase": 76.4 },
+      { "seleccion_id": 14, "seleccion": "Italy", "partidos": 4, "goles": 3, "xg_por_partido": 1.0, "tiros_por_partido": 10.7, "ppda": 9.9, "field_tilt": 49.3, "acierto_pase": 86.0 },
+      { "seleccion_id": 15, "seleccion": "Denmark", "partidos": 4, "goles": 2, "xg_por_partido": 1.3, "tiros_por_partido": 11.4, "ppda": 10.6, "field_tilt": 50.6, "acierto_pase": 85.7 },
+      { "seleccion_id": 16, "seleccion": "Slovenia", "partidos": 4, "goles": 2, "xg_por_partido": 0.8, "tiros_por_partido": 8.9, "ppda": 14.2, "field_tilt": 36.7, "acierto_pase": 78.8 },
+      { "seleccion_id": 17, "seleccion": "Croatia", "partidos": 3, "goles": 3, "xg_por_partido": 1.4, "tiros_por_partido": 11.0, "ppda": 11.5, "field_tilt": 53.4, "acierto_pase": 87.4 },
+      { "seleccion_id": 18, "seleccion": "Ukraine", "partidos": 3, "goles": 2, "xg_por_partido": 1.1, "tiros_por_partido": 10.9, "ppda": 12.3, "field_tilt": 45.0, "acierto_pase": 83.0 },
+      { "seleccion_id": 19, "seleccion": "Poland", "partidos": 3, "goles": 1, "xg_por_partido": 0.9, "tiros_por_partido": 9.1, "ppda": 13.1, "field_tilt": 40.3, "acierto_pase": 80.2 },
+      { "seleccion_id": 20, "seleccion": "Czech Republic", "partidos": 3, "goles": 3, "xg_por_partido": 1.2, "tiros_por_partido": 12.0, "ppda": 11.0, "field_tilt": 46.4, "acierto_pase": 82.9 },
+      { "seleccion_id": 21, "seleccion": "Hungary", "partidos": 3, "goles": 2, "xg_por_partido": 1.0, "tiros_por_partido": 11.7, "ppda": 12.8, "field_tilt": 43.5, "acierto_pase": 81.3 },
+      { "seleccion_id": 22, "seleccion": "Scotland", "partidos": 3, "goles": 1, "xg_por_partido": 0.7, "tiros_por_partido": 7.7, "ppda": 14.8, "field_tilt": 35.9, "acierto_pase": 77.5 },
+      { "seleccion_id": 23, "seleccion": "Serbia", "partidos": 3, "goles": 1, "xg_por_partido": 0.9, "tiros_por_partido": 10.0, "ppda": 13.4, "field_tilt": 42.8, "acierto_pase": 79.6 },
+      { "seleccion_id": 24, "seleccion": "Albania", "partidos": 3, "goles": 3, "xg_por_partido": 0.8, "tiros_por_partido": 8.3, "ppda": 15.2, "field_tilt": 34.1, "acierto_pase": 75.8 }
+    ],
+    "fuente": { "tabla": "gold.evento, gold.partido, gold.metrica_partido", "filtros": {} }
+  },
+  "goleadores": {
+    "datos": [
+      { "jugador_id": 1001, "jugador": "Jugador Uno", "apodo": null, "seleccion_id": 1, "seleccion": "Spain", "dorsal": 9, "goles": 4, "xg": 2.7, "tiros": 14 },
+      { "jugador_id": 1002, "jugador": "Jugador Dos", "apodo": null, "seleccion_id": 2, "seleccion": "Germany", "dorsal": 10, "goles": 3, "xg": 3.4, "tiros": 17 },
+      { "jugador_id": 1003, "jugador": "Jugador Tres", "apodo": null, "seleccion_id": 3, "seleccion": "England", "dorsal": 9, "goles": 3, "xg": 3.1, "tiros": 16 },
+      { "jugador_id": 1004, "jugador": "Jugador Cuatro", "apodo": null, "seleccion_id": 4, "seleccion": "Netherlands", "dorsal": 7, "goles": 3, "xg": 2.0, "tiros": 11 },
+      { "jugador_id": 1005, "jugador": "Jugador Cinco", "apodo": null, "seleccion_id": 7, "seleccion": "Switzerland", "dorsal": 11, "goles": 3, "xg": 1.6, "tiros": 9 },
+      { "jugador_id": 1006, "jugador": "Jugador Seis", "apodo": null, "seleccion_id": 8, "seleccion": "Turkey", "dorsal": 14, "goles": 2, "xg": 2.5, "tiros": 12 },
+      { "jugador_id": 1007, "jugador": "Jugador Siete", "apodo": null, "seleccion_id": 5, "seleccion": "Portugal", "dorsal": null, "goles": 2, "xg": 1.8, "tiros": 10 },
+      { "jugador_id": 1008, "jugador": "Jugador Ocho", "apodo": null, "seleccion_id": 10, "seleccion": "Austria", "dorsal": 20, "goles": 2, "xg": 1.1, "tiros": 8 },
+      { "jugador_id": 1009, "jugador": "Jugador Nueve", "apodo": null, "seleccion_id": 13, "seleccion": "Georgia", "dorsal": 7, "goles": 2, "xg": 0.9, "tiros": 6 },
+      { "jugador_id": 1010, "jugador": "Jugador Diez", "apodo": null, "seleccion_id": 6, "seleccion": "France", "dorsal": 10, "goles": 2, "xg": 2.2, "tiros": 13 }
+    ],
+    "fuente": { "tabla": "gold.evento, gold.jugador, gold.alineacion", "filtros": { "limite": 10 } }
+  }
+}

@@ -314,6 +314,16 @@ def crear_app(
         with _modelo_disponible():
             return explicar_alerta(partido_id, alerta)
 
+    @app.get("/api/torneo/ranking")
+    def ranking_torneo():
+        """Una fila por selección con sus cifras de todo el torneo, de más a menos goles."""
+        return gold().ranking_torneo()
+
+    @app.get("/api/torneo/goleadores")
+    def goleadores_torneo(limite: Annotated[int, Query(ge=1, le=50)] = 10):
+        """Los máximos goleadores del torneo, con el xG de sus tiros."""
+        return gold().goleadores_torneo(limite)
+
     @app.post("/api/torneo/pregunta")
     def preguntar_del_torneo(pregunta: Pregunta):
         """Respuesta del Analista a una pregunta sobre todo el torneo."""

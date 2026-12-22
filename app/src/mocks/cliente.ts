@@ -5,6 +5,8 @@ import type {
   Consulta,
   EstiloJuego,
   EventoReplay,
+  FilaRanking,
+  Goleador,
   JugadorEnPartido,
   Metricas,
   Partido,
@@ -338,6 +340,18 @@ export const clienteMock: ClienteApi = {
   async estilo(seleccion) {
     await marcasDePrueba('seleccion')
     return DATOS_SELECCION[seleccion]?.estilo ?? null
+  },
+
+  async rankingTorneo() {
+    await marcasDePrueba('torneo-ranking')
+    const { default: datos } = await import('./datos/torneo.json')
+    return datos.ranking as unknown as Consulta<FilaRanking[]>
+  },
+
+  async goleadoresTorneo() {
+    await marcasDePrueba('torneo-goleadores')
+    const { default: datos } = await import('./datos/torneo.json')
+    return datos.goleadores as unknown as Consulta<Goleador[]>
   },
 
   async informe(id) {

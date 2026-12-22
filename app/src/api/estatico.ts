@@ -199,5 +199,7 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     async estilo(seleccion) {
       return (await traer(`${deSeleccion(seleccion, 'estilo')}.json`))?.json() ?? null
     },
+    rankingTorneo: () => unaVez(api('torneo/ranking')),
+    goleadoresTorneo: () => unaVez(api('torneo/goleadores')),
   }
 }
