@@ -9,6 +9,8 @@ import Jugadores from '../../componentes/Jugadores/Jugadores'
 import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
 import MapaTiros from '../../componentes/MapaTiros/MapaTiros'
+import ModoTele from '../../componentes/ModoTele/ModoTele'
+import { useModoTele } from '../../componentes/ModoTele/useModoTele'
 import Momentum from '../../componentes/Momentum/Momentum'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
@@ -60,6 +62,7 @@ export default function Partido() {
 function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
   const [pestana, setPestana] = useState<Pestana>('Directo')
   const replay = useReplay(partido.datos.id)
+  const tele = useModoTele()
   // `?minuto=73` abre el replay en ese minuto (T903). Con HashRouter va dentro del hash.
   const minutoPedido = leerMinuto(useSearchParams()[0].get('minuto'))
   const { abrirEn } = replay
@@ -114,10 +117,13 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
     botones.current[nombre]?.focus()
   }
 
+  // Modo televisión (T1003): sustituye a la página mientras dure (así solo hay unos controles).
+  if (tele.activo) return <ModoTele partido={partido} replay={replay} alSalir={tele.salir} />
+
   return (
     <>
       <Marcador partido={partido} replay={replay} />
-      <Controles replay={replay} />
+      <Controles replay={replay} alPantallaCompleta={tele.entrar} />
 
       <main className={estilos.rejilla}>
         <section className={zona(estilos.campo!, 'Directo')} {...panelDe('campo', 'Directo')}>

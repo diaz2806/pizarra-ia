@@ -22,7 +22,16 @@ import Tiro from './Tiro'
 const CAPAS = ['Jugadas', 'Tiros', 'Red de pases', 'Amenaza'] as const
 type Capa = (typeof CAPAS)[number]
 
-export default function Campo({ partido, replay }: { partido: Partido; replay: Replay }) {
+export default function Campo({
+  partido,
+  replay,
+  tele = false,
+}: {
+  partido: Partido
+  replay: Replay
+  /** Modo televisión (T1003): el campo ocupa todo el hueco y sin selector ni leyenda. */
+  tele?: boolean
+}) {
   const { id, local, visitante } = partido
   const [capa, setCapa] = useState<Capa>('Jugadas')
   const [deRed, setDeRed] = useState(local)
@@ -69,7 +78,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
 
   return (
     <>
-      <div className={estilos.cabecera}>
+      <div className={`${estilos.cabecera} ${tele ? estilos.teleOculto : ''}`}>
         <h2>El campo</h2>
         <Opciones nombre="Capa">
           {CAPAS.map((nombre) => (
@@ -85,7 +94,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
         </Opciones>
       </div>
 
-      <div className={estilos.marco}>
+      <div className={`${estilos.marco} ${tele ? estilos.tele : ''}`}>
         <svg viewBox="0 0 120 80" role="group" aria-label={resumen}>
           <Cesped apagado={enAmenaza} />
           <text className={estilos.sentido} x={117} y={77} textAnchor="end">
@@ -132,7 +141,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
         {aviso && <p className={estilos.aviso}>{aviso}</p>}
       </div>
 
-      <div className={estilos.leyenda}>
+      <div className={`${estilos.leyenda} ${tele ? estilos.teleOculto : ''}`}>
         {enRed ? (
           <>
             <Opciones nombre="Selección de la red">
