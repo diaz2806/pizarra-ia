@@ -70,27 +70,28 @@ export default function ModoTele({
   return (
     <div className={estilos.tele} data-modo-tele>
       <Marcador partido={partido} replay={replay} tele />
-      <div className={estilos.campo}>
-        <Campo partido={partido.datos} replay={replay} tele />
-      </div>
-
-      {ultima && mostrada === idUltima && (
-        <div key={idUltima} className={estilos.rotulo} role="status">
-          <span aria-hidden="true">
-            <Camiseta agente="observador" tamano={28} />
-          </span>
-          <div className={estilos.texto}>
-            <p className={estilos.minuto}>{minutoDeJuego(ultima)} · Observador</p>
-            <h2>{tituloAlerta(ultima)}</h2>
-            {explicacion && (
-              <>
-                <p className={estilos.lectura}>{explicacion.texto}</p>
-                <Sello respuesta={explicacion} sinFuentes />
-              </>
-            )}
-          </div>
+      <div className={estilos.campo} data-tele-campo>
+        <div className={estilos.hueco}>
+          <Campo partido={partido.datos} replay={replay} tele />
+          {ultima && mostrada === idUltima && (
+            <div key={idUltima} className={estilos.rotulo} role="status">
+              <span aria-hidden="true">
+                <Camiseta agente="observador" tamano={28} />
+              </span>
+              <div className={estilos.texto}>
+                <p className={estilos.minuto}>{minutoDeJuego(ultima)} · Observador</p>
+                <h2>{tituloAlerta(ultima)}</h2>
+                {explicacion && (
+                  <>
+                    <p className={estilos.lectura}>{explicacion.texto}</p>
+                    <Sello respuesta={explicacion} sinFuentes />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       <div className={`${estilos.controles} ${controles ? '' : estilos.escondidos}`}>
         <Controles replay={replay} tele alPantallaCompleta={alSalir} />

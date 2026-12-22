@@ -3,30 +3,35 @@
   position: fixed;
   inset: 0;
   z-index: 10;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto; /* Marcador, campo, franja de controles. */
   overflow: hidden;
   background: var(--estadio);
 }
 
 /* El campo toma el hueco que queda y le da su tamaño: `Campo` usa `cqw` y `cqh` de aquí. */
 .campo {
-  display: flex;
-  flex: 1;
-  align-items: center;
+  display: grid;
+  place-items: center;
   min-height: 0;
   container-type: size;
+}
+
+/* Tiene el ancho del campo (3:2 o lo que deje la altura): el rótulo se ancla a su esquina. */
+.hueco {
+  position: relative;
+  width: min(100cqw, 150cqh);
 }
 
 /* Rótulo de la última alerta: tercio inferior, entra desde la izquierda y se retira solo. */
 .rotulo {
   position: absolute;
-  bottom: 88px; /* Excepción: sobre la barra de controles, que mide ~76 px. */
+  bottom: 0;
   left: 0;
   display: flex;
   align-items: center;
   gap: var(--espacio-lg);
-  max-width: min(720px, 88vw);
+  max-width: min(720px, 100%);
   padding: var(--espacio-md) var(--espacio-xl) var(--espacio-md) var(--espacio-lg);
   background: var(--grada);
   border-left: 6px solid var(--amarilla); /* Excepción: filete del rótulo, como el del marcador. */
@@ -68,18 +73,18 @@
   line-clamp: 1;
 }
 
-/* Los controles flotan abajo y se esconden a los 3 s sin mover el ratón. */
+/* Franja propia bajo el campo, de altura fija: al esconderse (3 s sin mover el ratón) el campo no cambia. */
 .controles {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: var(--espacio-sm) var(--espacio-lg);
-  background: linear-gradient(transparent, rgb(15 30 46 / 0.92));
+  display: flex;
+  align-items: center;
+  height: 76px;
+  padding: 0 var(--espacio-lg);
+  background: var(--estadio);
   transition: opacity 0.3s ease-out;
 }
 
 .controles > div {
+  flex: 1;
   margin: 0;
 }
 
@@ -102,7 +107,6 @@
 /* Horizontal en un móvil (844 × 390): rótulo y controles más compactos. */
 @media (max-height: 500px) {
   .rotulo {
-    bottom: 60px; /* Excepción: sobre los controles compactos de ~52 px. */
     gap: var(--espacio-md);
     padding: var(--espacio-sm) var(--espacio-lg) var(--espacio-sm) var(--espacio-md);
   }
@@ -112,6 +116,6 @@
   }
 
   .controles {
-    padding: var(--espacio-xs) var(--espacio-lg);
+    height: 52px;
   }
 }
