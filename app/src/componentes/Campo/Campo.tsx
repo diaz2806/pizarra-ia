@@ -87,7 +87,7 @@ export default function Campo({ partido, replay }: { partido: Partido; replay: R
 
       <div className={estilos.marco}>
         <svg viewBox="0 0 120 80" role="group" aria-label={resumen}>
-          <Cesped />
+          <Cesped apagado={enAmenaza} />
           <text className={estilos.sentido} x={117} y={77} textAnchor="end">
             {sigla(local)} ataca →
           </text>

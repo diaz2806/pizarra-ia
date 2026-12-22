@@ -141,18 +141,23 @@ async function replay(pagina, capturar) {
   }
   await minuto('ArrowLeft')
   // El gol (T802): se reproduce en directo y la secuencia de ~1,2 s se congela en su fotograma
-  // central. La marca para los temporizadores de la cola; `getAnimations()` pausa las
-  // animaciones CSS y les pone `currentTime` en 0,6 s (pase y tiro trazados, destello a medias).
-  await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-gol', '1'))
+  // central. La marca `cifra` deja pasar el temporizador de la cifra (0,9 s) y retiene solo el
+  // del final: el marcador ya dice 1-0 y la secuencia sigue activa. Luego `getAnimations()` pausa
+  // las animaciones CSS: la jugada a 0,6 s (pase y tiro trazados, destello a medias) y el giro
+  // del marcador a 0,25 s (la cifra a medio girar).
+  await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-gol', 'cifra'))
   await boton('Reproducir').click()
   await pagina.locator('[data-gol-activo]').waitFor({ state: 'attached', timeout: 30_000 })
+  await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'), null, {
+    timeout: 10_000,
+  })
   await boton('Pausar').click()
-  await pagina.evaluate((ms) => {
+  await pagina.evaluate(() => {
     for (const animacion of document.getAnimations()) {
       animacion.pause()
-      animacion.currentTime = ms
+      animacion.currentTime = animacion.animationName === 'giro' ? 250 : 600
     }
-  }, 600)
+  })
   await capturar('gol')
   // La secuencia sigue su curso: el marcador cambia y la cola queda libre.
   await pagina.evaluate(() => sessionStorage.removeItem('pizarra:congela-gol'))
