@@ -55,7 +55,7 @@ export function Cabecera({
         role="img"
         aria-label={dorsal === null ? `Camiseta de ${nombre}` : `Camiseta de ${nombre}, dorsal ${dorsal}`}
       >
-        <path d={SILUETA} fill={color} stroke="var(--estadio)" strokeWidth={0.8} />
+        <path className={estilos.tela} d={SILUETA} fill={color} stroke="var(--estadio)" strokeWidth={0.8} />
         {dorsal !== null && (
           <text className={estilos.dorsal} x="24" y="35" fill={textoSobre(color)}>
             {dorsal}

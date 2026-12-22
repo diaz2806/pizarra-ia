@@ -24,6 +24,15 @@
 
 .cabecera h2 a {
   color: inherit;
+  /* Objetivo táctil de 44 px (skill pizarra-ui) también cuando el nombre es corto. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* La tela de la camiseta: captura.mjs mide el contraste del dorsal sobre ella. */
+.tela {
+  stroke-linejoin: round;
 }
 
 .subtitulo {
