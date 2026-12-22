@@ -1,0 +1,218 @@
+.pagina {
+  display: grid;
+  gap: var(--separacion);
+  max-width: 960px;
+  margin: 16px auto 0;
+}
+
+.bloque {
+  display: grid;
+  gap: 12px;
+}
+
+.lienzo {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.diagrama {
+  width: 100%;
+  height: auto;
+  max-width: 960px;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+/* Cajas: entran con un fundido, una tras otra. */
+.nodo {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.nodo.dentro {
+  opacity: 1;
+}
+
+.caja {
+  fill: var(--grada-alta);
+  stroke: var(--linea);
+  stroke-width: 1.5;
+  transition: stroke 0.3s ease;
+}
+
+.activo .caja {
+  stroke: var(--amarilla);
+  stroke-width: 2.5;
+}
+
+.sello .caja {
+  stroke: var(--cesped-claro);
+  stroke-width: 2.5;
+}
+
+.titulo {
+  fill: var(--cal);
+  font: 700 18px var(--cond);
+}
+
+.linea {
+  fill: var(--cal-tenue);
+  font: 500 13px var(--texto);
+}
+
+.sello .linea {
+  fill: #7dd3a0;
+  font-weight: 700;
+}
+
+.banda {
+  fill: var(--grada);
+  stroke: var(--zorro);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.bandaTexto {
+  fill: var(--cal);
+  font: 600 14px var(--texto);
+  text-anchor: middle;
+}
+
+.hilo {
+  stroke: var(--zorro);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+
+/* Flechas: se trazan con `stroke-dashoffset` (pathLength = 1). */
+.flecha {
+  fill: none;
+  stroke: var(--cal-tenue);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.6s ease;
+}
+
+.flecha.trazada {
+  stroke-dashoffset: 0;
+}
+
+/* Los tres agentes */
+.agentes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agente {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 8px;
+  padding: 16px;
+  background: var(--grada-alta);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.dentro .agente {
+  opacity: 1;
+  transform: none;
+}
+
+.agente h3 {
+  margin: 0;
+}
+
+.agente p {
+  margin: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.agente b {
+  display: block;
+  color: var(--cal);
+}
+
+.noHace b {
+  color: var(--roja-texto);
+}
+
+/* La pregunta de punta a punta */
+.pregunta {
+  margin: 0;
+  font-size: var(--texto-lg);
+}
+
+.pregunta span {
+  display: block;
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.respuesta {
+  min-height: 3em;
+  margin: 0;
+  color: var(--cal);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.respuesta.dentro {
+  opacity: 1;
+}
+
+/* Enlaces a los ADR */
+.adr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adr a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .agentes {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Con poco movimiento todo aparece quieto y en su estado final. */
+@media (prefers-reduced-motion: reduce) {
+  .nodo,
+  .agente,
+  .respuesta,
+  .caja,
+  .flecha {
+    transition: none;
+    transition-delay: 0s !important;
+  }
+}

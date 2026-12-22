@@ -157,6 +157,20 @@
   margin-top: var(--separacion);
 }
 
+/* Enlace a «Cómo funciona», bajo la pregunta. */
+.comoFunciona {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: var(--separacion);
+  padding: 0 14px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--cal);
+  text-decoration: none;
+}
+
 /* Pregunta al Analista sobre todo el torneo: a todo el ancho, bajo los grupos. */
 .pregunta {
   margin-top: var(--separacion);
