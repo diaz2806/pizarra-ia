@@ -983,10 +983,51 @@ async function momentoEnlazado(navegador, url, etiqueta, fallos) {
 
 // Modo televisión (T1003): F lo activa (Playwright no entra en pantalla completa real: vale el
 // respaldo del viewport), el rótulo de la última alerta se ve, los controles se esconden a los 3 s
-// y vuelven al mover el ratón, y Esc sale. `partido-tele-escritorio` y `partido-tele-movil`
-// (horizontal, 844 × 390).
+// y vuelven al mover el ratón, y Esc sale. Capturas `partido-tele-escritorio-fhd` (1920 × 1080),
+// `partido-tele-escritorio` (1440 × 900) y `partido-tele-movil` (horizontal, 844 × 390). En las
+// tres, con los controles visibles y escondidos: el campo no cruza la caja de los controles, sus
+// márgenes laterales difieren 2 px como mucho, llega al alto disponible o al ancho completo, y
+// no cambia de tamaño al esconderse los controles (T1201).
 async function modoTele(navegador, base, fallos) {
-  const vistas = { escritorio: PANTALLAS.escritorio, movil: { width: 844, height: 390 } }
+  const vistas = {
+    'escritorio-fhd': { width: 1920, height: 1080 },
+    escritorio: PANTALLAS.escritorio,
+    movil: { width: 844, height: 390 },
+  }
+  // Cajas del campo, de su contenedor y de los controles, para las comprobaciones de la maqueta.
+  const cajas = (pagina) =>
+    pagina.evaluate(() => {
+      const caja = (el) => {
+        const r = el.getBoundingClientRect()
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }
+      }
+      const campo = document.querySelector('[data-modo-tele] svg[role=group]')
+      const grupo = [...document.querySelectorAll('[data-modo-tele] [role=group]')].find(
+        (el) => el.getAttribute('aria-label') === 'Replay',
+      )
+      return {
+        campo: caja(campo),
+        contenedor: caja(document.querySelector('[data-tele-campo]')),
+        controles: caja(grupo),
+        ancho: innerWidth,
+      }
+    })
+  const comprobarMaqueta = (c, donde, estado, fallos) => {
+    const cruza =
+      c.campo.left < c.controles.right &&
+      c.controles.left < c.campo.right &&
+      c.campo.top < c.controles.bottom &&
+      c.controles.top < c.campo.bottom
+    if (cruza) fallos.push(`${donde} (${estado}): la caja de los controles cruza la del campo`)
+    const izquierda = c.campo.left
+    const derecha = c.ancho - c.campo.right
+    if (Math.abs(izquierda - derecha) > 2) {
+      fallos.push(`${donde} (${estado}): márgenes laterales del campo distintos (${izquierda.toFixed(1)} y ${derecha.toFixed(1)} px)`)
+    }
+    const llegaAlto = c.campo.height >= c.contenedor.height - 2
+    const llegaAncho = c.campo.width >= c.ancho - 2
+    if (!llegaAlto && !llegaAncho) fallos.push(`${donde} (${estado}): el campo no llega al alto disponible ni al ancho completo`)
+  }
   for (const [pantalla, viewport] of Object.entries(vistas)) {
     const pagina = await navegador.newPage({ viewport })
     const donde = `tele ${pantalla}`
@@ -1021,12 +1062,22 @@ async function modoTele(navegador, base, fallos) {
       })
       if (Math.abs(medidas.ancho / medidas.alto - 1.5) > 0.02) fallos.push(`${donde}: el campo no es 3:2`)
       if (medidas.abajo > medidas.alturaVentana + 1) fallos.push(`${donde}: el campo se sale de la pantalla`)
+      const conControles = await cajas(pagina)
+      comprobarMaqueta(conControles, donde, 'controles visibles', fallos)
 
       // Los controles se esconden a los 3 s y vuelven al mover el ratón.
       const controles = tele.getByRole('group', { name: 'Replay' })
       const opacidad = () => controles.evaluate((el) => getComputedStyle(el.parentElement).opacity)
       await pagina.waitForTimeout(3600)
       if ((await opacidad()) !== '0') fallos.push(`${donde}: los controles no se esconden a los 3 s`)
+      const sinControles = await cajas(pagina)
+      comprobarMaqueta(sinControles, donde, 'controles escondidos', fallos)
+      if (
+        Math.abs(sinControles.campo.height - conControles.campo.height) > 0.5 ||
+        Math.abs(sinControles.campo.width - conControles.campo.width) > 0.5
+      ) {
+        fallos.push(`${donde}: el campo cambia de tamaño al esconderse los controles`)
+      }
       // Pasados ~6,5 s desde que entró el rótulo (la comprobación de accesibilidad ya gastó parte).
       await rotulo.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {})
       if (await rotulo.count()) fallos.push(`${donde}: el rótulo sigue pasados ~6 s`)
