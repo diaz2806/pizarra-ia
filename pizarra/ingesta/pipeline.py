@@ -47,16 +47,37 @@ def _leer_bronze(base, tipo, identificador):
     return json.loads(ruta_bronze(base, tipo, identificador).read_text(encoding="utf-8"))
 
 
-def transformar_partido(base, match_id):
-    """Bronze → Silver de un partido. Sobrescribe lo que hubiera en Silver."""
-    partidos = _leer_bronze(base, "partidos", f"{COMPETICION}_{TEMPORADA}")
-    eventos = _leer_bronze(base, "eventos", match_id)
-    tablas = (
-        partido_silver(partidos, match_id),
+def silver_de_eventos(eventos):
+    """Bronze → Silver de los eventos de un partido (el JSON de StatsBomb).
+
+    Devuelve `(eventos, alineacion, cambio_tactico)`, validados con Pandera. Es el
+    camino de la Euro y de los partidos subidos (`pizarra.ingesta.subida`).
+    """
+    return (
         eventos_silver(eventos),
         alineacion_silver(eventos),
         cambio_tactico_silver(eventos),
     )
+
+
+def calcular_y_cargar_metricas(engine, match_id, eventos, alineacion, cambio_tactico, rejilla):
+    """Calcula las métricas de un partido con su Silver y las guarda en Gold.
+
+    `engine` puede ser una `Connection` con la transacción abierta, para que la carga
+    del partido y la de sus métricas se confirmen juntas.
+    """
+    cargar_metricas(
+        engine,
+        match_id,
+        *calcular_metricas_partido(eventos, alineacion, cambio_tactico, rejilla),
+    )
+
+
+def transformar_partido(base, match_id):
+    """Bronze → Silver de un partido. Sobrescribe lo que hubiera en Silver."""
+    partidos = _leer_bronze(base, "partidos", f"{COMPETICION}_{TEMPORADA}")
+    eventos = _leer_bronze(base, "eventos", match_id)
+    tablas = (partido_silver(partidos, match_id), *silver_de_eventos(eventos))
     for tipo, tabla in zip(TABLAS_SILVER, tablas):
         ruta = _ruta_silver(base, tipo, match_id)
         ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -82,8 +103,7 @@ def cargar_metricas_silver(engine, base, match_id):
         pd.read_pickle(_ruta_silver(base, tipo, match_id))
         for tipo in ("eventos", "alineacion", "cambio_tactico")
     )
-    rejilla = rejilla_gold(engine)
-    cargar_metricas(engine, match_id, *calcular_metricas_partido(*silver, rejilla))
+    calcular_y_cargar_metricas(engine, match_id, *silver, rejilla_gold(engine))
 
 
 ORIGEN_XT = "Wyscout 2017/18, cinco grandes ligas"

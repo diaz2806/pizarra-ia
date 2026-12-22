@@ -1,8 +1,11 @@
-"""API HTTP del frontend. Solo envuelve lo que ya existe y no escribe en Gold.
+"""API HTTP del frontend. Solo envuelve lo que ya existe; lo único que escribe en Gold
+son los partidos subidos (`/api/mi-partido`, ADR 0010).
 
 Arranca con ``uvicorn pizarra.api.app:app --reload``; la documentación está en `/docs`.
 
 - ``PIZARRA_DB_URL``: base de datos con Gold (usuario de solo lectura).
+- ``PIZARRA_DB_URL_ESCRITURA``: la misma base con un usuario que pueda escribir; solo la
+  usan subir y borrar partidos. Sin ella se usa ``PIZARRA_DB_URL``.
 - ``PIZARRA_DATOS``: carpeta base de datos, con los eventos de Silver (``data``).
 - ``PIZARRA_LLM`` y compañía: el modelo (ver `pizarra.agentes.llm`).
 
@@ -28,11 +31,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi import Path as ParametroRuta
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, StringConstraints
+from sqlalchemy import create_engine
 
 from pizarra.agentes.analista import Analista
 from pizarra.agentes.informe import datos_informe, generar_informe
@@ -44,6 +48,7 @@ from pizarra.api.proactivo import Explicador, clave_alerta
 from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
 from pizarra.ingesta.gold import resultado_eventos
+from pizarra.ingesta import subida
 from pizarra.ingesta.pipeline import leer_eventos_silver
 from pizarra.metricas.calcular import rejilla_gold
 from pizarra.replay.fuente import ReplaySource
@@ -132,6 +137,15 @@ def crear_app(
             recursos["consultas"] = Consultas(url)
         return recursos["consultas"]
 
+    def motor_escritura():
+        """El engine para subir y borrar partidos subidos (los únicos que escribe la API)."""
+        url = os.environ.get("PIZARRA_DB_URL_ESCRITURA")
+        if not url:
+            return gold().engine
+        if "escritura" not in recursos:
+            recursos["escritura"] = create_engine(url)
+        return recursos["escritura"]
+
     def modelo():
         if recursos["llm"] is None:
             recursos["llm"] = crear_llm()
@@ -179,8 +193,11 @@ def crear_app(
         except ValueError:
             raise HTTPException(404, "No existe el partido") from None
 
+    def carpeta_datos():
+        return datos or os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+
     def eventos_o_404(partido_id):
-        base = datos or os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+        base = carpeta_datos()
         try:
             eventos = leer_eventos_silver(base, partido_id)
         except FileNotFoundError:
@@ -214,7 +231,7 @@ def crear_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[ORIGEN_FRONTEND],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type"],
     )
 
@@ -222,6 +239,64 @@ def crear_app(
     def listar_partidos(fase: str | None = None):
         """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…)."""
         return gold().listar_partidos(fase)
+
+    @app.post("/api/mi-partido")
+    def subir_partido(
+        eventos: UploadFile,
+        alineaciones: UploadFile,
+        peticion: Request,
+        local: Annotated[str, Form()] = "",
+        visitante: Annotated[str, Form()] = "",
+        fecha: Annotated[str, Form()] = "",
+        competicion: Annotated[str, Form()] = "",
+    ):
+        """Sube un partido de StatsBomb Open Data (ADR 0010): `events/<id>.json` y
+        `lineups/<id>.json` más los datos del formulario. Devuelve `{partido_id}`."""
+        largo = peticion.headers.get("content-length", "")
+        if largo.isdecimal() and int(largo) > 2 * subida.MAX_BYTES + 1024 * 1024:
+            raise HTTPException(422, "Los ficheros son demasiado grandes.")
+        contenidos = []
+        for fichero, nombre in ((eventos, "eventos"), (alineaciones, "alineaciones")):
+            contenido = fichero.file.read(subida.MAX_BYTES + 1)  # con tope
+            if len(contenido) > subida.MAX_BYTES:
+                raise HTTPException(
+                    422,
+                    f"El fichero de {nombre} ocupa más de {subida.MAX_BYTES // (1024 * 1024)} MB.",
+                )
+            contenidos.append(contenido)
+        metadatos = {
+            "local": local,
+            "visitante": visitante,
+            "fecha": fecha,
+            "competicion": competicion,
+        }
+        try:
+            partido_id = subida.ingerir_subido(
+                motor_escritura(), *contenidos, metadatos, base=carpeta_datos()
+            )
+        except subida.ErrorSubida as error:
+            raise HTTPException(422, str(error)) from None
+        alertas_de.cache_clear()
+        return {"partido_id": partido_id}
+
+    @app.get("/api/mi-partido")
+    def listar_subidos():
+        """Los partidos que ha subido el usuario."""
+        return gold().listar_partidos(origen="subido")
+
+    @app.delete("/api/mi-partido/{partido_id}")
+    def borrar_partido_subido(partido_id: PartidoId):
+        """Borra un partido subido. Los de la Euro no se pueden borrar."""
+        try:
+            subida.borrar_subido(motor_escritura(), partido_id, base=carpeta_datos())
+        except subida.ErrorSubida as error:
+            existe = "No existe" in str(error)
+            raise HTTPException(404 if existe else 403, str(error)) from None
+        alertas_de.cache_clear()
+        guardadas.olvidar(partido_id)
+        explicadas.olvidar(partido_id)
+        (Path(informes) / f"{partido_id}.md").unlink(missing_ok=True)
+        return {"partido_id": partido_id}
 
     @app.get("/api/partidos/{partido_id}")
     def partido(partido_id: PartidoId):

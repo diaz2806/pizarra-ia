@@ -12,10 +12,16 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    inspect,
+    text,
 )
 from sqlalchemy.engine import Engine
 
 ESQUEMA = "gold"
+
+# De dónde viene un partido (ADR 0010): la Euro 2024 del pipeline o uno subido.
+ORIGEN_EURO = "euro2024"
+ORIGEN_SUBIDO = "subido"
 
 metadata = MetaData(schema=ESQUEMA)
 
@@ -51,6 +57,7 @@ partido = Table(
     Column("visitante_id", Integer, _referencia("seleccion.id"), nullable=False),
     Column("goles_local", Integer, nullable=False),
     Column("goles_visitante", Integer, nullable=False),
+    Column("origen", String, nullable=False, default=ORIGEN_EURO, server_default=ORIGEN_EURO),
 )
 
 evento = Table(
@@ -122,6 +129,19 @@ def crear_tablas(engine: Engine) -> None:
     """Crea las tablas que falten; se puede llamar varias veces.
 
     En PostgreSQL el esquema `gold` ya debe existir (lo crea `sql/01_init.sql`).
-    No modifica las tablas que ya existen.
+    Las tablas que ya existen no se tocan, salvo para añadir `partido.origen` si falta
+    (una base anterior al ADR 0010): los partidos que ya había son de la Euro.
     """
-    metadata.create_all(preparar_engine(engine))
+    engine = preparar_engine(engine)
+    metadata.create_all(engine)
+    sqlite = engine.dialect.name == "sqlite"  # sin esquemas
+    columnas = inspect(engine).get_columns("partido", schema=None if sqlite else ESQUEMA)
+    if "origen" not in {c["name"] for c in columnas}:
+        tabla = "partido" if sqlite else f"{ESQUEMA}.partido"
+        with engine.begin() as conexion:
+            conexion.execute(
+                text(
+                    f"ALTER TABLE {tabla} ADD COLUMN origen VARCHAR "
+                    f"NOT NULL DEFAULT '{ORIGEN_EURO}'"
+                )
+            )

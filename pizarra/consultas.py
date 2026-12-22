@@ -193,17 +193,37 @@ class Consultas:
         tabla = modelo.seleccion.c
         return self._filas(select(tabla.nombre).where(tabla.id == seleccion_id))[0]["nombre"]
 
-    def listar_partidos(self, fase=None):
-        """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…)."""
+    def _selecciones_solo_subidas(self):
+        """Ids de las selecciones que solo aparecen en partidos subidos."""
+        por_origen = {modelo.ORIGEN_EURO: set(), modelo.ORIGEN_SUBIDO: set()}
+        tabla = modelo.partido.c
+        for fila in self._filas(select(tabla.origen, tabla.local_id, tabla.visitante_id)):
+            por_origen.setdefault(fila["origen"], set()).update(
+                (fila["local_id"], fila["visitante_id"])
+            )
+        return por_origen[modelo.ORIGEN_SUBIDO] - por_origen[modelo.ORIGEN_EURO]
+
+    def listar_partidos(self, fase=None, origen=modelo.ORIGEN_EURO):
+        """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…).
+
+        Por defecto solo los de la Euro 2024. `origen='subido'` da los que ha subido el
+        usuario (ADR 0010) y `'todos'`, unos y otros. Cada partido trae su `origen`.
+        """
+        if origen not in (modelo.ORIGEN_EURO, modelo.ORIGEN_SUBIDO, "todos"):
+            raise ValueError(f"`origen` no admite {origen!r}: euro2024, subido o todos")
         consulta = _consulta_partidos()
         if fase is not None:
             consulta = consulta.where(
                 func.lower(modelo.partido.c.fase) == fase.lower()
             )
+        if origen != "todos":
+            consulta = consulta.where(modelo.partido.c.origen == origen)
         datos = self._filas(consulta)
         for fila in datos:
             fila["fecha"] = fila["fecha"].isoformat()
-        return _respuesta(datos, modelo.partido, fase=fase)
+        return _respuesta(
+            datos, modelo.partido, fase=fase, origen=None if origen == modelo.ORIGEN_EURO else origen
+        )
 
     def partido(self, partido_id):
         """Fecha, fase, selecciones y marcador de un partido."""
@@ -507,6 +527,9 @@ class Consultas:
 
         De más a menos goles; a igualdad, más xG y luego el nombre.
         """
+        # Los partidos subidos (ADR 0010) no cuentan: `listar_partidos()` solo da los de
+        # la Euro y aquí no salen las selecciones que solo han jugado uno subido.
+        solo_subidas = self._selecciones_solo_subidas()
         filas = {
             fila["id"]: {
                 "seleccion_id": fila["id"],
@@ -521,6 +544,7 @@ class Consultas:
                 "_tilt": [],
             }
             for fila in self._filas(select(modelo.seleccion.c.id, modelo.seleccion.c.nombre))
+            if fila["id"] not in solo_subidas
         }
         ppda = {
             (fila["partido_id"], fila["seleccion_id"]): fila["ppda"]
@@ -608,7 +632,15 @@ class Consultas:
                     modelo.seleccion, evento.seleccion_id == modelo.seleccion.c.id
                 )
             )
-            .where(evento.tipo == "Shot", evento.periodo < TANDA_DE_PENALTIS)
+            .where(
+                evento.tipo == "Shot",
+                evento.periodo < TANDA_DE_PENALTIS,
+                evento.partido_id.in_(
+                    select(modelo.partido.c.id).where(
+                        modelo.partido.c.origen == modelo.ORIGEN_EURO
+                    )
+                ),
+            )
             .group_by(
                 evento.jugador_id,
                 jugador.c.nombre,
