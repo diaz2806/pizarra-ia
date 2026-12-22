@@ -108,6 +108,34 @@ h2 > .sub {
   }
 }
 
+/* Papel: fondo blanco y tinta negra. Los tokens oscuros se cambian aquí, una vez, y todo lo que
+   los usa (también los SVG) sale legible; los colores de las selecciones no se tocan. */
+@media print {
+  :root {
+    --estadio: #fff;
+    --focos: #fff;
+    --grada: #fff;
+    --grada-alta: #f2f2f2;
+    --linea: #bbb;
+    --cal: #000;
+    --cal-tenue: #444;
+    --amarilla: #6b5200;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .app {
+    max-width: none;
+    padding: 0;
+  }
+
+  .no-imprimir {
+    display: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

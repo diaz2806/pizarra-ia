@@ -67,6 +67,7 @@ def test_cada_fichero_es_la_respuesta_del_endpoint(app, exportado):
         f"api/partidos/{FINAL}/xt-jugadores.json",
         f"api/partidos/{FINAL}/xt-zonas.json",
         f"api/partidos/{FINAL}/informe.md",
+        f"api/partidos/{FINAL}/informe/datos.json",
         f"api/partidos/{FINAL}/red-pases/Spain.json",
         f"api/partidos/{FINAL}/red-pases/England.json",
         "api/selecciones/Spain/informe.md",
@@ -75,6 +76,27 @@ def test_cada_fichero_es_la_respuesta_del_endpoint(app, exportado):
     }
     assert esperados <= {f.relative_to(destino).as_posix() for f in ficheros}
     assert any((destino / f"api/partidos/{FINAL}/jugadores").glob("*.json"))
+
+
+def test_informe_datos_lleva_el_markdown_guardado(exportado):
+    destino, _ = exportado
+    datos = json.loads(
+        (destino / f"api/partidos/{FINAL}/informe/datos.json").read_text("utf-8")
+    )
+
+    assert datos["texto"]["datos"] == "# Informe de la final\n"
+    assert {"partido", "resumen", "momentos", "jugadores", "tramos", "texto"} <= set(datos)
+
+
+def test_informe_datos_sin_informe_generado_se_omite(app, informes, tmp_path):
+    (informes / f"{FINAL}.md").unlink()
+    destino = tmp_path / "demo"
+
+    manifiesto = estatico.exportar(app, destino, [FINAL], informes=informes)
+
+    omitidos = {o["ruta"]: o["motivo"] for o in manifiesto["omitidos"]}
+    assert omitidos[f"/api/partidos/{FINAL}/informe/datos"] == "informe sin generar"
+    assert not (destino / f"api/partidos/{FINAL}/informe/datos.json").exists()
 
 
 def test_replay_con_eventos_y_alertas(exportado):

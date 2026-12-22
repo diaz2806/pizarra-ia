@@ -168,6 +168,6 @@ export async function recorrer(pagina, base, capturar = async () => {}) {
 
   esperar(errores.length === 0, `Errores en la consola:\n${errores.join('\n')}`)
   // Lo único que puede faltar son los informes que la exportación no trae.
-  const faltan = peticiones404.filter((url) => !/\/(informe|rival|estilo)\.(md|json)$/.test(url))
+  const faltan = peticiones404.filter((url) => !/\/(informe|rival|estilo|informe\/datos)\.(md|json)$/.test(url))
   esperar(faltan.length === 0, `La demo pide ficheros que no existen:\n${faltan.join('\n')}`)
 }

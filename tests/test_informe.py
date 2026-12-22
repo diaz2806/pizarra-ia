@@ -7,8 +7,9 @@ import pytest
 from sqlalchemy import create_engine
 
 from pizarra.agentes.analista import Analista
-from pizarra.agentes.informe import generar_informe
+from pizarra.agentes.informe import datos_informe, generar_informe
 from pizarra.agentes.llm import LLMFalso, LlamadaHerramienta, RespuestaLLM
+from pizarra.agentes.observador import Alerta
 from pizarra.gold import modelo
 from tests.test_consultas import FINAL, consultas, engine  # noqa: F401  (fixtures)
 
@@ -154,6 +155,34 @@ def test_el_texto_de_los_datos_tampoco_mete_enlaces(consultas):
 def test_partido_que_no_esta_en_gold(consultas):
     with pytest.raises(ValueError, match="No existe el partido"):
         generar_informe(1, Analista(LLMFalso([]), consultas), consultas)
+
+
+def test_datos_informe_por_secciones(consultas):
+    alertas = [Alerta(46, 0, "gol", "Spain", "Gol de Spain", {"jugador": "Nico Williams"})]
+
+    datos = datos_informe(FINAL, consultas, alertas, "# Texto\n")
+
+    assert list(datos) == ["partido", "resumen", "momentos", "jugadores", "tramos", "texto"]
+    assert datos["resumen"] == consultas.resumen_partido(FINAL)
+    assert datos["tramos"] == consultas.metricas_tramos(FINAL)
+    assert datos["momentos"]["datos"] == [
+        {
+            "minuto": 46,
+            "segundo": 0,
+            "tipo": "gol",
+            "seleccion": "Spain",
+            "descripcion": "Gol de Spain",
+            "datos": {"jugador": "Nico Williams"},
+        }
+    ]
+    assert datos["texto"]["datos"] == "# Texto\n"
+    assert len(datos["jugadores"]["datos"]) == 6
+    assert all("tabla" in seccion["fuente"] for seccion in datos.values())
+
+
+def test_datos_informe_de_un_partido_sin_datos_lanza_value_error(consultas):
+    with pytest.raises(ValueError):
+        datos_informe(1, consultas, [])
 
 
 def test_el_script_escribe_el_informe(engine, tmp_path, monkeypatch):

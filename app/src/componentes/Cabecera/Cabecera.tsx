@@ -7,7 +7,7 @@ export default function Cabecera() {
   const enPartido = useLocation().pathname.startsWith('/partido/')
 
   return (
-    <header className={estilos.cabecera}>
+    <header className={`${estilos.cabecera} no-imprimir`}>
       <Link to="/" className={estilos.marca}>
         <img src={`${import.meta.env.BASE_URL}tacticfox-logo-128.png`} alt="" width="32" height="32" className={estilos.logo} />
         <span>

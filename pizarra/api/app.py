@@ -35,7 +35,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, StringConstraints
 
 from pizarra.agentes.analista import Analista
-from pizarra.agentes.informe import generar_informe
+from pizarra.agentes.informe import datos_informe, generar_informe
 from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
 from pizarra.agentes.llm import crear_llm
 from pizarra.agentes.observador import Observador
@@ -384,6 +384,22 @@ def crear_app(
                 texto = generar_informe(partido_id, analista(), gold())
             _guardar(ruta, texto)
         return PlainTextResponse(texto, media_type="text/markdown")
+
+    @app.get("/api/partidos/{partido_id}/informe/datos")
+    def informe_datos(partido_id: PartidoId):
+        """El informe por secciones y en JSON, cada una con su `fuente`.
+
+        Nunca llama al modelo: `texto` es el Markdown ya guardado en `informes/` y, si
+        aún no se ha generado, queda vacío (el informe se genera en `/informe`).
+        """
+        partido_o_404(partido_id)
+        ruta = Path(informes) / f"{partido_id}.md"
+        texto = ruta.read_text(encoding="utf-8") if ruta.is_file() else ""
+        alertas = alertas_de(partido_id)  # sin eventos, 404
+        try:
+            return datos_informe(partido_id, gold(), alertas, texto)
+        except ValueError:
+            raise HTTPException(404, "No hay datos para el informe de este partido") from None
 
     def seleccion_o_404(seleccion):
         """(id, nombre) de la selección en Gold, o 404."""

@@ -8,6 +8,8 @@ segunda implementación ni se recalcula ninguna cifra: el estático es lo que re
 Formato de lo exportado (lo lee el cliente estático de la app):
 
 - ``api/**/*.json``: el cuerpo JSON del endpoint, byte a byte.
+- ``api/partidos/<id>/informe/datos.json``: el informe por secciones (JSON). Como el
+  Markdown, solo se exporta si el informe ya está generado.
 - ``api/.../informe.md`` y ``api/selecciones/<nombre>/{informe,rival}.md``: los informes
   son Markdown, no JSON; se guardan con su contenido tal cual.
 - ``api/partidos/<id>/replay.json``: lista ordenada de ``{"evento": ..., "datos": ...}``
@@ -215,6 +217,10 @@ def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
         exportacion.traer(
             f"{base}/informe",
             markdown=True,
+            generado=exportacion.informes / f"{partido_id}.md",
+        )
+        exportacion.traer(
+            f"{base}/informe/datos",
             generado=exportacion.informes / f"{partido_id}.md",
         )
         jugadores = set()
