@@ -4,16 +4,35 @@
 
 .cuerpo {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 300px) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px) auto;
   align-items: center;
   gap: var(--separacion);
   margin-top: 8px;
 }
 
+/* Sigla y goleadores de cada selección van en su columna, a cada lado de la cifra. */
 .marcador {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
   gap: 16px;
+}
+
+.lado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.visitante {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.resultado {
+  align-self: start;
 }
 
 .equipo {
@@ -33,22 +52,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.columnas {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.columnas ul {
+.lado ul {
   margin: 0;
   padding: 0;
   color: var(--cal-tenue);
   font-size: var(--texto-md);
   list-style: none;
-}
-
-.columnas ul:last-child {
-  text-align: right;
 }
 
 .momentum {
@@ -78,7 +87,11 @@
 
 @media (max-width: 1199px) {
   .cuerpo {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .marcador {
+    grid-column: 1 / -1;
   }
 
   .dominio {
@@ -98,7 +111,11 @@
   }
 
   .marcador {
-    justify-content: center;
+    gap: 8px;
+  }
+
+  .equipo {
+    font-size: 22px;
   }
 
   .resultado {
