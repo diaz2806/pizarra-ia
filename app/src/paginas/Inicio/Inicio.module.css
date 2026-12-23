@@ -171,6 +171,10 @@
   text-decoration: none;
 }
 
+.comoFunciona + .comoFunciona {
+  margin-left: var(--espacio-md);
+}
+
 /* Pregunta al Analista sobre todo el torneo: a todo el ancho, bajo los grupos. */
 .pregunta {
   margin-top: var(--separacion);

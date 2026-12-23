@@ -88,6 +88,7 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
   }, [todas, partidoId])
   const propuestas = modoDemo ? conRespuesta : todas
   const ambito = partido ? 'el partido' : 'el torneo'
+  const deAmbito = partido ? 'del partido' : 'del torneo'
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [texto, setTexto] = useState('')
   const [error, setError] = useState('')
@@ -226,7 +227,7 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
       {turnos.length === 0 && (
         <p className={estilos.vacio}>
           Aún no has preguntado nada. Elige una propuesta o escribe tu pregunta: el Analista responde con
-          datos {partido ? 'del partido' : 'del torneo'} y el Crítico comprueba cada cifra antes de darla por buena.
+          datos {deAmbito} y el Crítico comprueba cada cifra antes de darla por buena.
         </p>
       )}
       <p role="status" className="solo-lectores">

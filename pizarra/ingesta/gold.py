@@ -8,8 +8,11 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 devuelve `pizarra.ingesta.silver`.
 """
 
+from contextlib import contextmanager
+
 import pandas as pd
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Connection
 from sqlalchemy.dialects import postgresql, sqlite
 
 from pizarra.gold import modelo
@@ -127,17 +130,45 @@ def _insertar_las_que_falten(conexion, tabla, filas):
         conexion.execute(dialecto.insert(tabla).on_conflict_do_nothing(), filas)
 
 
-def cargar_partido(engine, partido_df, eventos_df, alineacion_df, cambio_tactico_df):
+@contextmanager
+def transaccion(engine):
+    """Una transacción sobre `engine` (`Engine` o URL) o, si ya es una `Connection`
+    de `modelo.preparar_engine(...)` con la transacción abierta, esa misma: así varios
+    pasos pueden compartirla y confirmarse o deshacerse juntos."""
+    if isinstance(engine, Connection):
+        yield engine
+        return
+    propio = isinstance(engine, str)
+    if propio:
+        engine = create_engine(engine)
+    try:
+        with modelo.preparar_engine(engine).begin() as conexion:
+            yield conexion
+    finally:
+        if propio:
+            engine.dispose()
+
+
+def cargar_partido(
+    engine,
+    partido_df,
+    eventos_df,
+    alineacion_df,
+    cambio_tactico_df,
+    origen=modelo.ORIGEN_EURO,
+):
     """Sustituye en Gold las filas de un partido, todo en una transacción.
 
-    `engine` es un `Engine` o la URL de conexión. Las tablas deben existir
-    (`crear_tablas`). Si algo falla, el partido queda como estaba.
+    `engine` es un `Engine`, la URL de conexión o una `Connection` con la transacción
+    ya abierta (ver `transaccion`). Las tablas deben existir (`crear_tablas`). Si algo
+    falla, el partido queda como estaba. `origen` es `euro2024` o `subido`.
     """
     if len(partido_df) != 1:
         raise ValueError(f"partido_df debe tener una fila y tiene {len(partido_df)}")
 
     [partido] = _filas(partido_df, PARTIDO)
     partido["fecha"] = pd.to_datetime(partido["fecha"]).date()
+    partido["origen"] = origen
     partido_id = partido["id"]
 
     [local] = _filas(partido_df, {"id": "home_team_id", "nombre": "home_team"})
@@ -164,38 +195,31 @@ def cargar_partido(engine, partido_df, eventos_df, alineacion_df, cambio_tactico
         validate="many_to_one",
     )
 
-    propio = isinstance(engine, str)
-    if propio:
-        engine = create_engine(engine)
-    try:
-        with modelo.preparar_engine(engine).begin() as conexion:
-            # Primero lo que apunta a otras filas: cambio_tactico antes que evento.
-            for tabla in (modelo.cambio_tactico, modelo.alineacion, modelo.evento):
-                conexion.execute(tabla.delete().where(tabla.c.partido_id == partido_id))
-            conexion.execute(
-                modelo.partido.delete().where(modelo.partido.c.id == partido_id)
-            )
+    with transaccion(engine) as conexion:
+        # Primero lo que apunta a otras filas: cambio_tactico antes que evento.
+        for tabla in (modelo.cambio_tactico, modelo.alineacion, modelo.evento):
+            conexion.execute(tabla.delete().where(tabla.c.partido_id == partido_id))
+        conexion.execute(
+            modelo.partido.delete().where(modelo.partido.c.id == partido_id)
+        )
 
-            _insertar_las_que_falten(conexion, modelo.seleccion, selecciones)
-            _insertar_las_que_falten(
-                conexion,
-                modelo.jugador,
-                _jugadores(eventos_df, alineacion_df, cambio_tactico_df),
-            )
-            _insertar(conexion, modelo.partido, [partido])
-            _insertar(
-                conexion, modelo.evento, _filas(eventos, EVENTO, partido_id=partido_id)
-            )
-            _insertar(
-                conexion,
-                modelo.alineacion,
-                _filas(alineacion_df, ALINEACION, partido_id=partido_id),
-            )
-            _insertar(
-                conexion,
-                modelo.cambio_tactico,
-                _filas(cambios, CAMBIO_TACTICO, partido_id=partido_id),
-            )
-    finally:
-        if propio:
-            engine.dispose()
+        _insertar_las_que_falten(conexion, modelo.seleccion, selecciones)
+        _insertar_las_que_falten(
+            conexion,
+            modelo.jugador,
+            _jugadores(eventos_df, alineacion_df, cambio_tactico_df),
+        )
+        _insertar(conexion, modelo.partido, [partido])
+        _insertar(
+            conexion, modelo.evento, _filas(eventos, EVENTO, partido_id=partido_id)
+        )
+        _insertar(
+            conexion,
+            modelo.alineacion,
+            _filas(alineacion_df, ALINEACION, partido_id=partido_id),
+        )
+        _insertar(
+            conexion,
+            modelo.cambio_tactico,
+            _filas(cambios, CAMBIO_TACTICO, partido_id=partido_id),
+        )

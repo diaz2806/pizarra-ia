@@ -63,10 +63,35 @@ Revisadas las capturas de mapa de tiros, página de jugador y pregunta del torne
 | --- | --- | --- | --- |
 | Abierto (baja) | Mapa de tiros: los círculos son pequeños y se amontonan junto a la portería de Inglaterra; en móvil cuesta distinguir los tiros sin gol | móvil | `partido-mapa-tiros-movil` |
 | Abierto (baja) | Página de jugador: «Volver al partido» sigue siendo un enlace subrayado, distinto del botón secundario que ya usa el informe | todos | `jugador-movil`, `jugador-mapa-movil` |
+| Resuelto (T1203) | Pregunta del torneo en Inicio: el texto vacío decía «datos de el torneo». Ahora dice «del torneo» (y «del partido» en la pantalla de partido); `Pregunta.tsx` | todos | `inicio-escritorio-completa` |
+
 | Resuelto (22/12) | Pregunta del torneo en Inicio: el texto vacío dice «datos de el torneo» (debería ser «del torneo»; se construye con `ambito` en `Pregunta.tsx`) | todos | `inicio-tableta-completa` |
 
 Los demás puntos (tarjetas con su chip de fuente, filtros del mapa con objetivo de 44 px, colores
 de selección, propuestas del torneo) cumplen la skill.
+
+## Pasada visual del lote 12 (T1203, 22/12/2026)
+
+Revisadas las capturas de `npm run captura` en las tres medidas (escritorio 1440 × 900, la tele a
+1920 × 1080 y móvil), por el orden de `docs/video-demo.md`. Las capturas están en `app/capturas/`
+(no se versionan; se regeneran con `npm run captura`). `captura.mjs` termina sin fallos
+(controles, márgenes y alto del campo de la tele incluidos).
+
+| Estado | Pantalla (orden del vídeo) | Hallazgo | Tamaño | Prioridad | Captura |
+| --- | --- | --- | --- | --- | --- |
+| Resuelto | Cómo funciona (0:15) | «Pregunta del chat» era una etiqueta en mayúsculas espaciadas, que la skill prohíbe. Ahora va en minúsculas y a 14 px | todos | alta | `como-funciona-escritorio-completa` |
+| Resuelto | Inicio, panel Pregunta (0:40) | «datos de el torneo» (ver arriba) | todos | alta | `inicio-escritorio-completa` |
+| Resuelto | Modo televisión (1:15) | En horizontal móvil el rótulo de la alerta tapaba un tercio del campo. Ahora quita la frase del Analista, deja título y sello, y mide como mucho el 60 % del ancho | móvil 844 × 390 | alta | `partido-tele-movil` |
+| Resuelto | Partido, Pregunta (2:20) | «datos de el partido» (misma causa) | todos | alta | `partido-pregunta-movil` |
+| Abierto | Modo televisión (1:15) | En móvil el rótulo aún cubre la parte baja del campo (título en dos líneas); solo se evita acortando el título, que viene de los datos | móvil | baja | `partido-tele-movil` |
+| Abierto | Partido, escritorio (2:05) | Los controles del replay quedan centrados y más estrechos que la rejilla, sin alinear con el campo; arreglarlo cambia la estructura de la página | escritorio | baja | `partido-escritorio-completa` |
+| Abierto | Jugador y Comparar (2:50) | «Volver al partido» sigue siendo un enlace subrayado (ver arriba); Torneo, Selección y Rival usan el mismo patrón, así que cambiar solo dos pantallas dejaría la app incoherente | todos | baja | `jugador-escritorio-completa`, `comparar-escritorio-completa` |
+| Abierto | Comparar (2:50) | En móvil y tableta el chip «Faltas cometidas» queda solo en una segunda fila | móvil, tableta | baja | `comparar-movil-completa` |
+| Abierto | La Euro en datos (1:00) | Los goleadores usan el nombre completo («Nicholas Williams Arthuer»); T1202 no los incluyó entre los sitios con nombre corto | todos | media | `torneo-escritorio-completa` |
+| Abierto | Partido, mapa de tiros | Los círculos se amontonan junto a la portería de Inglaterra (ver arriba) | móvil | baja | `partido-mapa-tiros-movil` |
+
+Sin hallazgos en: Inicio (cuadro y grupos), informe, tele a 1920 × 1080 y a 1440 × 900 (controles
+en su franja, «ESP ataca» a la vista), Amenaza y Cara a cara.
 
 ## Pasada antes del vídeo (T1203, 22/12)
 

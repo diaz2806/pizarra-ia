@@ -73,6 +73,10 @@ class Respuestas:
             if temporal is not None:
                 temporal.unlink(missing_ok=True)
 
+    def olvidar(self, partido_id):
+        """Borra lo guardado de un partido (al borrar uno subido, cuyo id se puede reutilizar)."""
+        self._ruta(partido_id).unlink(missing_ok=True)
+
     def _ruta(self, partido_id):
         return self._carpeta / f"{int(partido_id)}.json"
 

@@ -1,7 +1,8 @@
 import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
 
 export function clienteHttp(base: string): ClienteApi {
-  const url = (ruta: string) => `${base.replace(/\/$/, '')}/api/partidos${ruta}`
+  const raiz = base.replace(/\/$/, '')
+  const url = (ruta: string) => `${raiz}/api/partidos${ruta}`
 
   async function pedir(ruta: string, cuerpo?: unknown, completa = false): Promise<Response> {
     const respuesta = await fetch(
@@ -94,7 +95,43 @@ export function clienteHttp(base: string): ClienteApi {
     estilo: async (seleccion) => (await pedirSeleccion(seleccion, 'estilo'))?.json() ?? null,
     rankingTorneo: async () => (await pedir('/api/torneo/ranking', undefined, true)).json(),
     goleadoresTorneo: async () => (await pedir('/api/torneo/goleadores', undefined, true)).json(),
+
+    async subirPartido({ eventos, alineaciones, local, visitante, fecha, competicion }) {
+      const formulario = new FormData()
+      formulario.append('eventos', eventos)
+      formulario.append('alineaciones', alineaciones)
+      formulario.append('local', local)
+      formulario.append('visitante', visitante)
+      formulario.append('fecha', fecha)
+      formulario.append('competicion', competicion)
+      const respuesta = await fetch(`${raiz}/api/mi-partido`, { method: 'POST', body: formulario })
+      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
+      return ((await respuesta.json()) as { partido_id: number }).partido_id
+    },
+    async listarSubidos() {
+      const respuesta = await fetch(`${raiz}/api/mi-partido`)
+      if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+      return respuesta.json()
+    },
+    async borrarSubido(id) {
+      const respuesta = await fetch(`${raiz}/api/mi-partido/${id}`, { method: 'DELETE' })
+      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
+    },
   }
+}
+
+/**
+ * El motivo en español que da el servidor (`{"detail": "…"}`). Si no hay (un 500, un corte),
+ * un texto genérico con el código.
+ */
+export async function motivoDelServidor(respuesta: Response): Promise<string> {
+  try {
+    const { detail } = (await respuesta.json()) as { detail?: unknown }
+    if (typeof detail === 'string' && detail.trim()) return detail
+  } catch {
+    // Sin JSON: se usa el texto genérico.
+  }
+  return `La API ha respondido ${respuesta.status}`
 }
 
 /** Pares (nombre, datos) de un flujo de Server-Sent Events, a medida que llegan. */

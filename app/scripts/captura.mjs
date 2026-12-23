@@ -24,6 +24,12 @@ const RUTAS = {
   rival: '/seleccion/Spain/rival',
   preparar: '/rival?propia=Spain&rival=England',
   torneo: '/torneo',
+  // T1302: capturas `mi-partido-*` (vacío y, con `miPartido`, el resto de estados).
+  'mi-partido': '/mi-partido',
+  // T1303: un partido subido con equipos que no están en `estilos/selecciones` (dos clubes
+  // inventados): colores por defecto, escudo genérico, siglas por iniciales y la franja.
+  'partido-subido': '/partido/2000000002',
+  'informe-subido': '/partido/2000000002/informe',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -440,6 +446,93 @@ async function comoFunciona(pagina, fallos) {
   await pagina.waitForTimeout(3000)
   for (const falta of await pagina.evaluate(TODO_VISIBLE)) fallos.push(`${donde}: ${falta}`)
   await pagina.evaluate(() => window.scrollTo(0, 0))
+}
+
+// «Mi partido» (T1302): ficheros elegidos, procesando, error, listo y el diálogo de borrar.
+// Los ficheros son pequeños y salen de la memoria; el servidor de mentira (mocks) simula la
+// subida y, con las marcas de sessionStorage, no acaba nunca (`carga-lenta`) o la rechaza
+// con el motivo del servidor (`falla-una-vez`).
+async function miPartido(pagina, fallos, capturar) {
+  const donde = `mi-partido ${pagina.viewportSize().width} px`
+  const evento = { id: 'a1', type: { id: 30, name: 'Pass' }, period: 1, minute: 0, team: { id: 1, name: 'Spain' } }
+  const seleccion = { team_id: 1, team_name: 'Spain', lineup: [] }
+  const fichero = (contenido) => ({
+    name: '3943043.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(contenido)),
+  })
+  const marca = (clave, valor) =>
+    pagina.evaluate(([c, v]) => (v ? sessionStorage.setItem(c, v) : sessionStorage.removeItem(c)), [clave, valor])
+  const rellenar = async () => {
+    await pagina.locator('[data-entrada="Eventos"]').setInputFiles(fichero([evento]))
+    await pagina.locator('[data-entrada="Alineaciones"]').setInputFiles(fichero([seleccion]))
+    await pagina.getByLabel('Local').fill('Spain')
+    await pagina.getByLabel('Visitante').fill('England')
+    await pagina.getByLabel('Fecha').fill('2024-07-14')
+    await pagina.getByLabel('Competición').fill('Euro 2024')
+  }
+  const subir = pagina.getByRole('button', { name: 'Subir y analizar' })
+  try {
+    // Sin ficheros ni nombres no se puede subir.
+    if (!(await subir.isDisabled())) fallos.push(`${donde}: se puede subir sin ficheros`)
+    await rellenar()
+    await pagina.waitForTimeout(200)
+    if (await subir.isDisabled()) fallos.push(`${donde}: con ficheros y nombres no deja subir`)
+    await capturar('ficheros')
+
+    // Un fichero que no es de StatsBomb avisa, sin impedir la subida.
+    await pagina
+      .locator('[data-entrada="Eventos"]')
+      .setInputFiles({ name: 'malo.json', mimeType: 'application/json', buffer: Buffer.from('[{"x":1}]') })
+    await pagina.getByText('le falta el campo «id»').waitFor({ timeout: 5000 })
+    await capturar('aviso')
+    await rellenar()
+
+    // Procesando: los cuatro pasos, con el actual marcado.
+    await marca('pizarra:carga-lenta', 'subida')
+    await subir.click()
+    await pagina.getByText('Los pasos son orientativos').waitFor({ timeout: 5000 })
+    await pagina.waitForTimeout(1300)
+    if ((await pagina.locator('[aria-current="step"]').count()) !== 1) fallos.push(`${donde}: no marca el paso actual`)
+    await capturar('procesando')
+
+    // Error: el motivo del servidor y qué hacer.
+    await marca('pizarra:carga-lenta', null)
+    await marca('pizarra:falla-una-vez', 'subida')
+    await pagina.goto(`${pagina.url().split('/mi-partido')[0]}/mi-partido`, { waitUntil: 'networkidle' })
+    await rellenar()
+    await subir.click()
+    const alerta = pagina.getByRole('alert').filter({ hasText: 'No se ha podido subir' })
+    await alerta.waitFor({ timeout: 8000 })
+    if (!(await alerta.textContent()).includes('falta el campo «period»')) fallos.push(`${donde}: el error no dice el motivo`)
+    await capturar('error')
+
+    // Listo: «Abrir mi partido» y el partido en la lista de subidos.
+    await marca('pizarra:falla-una-vez', null)
+    await pagina.getByRole('button', { name: 'Volver a intentarlo' }).click()
+    await subir.click()
+    const abrir = pagina.getByRole('link', { name: 'Abrir mi partido' })
+    await abrir.waitFor({ timeout: 10_000 })
+    await pagina.waitForTimeout(300)
+    await capturar('listo')
+
+    // Borrar pide confirmación con un diálogo propio; cancelar no borra.
+    await pagina.getByRole('button', { name: /^Borrar/ }).first().click()
+    const dialogo = pagina.getByRole('dialog', { name: '¿Borrar este partido?' })
+    await dialogo.waitFor({ timeout: 5000 })
+    await capturar('borrar')
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+    await dialogo.waitFor({ state: 'hidden', timeout: 5000 })
+    if ((await pagina.getByRole('button', { name: /^Borrar/ }).count()) < 1) fallos.push(`${donde}: cancelar borró el partido`)
+    await pagina.getByRole('button', { name: /^Borrar/ }).first().click()
+    await dialogo.getByRole('button', { name: 'Sí, borrar' }).click()
+    await pagina.getByText('Aún no has subido ningún partido').waitFor({ timeout: 5000 })
+  } catch (error) {
+    fallos.push(`${donde}: ${error.message}`)
+  } finally {
+    await marca('pizarra:carga-lenta', null).catch(() => {})
+    await marca('pizarra:falla-una-vez', null).catch(() => {})
+  }
 }
 
 // Con `prefers-reduced-motion` todo aparece quieto y en su estado final, sin bucle y sin scroll.
@@ -1203,6 +1296,29 @@ try {
           await pagina.waitForTimeout(200)
           await pagina.screenshot({ path: `${destino}comparar-${momento}-${pantalla}.png` })
           await medir(`comparar-${momento}`)
+        })
+      }
+      if (nombre === 'partido' && (await pagina.locator('[data-subido]').count()) !== 0) {
+        fallos.push(`partido ${pantalla}: la final de la Euro lleva la franja de partido subido`)
+      }
+      if (nombre === 'partido-subido') {
+        const donde = `partido-subido ${pantalla}`
+        if ((await pagina.locator('[data-subido]').count()) !== 1) fallos.push(`${donde}: falta la franja «Partido subido por ti»`)
+        await pagina.getByText('Partido subido por ti').first().waitFor({ timeout: 5000 })
+        // Sin banderas ni selecciones conocidas: escudo genérico y siglas por iniciales.
+        if ((await pagina.locator('[data-escudo="generico"]').count()) < 2) fallos.push(`${donde}: faltan los escudos genéricos`)
+        for (const sigla of ['DA', 'RM']) {
+          if ((await pagina.getByText(sigla, { exact: true }).count()) < 1) fallos.push(`${donde}: falta la sigla ${sigla}`)
+        }
+      }
+      if (nombre === 'mi-partido') {
+        await miPartido(pagina, fallos, async (momento) => {
+          await pagina.waitForTimeout(200)
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: true })
+          await medir(`${nombre}-${momento}`)
+          for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+            fallos.push(`${nombre}-${momento} ${pantalla}: ${problema}`)
+          }
         })
       }
       if (nombre === 'comparar') {

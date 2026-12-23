@@ -88,6 +88,47 @@ def lista_partidos(consultas):
     return {"datos": filas, "fuente": consultas.listar_partidos()["fuente"]}
 
 
+ID_SUBIDO = 2_000_000_001  # el primero de los identificadores de los partidos subidos (ADR 0010)
+
+
+def lista_subidos(partidos):
+    """Un partido subido de ejemplo para «Mi partido»: la final, con otro id y `origen`.
+
+    Así, en el modo de ejemplo, abrirlo enseña las pantallas de la final.
+    """
+    [final] = [fila for fila in partidos["datos"] if fila["id"] == FINAL]
+    subido = {**final, "id": ID_SUBIDO, "origen": "subido"}
+    return {
+        "datos": [subido],
+        "fuente": {"tabla": "gold.partido", "filtros": {"origen": "subido"}},
+    }
+
+
+ID_SUBIDO_CLUB = ID_SUBIDO + 1
+# Dos clubes inventados (ni la Euro ni logos reales): prueban un partido subido con equipos que
+# no están en `estilos/selecciones` (T1303).
+CLUB_LOCAL = "Deportivo Aurora"
+CLUB_VISITANTE = "Racing Marea"
+
+
+def subido_con_clubes(partidos):
+    """El partido subido de ejemplo con equipos desconocidos: la final con otro id y otros nombres.
+
+    No va en la lista de subidos (la demo de «Mi partido» sigue con uno): se abre por su id.
+    El cliente de ejemplo cambia España e Inglaterra por estos nombres en el resto de datos.
+    """
+    [final] = [fila for fila in partidos["datos"] if fila["id"] == FINAL]
+    subido = {
+        **final,
+        "id": ID_SUBIDO_CLUB,
+        "origen": "subido",
+        "local": CLUB_LOCAL,
+        "visitante": CLUB_VISITANTE,
+        "fase": "Liga",
+    }
+    return {"datos": subido, "fuente": {"tabla": "gold.partido", "filtros": {"id": ID_SUBIDO_CLUB}}}
+
+
 def jugadores(consultas):
     """`Consultas.jugador_en_partido` de cada titular y suplente de la final, por id."""
     ids = []
@@ -155,7 +196,10 @@ def main():
         consultas = Consultas(engine)
         analista = Analista(LLMFalso(), consultas)
 
-        guardar("partidos.json", lista_partidos(consultas))
+        partidos = lista_partidos(consultas)
+        guardar("partidos.json", partidos)
+        guardar("subidos.json", lista_subidos(partidos))
+        guardar("subido-clubes.json", subido_con_clubes(partidos))
         guardar(
             "metricas.json",
             {

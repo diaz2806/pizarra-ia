@@ -52,6 +52,21 @@ recorrido son ocho bloques; cada fila de las tablas dice qué se ve, qué se hac
 | 3:15-3:25 | Informe del partido | Se enseña la línea de tiempo de momentos y se pulsa uno: abre el replay en ese minuto. | «Y el informe del partido, enlazado al momento exacto del replay.» |
 | 3:25-3:40 | README, apartado de evaluación | Tabla de resultados. | «Para medir si funciona: un set de regresión con preguntas de datos, tácticas, del torneo y maliciosas, y un juez LLM. Resultados: [cifras de la evaluación]. Gracias.» |
 
+## Bloque opcional: «Mi partido» (15 s)
+
+Solo si el vídeo va holgado de tiempo (el guion de arriba ya llega a 3:40): no sustituye a
+ningún bloque. Va entre el informe del partido (3:15-3:25) y el cierre, y exige la API en
+local (la demo estática no procesa subidas).
+
+| Tiempo | Pantalla | Qué se hace | Qué se dice |
+| --- | --- | --- | --- |
+| +0:15 | «Mi partido» (`/mi-partido`) → partido subido | Con los ficheros ya preparados (`events/<id>.json` y `lineups/<id>.json` de un partido del **Mundial 2022** de StatsBomb Open Data, con sus nombres en el formulario), se pulsa «Subir y analizar» y, al acabar, «Abrir mi partido». Se enseña la franja «Partido subido por ti», el marcador y el campo. | «Y no solo la Euro: subo un partido del Mundial 2022 con sus eventos de StatsBomb y TacticFox lo analiza igual. Las cifras siguen saliendo de Gold.» |
+
+- Prepara los ficheros antes y haz un ensayo: la subida tarda unos segundos; si hace falta,
+  corta la espera en el montaje.
+- Borra el partido subido después de grabar («Borrar» en la lista de «Mi partido»).
+- Qué se puede subir y los límites: README, «Analiza tu propio partido».
+
 ## Notas para la grabación
 
 - Si «Preparar rival» o la explicación proactiva tardan (LLM local), corta y pega en el
