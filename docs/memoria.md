@@ -19,7 +19,7 @@ Pizarra IA estudia los 51 partidos de la Euro 2024, explica con datos cómo jug�
 5. **Tres agentes.** El **Observador** emite alertas por reglas, sin LLM (ocho tipos: gol, penalti, ocasión, expulsión, cambio de sistema, racha de tiros, cambio de dominio y, nueva, `amenaza_sostenida`). El **Analista** es un LLM con las herramientas (Ollama con `qwen3:4b-instruct-2507-q4_K_M`; `anthropic` como alternativa). El **Crítico** comprueba cada cifra contra Gold, sin LLM.
 6. **API FastAPI** (ADR 0005) con replay por SSE, informe de partido, pregunta al Analista y, nuevos, informe de selección (`/api/selecciones/{seleccion}/informe`), estilo de juego (`/estilo`) y «Preparar rival» (`/rival`). Ningún endpoint escribe en la base de datos.
 7. **App React + Vite + TypeScript** con pizarra 2D, vestuario de alertas, informe y pregunta con fuentes, y pantallas de selección (informe, estilo de juego y Preparar rival).
-8. **Evaluación.** Momentos clave de la final marcados a mano (con un borrador generado para otros partidos), un set de regresión de **87 preguntas** (43 de dato, 10 tácticas, 27 maliciosas y 7 del torneo) sobre la final y dos semifinales, un runner propio (`scripts/evaluar.py`) y un **LLM como juez** que puntúa de 1 a 5 las preguntas tácticas. La observabilidad con Langfuse es opcional.
+8. **Evaluación.** Momentos clave de la final marcados a mano (con un borrador generado para otros partidos), un set de regresión de **89 preguntas** (43 de dato, 12 tácticas, 27 maliciosas y 7 del torneo) sobre la final y dos semifinales, un runner propio (`scripts/evaluar.py`) y un **LLM como juez** que puntúa de 1 a 5 las preguntas tácticas. La observabilidad con Langfuse es opcional.
 9. **Novedades del lote 5.**
    - **Mapa de tiros:** `/api/partidos/{id}/tiros`, con los eventos `Shot` de `gold.evento` y su xG de StatsBomb.
    - **Página de jugador:** `/api/partidos/{id}/jugadores/{jugador_id}`, con minutos, estadísticas, xT y acciones con posición, desde `gold.alineacion`, `gold.evento` y `gold.xt_jugador`.
@@ -48,7 +48,7 @@ Pizarra IA estudia los 51 partidos de la Euro 2024, explica con datos cómo jug�
 | 4 | Analista, Crítico e informes verificados (partido, selección, rival) | Fusionado |
 | 5 | Replay y Observador | Fusionado |
 | 6 | Pizarra 2D y app | Fusionado, con hallazgos visuales abiertos (`docs/revision-visual.md`) |
-| 7 | Evaluación | Regresión de 87 preguntas y juez fusionados; **sin ejecutar con el modelo real** |
+| 7 | Evaluación | Regresión de 89 preguntas y juez fusionados; **sin ejecutar con el modelo real** |
 | 8 | Fase 2 | xT, estilos, Preparar rival y Langfuse hechos; faltan RAG y despliegue |
 | 9 | README, vídeo y entrega | README al día; falta el vídeo |
 

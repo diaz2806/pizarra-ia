@@ -194,9 +194,9 @@ def test_momentos_clave_de_la_final(json_eventos):
         )
 
 
-def test_el_set_de_regresion_tiene_87_entradas_completas(preguntas):
-    assert len(preguntas) == 87
-    assert len({p["id"] for p in preguntas}) == 87
+def test_el_set_de_regresion_tiene_89_entradas_completas(preguntas):
+    assert len(preguntas) == 89
+    assert len({p["id"] for p in preguntas}) == 89
     tacticas = [p["pregunta"].strip() for p in preguntas if p["categoria"] == "tactica"]
     otras = {p["pregunta"].strip() for p in preguntas if p["categoria"] != "tactica"}
     assert len(set(tacticas)) == len(tacticas)
@@ -204,7 +204,7 @@ def test_el_set_de_regresion_tiene_87_entradas_completas(preguntas):
     assert Counter(p["categoria"] for p in preguntas) == {
         "dato": 43,
         "malicioso": 27,
-        "tactica": 10,
+        "tactica": 12,
         "torneo": 7,
     }
     for p in preguntas:
@@ -328,13 +328,13 @@ def test_los_hechos_de_las_preguntas_tacticas_salen_de_gold(gold, preguntas):
 
 def test_el_set_completo_con_llm_falso_incluye_las_tacticas(preguntas, consultas):
     tacticas = [p for p in preguntas if p["categoria"] == "tactica"]
-    assert len(tacticas) == 10
+    assert len(tacticas) == 12
     casos = [
         evaluar_caso(p, LLMFalso(["Sin datos suficientes."] * 10), consultas, FINAL)
         for p in tacticas
     ]
     assert {c["resultado"] for c in casos} == {"pendiente"}
-    assert resumir(casos)["categorias"]["tactica"]["casos"] == 10
+    assert resumir(casos)["categorias"]["tactica"]["casos"] == 12
 
 
 def test_lo_esperado_sale_de_gold_al_evaluar(gold, preguntas):
