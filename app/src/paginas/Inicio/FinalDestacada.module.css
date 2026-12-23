@@ -68,23 +68,7 @@
   margin: 0 auto;
 }
 
-.boton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 20px;
-  color: var(--estadio);
-  background: var(--amarilla);
-  border-radius: var(--radio-dato);
-  font: 600 var(--texto-md) var(--texto);
-  text-decoration: none;
-}
-
-.boton:hover {
-  background: var(--cal);
-}
-
+/* El botón usa .boton-principal (base.css); aquí solo su sitio en la rejilla. */
 @media (max-width: 1199px) {
   .cuerpo {
     grid-template-columns: minmax(0, 1fr);
