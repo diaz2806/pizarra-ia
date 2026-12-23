@@ -124,6 +124,11 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
     <>
       <Marcador partido={partido} replay={replay} />
       <Controles replay={replay} alPantallaCompleta={tele.entrar} />
+      {partido.datos.origen === 'subido' && (
+        <p className={estilos.subido} data-subido>
+          Partido subido por ti
+        </p>
+      )}
 
       <main className={estilos.rejilla}>
         <section className={zona(estilos.campo!, 'Directo')} {...panelDe('campo', 'Directo')}>

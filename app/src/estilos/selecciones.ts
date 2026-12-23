@@ -47,8 +47,28 @@ export function datosSeleccion(nombre: string): Seleccion | undefined {
   return SELECCIONES[nombre]
 }
 
+/**
+ * Siglas de un equipo que no está en `SELECCIONES` (un club, una selección que no jugó la
+ * Euro): las iniciales si el nombre tiene varias palabras («Real Madrid» → RM) y, si es una
+ * sola, sus tres primeras letras («Boca» → BOC). Sin acentos, en mayúsculas.
+ */
+export function siglaDeNombre(nombre: string): string {
+  const limpio = nombre
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .toUpperCase()
+  const palabras = limpio.split(/\s+/).filter(Boolean)
+  if (palabras.length === 0) return '?'
+  if (palabras.length === 1) return palabras[0]!.slice(0, 3)
+  return palabras
+    .slice(0, 3)
+    .map((palabra) => palabra[0])
+    .join('')
+}
+
 export function sigla(nombre: string): string {
-  return datosSeleccion(nombre)?.sigla ?? nombre.slice(0, 3).toUpperCase()
+  return datosSeleccion(nombre)?.sigla ?? siglaDeNombre(nombre)
 }
 
 export function nombreSeleccion(nombre: string): string {
@@ -69,11 +89,23 @@ export function textoSobre(color: string): string {
   return 0.299 * r! + 0.587 * g! + 0.114 * b! > 140 ? 'var(--estadio)' : 'var(--cal)'
 }
 
+/** Color por defecto de un equipo sin datos: ámbar el local y cian el visitante, distintos entre sí. */
+export const COLOR_LOCAL_POR_DEFECTO = '#E8A33D'
+export const COLOR_VISITANTE_POR_DEFECTO = '#4FB0C6'
+
 /** Colores de un partido: si chocan, la visitante usa el secundario. */
 export function coloresPartido(local: string, visitante: string): [string, string] {
-  const sinDatos = 'var(--cal-tenue)'
   const a = datosSeleccion(local)
   const b = datosSeleccion(visitante)
-  if (!a || !b) return [a?.color ?? sinDatos, b?.color ?? sinDatos]
+  if (!a && !b) return [COLOR_LOCAL_POR_DEFECTO, COLOR_VISITANTE_POR_DEFECTO]
+  // Solo uno es conocido: el otro toma el color por defecto de su lado, salvo que se parezca.
+  if (!a) {
+    const otro = distancia(COLOR_LOCAL_POR_DEFECTO, b!.color) < 90
+    return [otro ? COLOR_VISITANTE_POR_DEFECTO : COLOR_LOCAL_POR_DEFECTO, b!.color]
+  }
+  if (!b) {
+    const otro = distancia(COLOR_VISITANTE_POR_DEFECTO, a.color) < 90
+    return [a.color, otro ? COLOR_LOCAL_POR_DEFECTO : COLOR_VISITANTE_POR_DEFECTO]
+  }
   return [a.color, distancia(a.color, b.color) < 90 ? b.secundario : b.color]
 }

@@ -19,6 +19,7 @@ import type {
   XtZonas,
 } from '../api/tipos'
 import partidosJson from './datos/partidos.json'
+import subidoClubesJson from './datos/subido-clubes.json'
 import subidosJson from './datos/subidos.json'
 
 const FINAL = 3943043
@@ -134,7 +135,7 @@ const subidos: Consulta<Partido[]> = {
 /** Lo que tarda la subida de mentira (las fases de la página son orientativas). */
 const ESPERA_SUBIDA = 2400
 
-export const clienteMock: ClienteApi = {
+const clienteBase: ClienteApi = {
   async subirPartido({ local, visitante }) {
     // Marcas de `captura.mjs`: rechazar con el motivo del servidor, o no acabar nunca.
     if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'subida')
@@ -390,3 +391,60 @@ export const clienteMock: ClienteApi = {
     return datos as unknown as InformeDatos
   },
 }
+
+/**
+ * Un partido subido con equipos que no están en `estilos/selecciones` (T1303): dos clubes
+ * inventados. Se abre por su id (no sale en la lista de subidos) y enseña las pantallas de la
+ * final con España e Inglaterra cambiadas por esos nombres, también en los textos.
+ */
+const ID_SUBIDO_CLUBES = 2_000_000_002
+const clubes = subidoClubesJson as unknown as Consulta<Partido>
+const NOMBRES_CLUBES: [string, string][] = [
+  ['Spain', clubes.datos.local],
+  ['España', clubes.datos.local],
+  ['England', clubes.datos.visitante],
+  ['Inglaterra', clubes.datos.visitante],
+]
+
+function alClub<T>(valor: T): T {
+  let texto = JSON.stringify(valor)
+  if (texto === undefined) return valor
+  for (const [antes, despues] of NOMBRES_CLUBES) texto = texto.split(antes).join(despues)
+  return JSON.parse(texto) as T
+}
+
+/** Lo contrario para lo que se pide: el nombre del club vuelve a ser el de los datos. */
+const deClub = (valor: unknown): unknown =>
+  valor === clubes.datos.local ? 'Spain' : valor === clubes.datos.visitante ? 'England' : valor
+
+type Llamable = (...args: unknown[]) => unknown
+
+function conClubes(base: ClienteApi): ClienteApi {
+  const envuelto: Record<string, Llamable> = {}
+  for (const [nombre, metodo] of Object.entries(base) as [string, Llamable][]) {
+    envuelto[nombre] = (...args) => {
+      if (args[0] !== ID_SUBIDO_CLUBES) return metodo(...args)
+      if (nombre === 'partido') return Promise.resolve(clubes)
+      const pedido = [
+        FINAL,
+        ...args.slice(1).map((arg) => {
+          if (arg && typeof arg === 'object') {
+            // Las funciones de aviso del replay reciben los datos con los nombres de los clubes.
+            return Object.fromEntries(
+              Object.entries(arg).map(([clave, valor]) => [
+                clave,
+                typeof valor === 'function' ? (...x: unknown[]) => valor(...x.map(alClub)) : valor,
+              ]),
+            )
+          }
+          return deClub(arg)
+        }),
+      ]
+      const resultado = metodo(...pedido)
+      return resultado instanceof Promise ? resultado.then(alClub) : resultado
+    }
+  }
+  return envuelto as unknown as ClienteApi
+}
+
+export const clienteMock: ClienteApi = conClubes(clienteBase)

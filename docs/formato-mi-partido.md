@@ -12,7 +12,7 @@ TacticFox no usa vídeo: analiza los **eventos** del partido (cada pase, tiro, p
 
 | Campo | Para qué se usa |
 | --- | --- |
-| Orden, parte, minuto y segundo | Replay, tramos de 15 minutos y alertas del Observador |
+| Identificador, orden, parte, minuto y segundo | Replay, tramos de 15 minutos y alertas del Observador |
 | Equipo y jugador | Todo lo que va por selección o por jugador |
 | Tipo de acción (pase, tiro, presión, recuperación, falta, conducción…) | Saber qué se mide |
 | Posición `x`, `y` y el sistema de coordenadas del proveedor | Field tilt, altura de recuperación, mapa de tiros, capa Amenaza |
