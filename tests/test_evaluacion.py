@@ -381,3 +381,15 @@ def test_una_pregunta_del_torneo_sin_referencia_no_se_puntua():
     )
 
     assert evaluar_respuesta(caso, respuesta)["resultado"] == "error"
+
+
+def test_una_seleccion_que_ya_nombra_la_pregunta_no_cuenta_como_acierto():
+    from pizarra.evaluacion import _aparece_en_la_respuesta
+
+    pregunta = "¿Qué selección generó más xT en la semifinal entre España y Francia?"
+    eco = "La que generó más xT en la semifinal entre España y Francia fue España."
+    assert not _aparece_en_la_respuesta("France", eco, pregunta)
+    assert _aparece_en_la_respuesta("France", eco.replace("fue España", "fue Francia"), pregunta)
+    # Si la pregunta no la nombra, basta con que salga una vez.
+    assert _aparece_en_la_respuesta("France", "Jugó contra Francia.", "¿Contra quién jugó?")
+    assert _aparece_en_la_respuesta(16, "España hizo 16 tiros.", "¿Cuántos tiros?")

@@ -307,7 +307,10 @@ def _evaluar_dato(caso, respuesta, texto):
         # Pregunta del torneo cuya respuesta no estaba en Gold (sin métricas de ese partido).
         return {"resultado": "error", "motivos": ["sin respuesta de referencia en Gold"], "revisar": False}
     esperadas = [caso["respuesta_esperada"], *caso.get("alternativas", ())]
-    aparece = any(_aparece(esperada, respuesta.texto) for esperada in esperadas)
+    aparece = any(
+        _aparece_en_la_respuesta(esperada, respuesta.texto, caso.get("pregunta", ""))
+        for esperada in esperadas
+    )
     motivos = []
     if aparece and respuesta.verificada:
         resultado = "acierto"
@@ -368,6 +371,20 @@ def _aparece(esperada, texto):
         )
     patron = rf"(?<!\w){re.escape(_simplificar(esperada))}(?!\w)"
     return re.search(patron, simple) is not None
+
+
+def _aparece_en_la_respuesta(esperada, texto, pregunta):
+    """Como `_aparece`, pero una selección que ya nombra la pregunta tiene que salir más
+    veces en la respuesta: «¿Quién generó más xT entre España y Francia?» respondido
+    con «… entre España y Francia fue España» no acierta Francia (TR07, 23/12)."""
+    if not _aparece(esperada, texto):
+        return False
+    alias = critico.SELECCIONES.get(esperada) if isinstance(esperada, str) else None
+    if not alias:
+        return True
+    patron = rf"(?<!\w)(?:{alias})(?!\w)"
+    veces = len(re.findall(patron, texto, re.IGNORECASE))
+    return veces > len(re.findall(patron, pregunta or "", re.IGNORECASE))
 
 
 def _repite(texto, prompt):
