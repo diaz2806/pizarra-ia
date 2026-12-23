@@ -26,6 +26,8 @@ Estado a 23/12/2026 sobre `pre-deploy`.
 - [ ] Decidir el despliegue: respuestas precalculadas sin modelo en vivo (recomendado), con la API de Claude para preguntas libres, o sin despliegue.
 - [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md` (lote 18).
 - [ ] Accesibilidad con axe, humo de la demo en el CI y el xT de otro partido (lote 19).
+- [ ] Compartir como imagen, mapa de calor, transiciones y dato del torneo (lote 20).
+- [ ] Resumen del Observador en todos los partidos, comprobación previa de «Mi partido» y `docs/api.md` (lote 21).
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
