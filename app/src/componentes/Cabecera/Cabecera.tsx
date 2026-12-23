@@ -1,4 +1,4 @@
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, CircleHelp, Upload } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 
 import estilos from './Cabecera.module.css'
@@ -15,17 +15,19 @@ export default function Cabecera() {
         </span>
       </Link>
       <nav className={estilos.selector} aria-label="Partido">
-        <span>Euro 2024</span>
+        <span className={estilos.torneo}>Euro 2024</span>
         <Link to="/mi-partido" className={estilos.cambiar}>
-          Mi partido
+          <Upload size={16} aria-hidden="true" />
+          <span className={estilos.texto}>Mi partido</span>
         </Link>
         <Link to="/como-funciona" className={estilos.cambiar}>
-          Cómo funciona
+          <CircleHelp size={16} aria-hidden="true" />
+          <span className={estilos.texto}>Cómo funciona</span>
         </Link>
         {enPartido && (
           <Link to="/" className={estilos.cambiar}>
             <ArrowLeftRight size={16} aria-hidden="true" />
-            Cambiar partido
+            <span className={estilos.texto}>Cambiar partido</span>
           </Link>
         )}
       </nav>

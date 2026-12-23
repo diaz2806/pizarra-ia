@@ -24,9 +24,26 @@
   color: var(--zorro);
 }
 
+/* En el móvil la cabecera cabe en una fila: sin «Euro 2024» y con los botones solo de
+   icono (el texto sigue para el lector de pantalla, oculto a la vista). */
 @media (max-width: 480px) {
-  .cabecera {
-    flex-wrap: wrap;
+  .torneo {
+    display: none;
+  }
+
+  .cambiar {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
