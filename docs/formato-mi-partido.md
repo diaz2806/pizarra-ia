@@ -40,8 +40,33 @@ Cada proveedor tiene su formato. La forma de añadir uno es un **adaptador** que
 | Proveedor | Campo | Receptor del pase | xG | Estado |
 | --- | --- | --- | --- | --- |
 | StatsBomb | 120 × 80 | Sí | Sí | Lote 13 (`events/<id>.json` + `lineups/<id>.json`) |
-| Wyscout | 0-100 en los dos ejes | No directo | Según versión | Siguiente adaptador: ya se lee para entrenar el xT (`pizarra/ingesta/wyscout.py`) |
+| Wyscout | 0-100 en los dos ejes | No directo (se deduce) | No (los tiros salen sin xG) | Hecho (`pizarra/ingesta/adaptadores/wyscout.py`; la lectura para entrenar el xT sigue en `pizarra/ingesta/wyscout.py`) |
 | Opta | 0-100 en los dos ejes | No (se deduce) | Sí, en los feeds que lo incluyen | Más adelante |
+
+### Wyscout → StatsBomb
+
+`adaptar_partido(eventos, partido, jugadores)` recibe los eventos de un partido de Wyscout v2, su entrada de `matches` (con `teamsData`) y `players`, y devuelve los eventos y las alineaciones con la forma de StatsBomb que espera `ingerir_subido`, más un contador de lo descartado.
+
+| Wyscout (`eventName` / `subEventName`) | StatsBomb | Notas |
+| --- | --- | --- |
+| `Pass` (todos los subtipos) | `Pass` | Fin del pase: la segunda posición. Etiqueta 1802 (impreciso): `pass.outcome` = `Incomplete`. Etiqueta 1801 (preciso): completo |
+| `Free Kick` / `Corner`, `Free kick`, `Free kick cross`, `Goal kick`, `Throw in` | `Pass` | Tipo de jugada en `pass.type` (`Corner`, `Free Kick`, `Goal Kick`, `Throw-in`) y en `play_pattern` |
+| `Free Kick` / `Free kick shot`, `Penalty` | `Shot` | `shot.type` = `Free Kick` o `Penalty` |
+| `Shot` | `Shot` | Etiqueta 101: `Goal`; 1801: `Saved`; 2101: `Blocked`; si no, `Off T`. Sin `shot.statsbomb_xg` |
+| `Duel` / `Ground defending duel` con la etiqueta 703 (ganado) | `Duel` de tipo `Tackle` | Cuenta en el PPDA. Los demás duelos (aéreos, de ataque, perdidos) se descartan |
+| `Interception` o cualquier otro evento con la etiqueta 1401 | `Interception` | Cuenta en el PPDA |
+| `Others on the ball` / `Clearance` | `Clearance` | `pizarra/metricas/presion.py` no la cuenta en el PPDA: solo `Tackle`, `Interception`, `Foul Committed` y `Ball Recovery` |
+| `Foul` | `Foul Committed` | Etiquetas 1701, 1702 y 1703: tarjeta roja, amarilla y segunda amarilla |
+| Cualquier otro (`Interruption`, `Save attempt`, `Offside`, `Touch`…) | Se descarta | Se cuenta en el log y en el contador que devuelve el adaptador |
+
+Otras reglas:
+
+- **Coordenadas:** `x` × 120 / 100 e `y` × 80 / 100, el mismo sentido de ataque. Un evento sin posición o con una fuera del campo se descarta (y se cuenta).
+- **Tiempo:** `eventSec` son segundos desde el inicio de la parte. Minuto = inicio de la parte (0, 45, 90, 105) + `eventSec` / 60.
+- **Receptor:** el jugador del siguiente evento del mismo equipo, si cae en los 5 s siguientes, el pase fue preciso y no es el mismo pasador. Si no, ninguno.
+- **Titulares:** `matches[].teamsData[...].formation.lineup`, que pasan a un `Starting XI` por equipo (el local primero). La formación sale de contar defensas, medios y delanteros (`role.code2`): 4-4-2 es 442. El puesto es el general del jugador, no el del partido, y el dorsal queda a 0.
+- **Cambios:** `formation.substitutions` (`playerIn`, `playerOut`, `minute`) pasan a eventos `Substitution`. Un cambio en el minuto 45 o después cuenta en la segunda parte.
+- **Nombres de equipo:** los de `equipos` (`{id: nombre}`) o, si no, los de `label` (`«Local - Visitante, 1-0»`).
 
 ## Licencia
 
