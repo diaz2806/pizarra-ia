@@ -26,6 +26,10 @@ const RUTAS = {
   torneo: '/torneo',
   // T1302: capturas `mi-partido-*` (vacío y, con `miPartido`, el resto de estados).
   'mi-partido': '/mi-partido',
+  // T1303: un partido subido con equipos que no están en `estilos/selecciones` (dos clubes
+  // inventados): colores por defecto, escudo genérico, siglas por iniciales y la franja.
+  'partido-subido': '/partido/2000000002',
+  'informe-subido': '/partido/2000000002/informe',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -1293,6 +1297,19 @@ try {
           await pagina.screenshot({ path: `${destino}comparar-${momento}-${pantalla}.png` })
           await medir(`comparar-${momento}`)
         })
+      }
+      if (nombre === 'partido' && (await pagina.locator('[data-subido]').count()) !== 0) {
+        fallos.push(`partido ${pantalla}: la final de la Euro lleva la franja de partido subido`)
+      }
+      if (nombre === 'partido-subido') {
+        const donde = `partido-subido ${pantalla}`
+        if ((await pagina.locator('[data-subido]').count()) !== 1) fallos.push(`${donde}: falta la franja «Partido subido por ti»`)
+        await pagina.getByText('Partido subido por ti').first().waitFor({ timeout: 5000 })
+        // Sin banderas ni selecciones conocidas: escudo genérico y siglas por iniciales.
+        if ((await pagina.locator('[data-escudo="generico"]').count()) < 2) fallos.push(`${donde}: faltan los escudos genéricos`)
+        for (const sigla of ['DA', 'RM']) {
+          if ((await pagina.getByText(sigla, { exact: true }).count()) < 1) fallos.push(`${donde}: falta la sigla ${sigla}`)
+        }
       }
       if (nombre === 'mi-partido') {
         await miPartido(pagina, fallos, async (momento) => {

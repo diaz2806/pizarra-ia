@@ -47,6 +47,21 @@
   font-size: var(--texto-sm);
 }
 
+/* Franja discreta de los partidos subidos por el usuario (T1303). */
+.subido {
+  margin: var(--espacio-sm) auto;
+  padding: 2px var(--espacio-md);
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  background: var(--grada);
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
 .pestanas {
   display: none;
 }

@@ -167,6 +167,46 @@ def test_rechaza_lo_que_no_es_de_statsbomb(vacia, eventos, alineaciones, metadat
     assert contar(vacia, modelo.partido) == 0
 
 
+@pytest.mark.parametrize(
+    ("campo", "fila"),
+    [
+        ("period", "Identificador, orden, parte, minuto y segundo"),
+        ("type", "Tipo de acción"),
+        ("team", "Equipo y jugador"),
+    ],
+)
+def test_el_campo_que_falta_cita_su_fila_de_la_tabla(vacia, campo, fila):
+    """T1303: el 422 dice qué fila de `docs/formato-mi-partido.md` falla."""
+    eventos = json.loads(EVENTOS)
+    del eventos[2][campo]
+
+    with pytest.raises(subida.ErrorSubida) as error:
+        subir(vacia, eventos, ALINEACIONES)
+
+    mensaje = str(error.value)
+    assert f"al evento 3 le faltan {campo}" in mensaje
+    assert "docs/formato-mi-partido.md" in mensaje
+    assert f"«{fila}»" in mensaje
+
+
+def test_cada_fila_citada_existe_en_la_tabla_del_documento():
+    """Si se renombra una fila del documento, el error no puede citar una que ya no existe."""
+    documento = (FIXTURES.parents[1] / "docs" / "formato-mi-partido.md").read_text(encoding="utf-8")
+    for fila in set(subida.FILA_DE_CAMPO_EVENTO.values()):
+        assert f"| {fila}" in documento  # «Tipo de acción» sigue con unos ejemplos entre paréntesis
+    assert "Alineaciones" in documento
+
+
+def test_las_alineaciones_sin_un_campo_citan_el_documento(vacia):
+    with pytest.raises(subida.ErrorSubida) as error:
+        subir(vacia, EVENTOS, b'[{"team_id": 1, "team_name": "A"}]')
+
+    mensaje = str(error.value)
+    assert "`lineup`" in mensaje
+    assert "docs/formato-mi-partido.md" in mensaje
+    assert "«Alineaciones»" in mensaje
+
+
 def test_rechaza_un_fichero_demasiado_grande(vacia, monkeypatch):
     monkeypatch.setattr(subida, "MAX_BYTES", 1000)
 

@@ -1,6 +1,6 @@
 # Pendiente para la entrega (28/01/2027)
 
-Estado a 20/12/2026 sobre `pre-deploy` (96 commits por delante de `main`).
+Estado a 23/12/2026 sobre `pre-deploy`.
 
 ## Hecho
 - Memoria principal enviada y aceptada por el tutor (15/12).
@@ -9,6 +9,9 @@ Estado a 20/12/2026 sobre `pre-deploy` (96 commits por delante de `main`).
 - RAG del torneo con pgvector (ADR 0007) y Analista proactivo en el replay.
 - Evaluación de regresión de 87 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
 - Hallazgos visuales medios cerrados y estilos migrados a tokens.
+- «Mi partido» (lote 13): subir un partido de StatsBomb con API en local, con equipos
+  desconocidos bien tratados (escudo genérico, siglas, colores) y README y guion al día (T1303).
+  Sin probar con un partido real del Mundial 2022 subido a la API con Gold de verdad.
 
 ## Sin probar con datos reales
 - [ ] DAG completo con la imagen de pgvector y la tarea `indexar_rag`; contar `gold.fragmento`.
@@ -25,5 +28,6 @@ Estado a 20/12/2026 sobre `pre-deploy` (96 commits por delante de `main`).
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
-- [ ] Vídeo de demostración y enlace en el README.
+- [ ] Vídeo de demostración y enlace en el README (el bloque opcional de «Mi partido» está en `docs/video-demo.md`).
+- [ ] Lote 14: adaptador de Wyscout para «Mi partido» (ver `docs/formato-mi-partido.md`).
 - [ ] Repasar el README con el estado final y las cifras de la evaluación.

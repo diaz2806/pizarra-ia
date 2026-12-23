@@ -42,6 +42,22 @@ COMPETICION_POR_DEFECTO = "Partido subido"
 CLAVES_EVENTO = ("id", "index", "period", "minute", "second", "type", "team")
 PERIODO_TANDA = 5  # la tanda de penaltis no cuenta en el marcador
 
+# Fila de la tabla «De cada evento» de `docs/formato-mi-partido.md` a la que pertenece cada
+# campo de StatsBomb. Si falta uno, el error 422 cita esa fila para que se vea para qué sirve.
+FILA_ORDEN = "Identificador, orden, parte, minuto y segundo"
+FILA_DE_CAMPO_EVENTO = {
+    "id": FILA_ORDEN,
+    "index": FILA_ORDEN,
+    "period": FILA_ORDEN,
+    "minute": FILA_ORDEN,
+    "second": FILA_ORDEN,
+    "type": "Tipo de acción",
+    "team": "Equipo y jugador",
+}
+# Las alineaciones no van en esa tabla, sino en la lista «Del partido»: el elemento «Alineaciones».
+CAMPOS_ALINEACION = ("team_id", "team_name", "lineup")
+DOCUMENTO_FORMATO = "docs/formato-mi-partido.md"
+
 registro = logging.getLogger(__name__)
 
 
@@ -112,9 +128,12 @@ def _comprobar_eventos(eventos):
             raise ErrorSubida(f"El evento {numero} no es un objeto de StatsBomb.")
         faltan = [clave for clave in CLAVES_EVENTO if clave not in evento]
         if faltan:
+            filas = list(dict.fromkeys(FILA_DE_CAMPO_EVENTO[clave] for clave in faltan))
+            citadas = ", ".join(f"«{fila}»" for fila in filas)
             raise ErrorSubida(
                 f"Los eventos no son de StatsBomb: al evento {numero} le faltan "
-                f"{', '.join(faltan)}."
+                f"{', '.join(faltan)}. Mira en {DOCUMENTO_FORMATO}, tabla «De cada evento», "
+                f"{'las filas' if len(filas) > 1 else 'la fila'} {citadas}."
             )
         tipo, equipo = evento["type"], evento["team"]
         if not (
@@ -135,6 +154,15 @@ def _comprobar_alineaciones(alineaciones):
             "Las alineaciones no son de StatsBomb: se esperaba una lista de equipos."
         )
     for equipo in alineaciones:
+        if isinstance(equipo, dict):
+            faltan = [campo for campo in CAMPOS_ALINEACION if campo not in equipo]
+            if faltan:
+                raise ErrorSubida(
+                    "Las alineaciones no son de StatsBomb: cada equipo necesita "
+                    "`team_id`, `team_name` y `lineup`, y a uno le faltan "
+                    f"{', '.join(f'`{campo}`' for campo in faltan)}. Mira en "
+                    f"{DOCUMENTO_FORMATO}, sección «Del partido», el elemento «Alineaciones»."
+                )
         if not (
             isinstance(equipo, dict)
             and isinstance(equipo.get("team_id"), int)

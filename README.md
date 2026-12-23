@@ -169,6 +169,33 @@ app con `VITE_MODO=estatico` y `VITE_BASE=/pizarra-ia/`, y publica `app/dist` en
 Deploy from a branch → `gh-pages`*. Hay que regenerarla cuando cambien los datos. Las
 razones están en el [ADR 0009](docs/adr/0009-demo-estatica.md).
 
+## Analiza tu propio partido
+
+La página **Mi partido** (`/mi-partido`) analiza un partido que no es de la Euro 2024: lo
+subes y tiene replay, alertas, métricas e informe como los demás. Hace falta la API en local
+(ADR [0010](docs/adr/0010-partidos-subidos.md)); la demo estática no procesa subidas y lo explica
+en la propia página.
+
+- **Qué ficheros:** los dos de StatsBomb de ese partido: `events/<id>.json` (los eventos) y
+  `lineups/<id>.json` (las alineaciones). Además, los nombres del local y el visitante, la
+  fecha y, si quieres, la competición.
+- **De dónde sacarlos:** de [StatsBomb Open Data](https://github.com/statsbomb/open-data)
+  en GitHub, carpeta `data/events/` y `data/lineups/`. El id del partido sale de
+  `data/matches/<competición>/<temporada>.json`. Por ejemplo, un partido del Mundial 2022.
+  Hay que citar a StatsBomb.
+- **Límites:** 20 MB por fichero, 6000 eventos por partido, 20 partidos subidos a la vez y 80
+  caracteres en cada nombre (equipo, jugador o competición). Si algo no cumple, la subida
+  se rechaza con el motivo y no queda nada a medias.
+- **Equipos que no son de la Euro:** un club o una selección que no jugó la Euro 2024 se ve
+  con un escudo genérico, unas siglas sacadas de su nombre y un color por defecto distinto
+  para cada lado. Los partidos subidos llevan la franja «Partido subido por ti».
+- **Qué campos hacen falta y para qué:** [`docs/formato-mi-partido.md`](docs/formato-mi-partido.md).
+  Si a un evento le falta un campo, el error 422 de la subida cita la fila de su tabla.
+
+Por la API: `POST /api/mi-partido` (los dos ficheros y los metadatos), `GET /api/mi-partido`
+(la lista) y `DELETE /api/mi-partido/{id}`. Los datos de un proveedor comercial van con su
+licencia: no se publican en la demo.
+
 ## Servidor MCP `pizarra-mcp`
 
 Expone Gold como 16 herramientas de solo lectura (el catálogo de `pizarra/herramientas.py`,
