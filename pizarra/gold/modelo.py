@@ -145,3 +145,45 @@ def crear_tablas(engine: Engine) -> None:
                     f"NOT NULL DEFAULT '{ORIGEN_EURO}'"
                 )
             )
+
+
+# Para arreglar una base anterior al modelo: `crear_tablas` crea lo que falta y añade
+# las columnas nuevas. En el contenedor de Airflow, la URL de Gold está en
+# `AIRFLOW_CONN_PIZARRA_DB` (empieza por `postgresql://`; SQLAlchemy necesita el driver).
+COMANDO_CREAR_TABLAS = (
+    'docker compose exec airflow python -c "import os; from sqlalchemy import create_engine; '
+    "from pizarra.gold.modelo import crear_tablas; "
+    "crear_tablas(create_engine(os.environ['AIRFLOW_CONN_PIZARRA_DB']"
+    ".replace('postgresql://', 'postgresql+psycopg2://', 1)))\""
+)
+
+
+def columnas_que_faltan(engine: Engine) -> list[str]:
+    """Las columnas del modelo (`tabla.columna`) que no están en la base de datos.
+
+    Si falta una tabla entera, salen todas sus columnas. Solo lee (usa `inspect`):
+    una lista vacía significa que la base está al día.
+    """
+    from pizarra.gold import metricas  # noqa: F401  (registra sus tablas en `metadata`)
+
+    engine = preparar_engine(engine)
+    esquema = None if engine.dialect.name == "sqlite" else ESQUEMA
+    inspector = inspect(engine)
+    existentes = set(inspector.get_table_names(schema=esquema))
+    faltan = []
+    for tabla in metadata.sorted_tables:
+        if tabla.name in existentes:
+            en_base = {c["name"] for c in inspector.get_columns(tabla.name, schema=esquema)}
+        else:
+            en_base = set()
+        faltan += [f"{tabla.name}.{c.name}" for c in tabla.columns if c.name not in en_base]
+    return faltan
+
+
+def aviso_base_desactualizada(faltan: list[str]) -> str:
+    """El mensaje (en español) de una base a la que le faltan columnas."""
+    return (
+        f"La base de datos no está al día: faltan {len(faltan)} columnas de Gold "
+        f"({', '.join(faltan)}). Para arreglarlo, lanza el DAG `pizarra_ingesta` "
+        f"desde Airflow, o ejecuta: {COMANDO_CREAR_TABLAS}"
+    )

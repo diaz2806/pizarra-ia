@@ -26,6 +26,7 @@ from pizarra.api.app import _alertas  # noqa: E402
 from pizarra.api.proactivo import precalentar_alertas  # noqa: E402
 from pizarra.api.respuestas import Respuestas, precalentar, propuestas  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
+from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan  # noqa: E402
 from pizarra.ingesta.gold import resultado_eventos  # noqa: E402
 from pizarra.ingesta.pipeline import leer_eventos_silver  # noqa: E402
 from pizarra.metricas.calcular import rejilla_gold  # noqa: E402
@@ -47,6 +48,9 @@ def main(argumentos=None):
     if not url:
         raise SystemExit(f"Define la variable de entorno {VARIABLE_URL}")
     consultas = Consultas(url)
+    faltan = columnas_que_faltan(consultas.engine)
+    if faltan:
+        raise SystemExit(aviso_base_desactualizada(faltan))
     analista = Analista(crear_llm(), consultas)
     preguntas = propuestas()
     verificadas = precalentar(args.partido, analista, Respuestas(CARPETA), preguntas)

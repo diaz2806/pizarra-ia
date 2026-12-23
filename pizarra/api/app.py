@@ -25,7 +25,7 @@ import queue
 import tempfile
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 from functools import lru_cache
 from pathlib import Path
@@ -47,6 +47,7 @@ from pizarra.agentes.rival import preparar_rival
 from pizarra.api.proactivo import Explicador, clave_alerta
 from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
+from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan
 from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta import subida
 from pizarra.ingesta.pipeline import leer_eventos_silver
@@ -123,7 +124,19 @@ def crear_app(
     La base de datos y el modelo se crean al usarlos por primera vez: la API arranca
     y muestra `/docs` aunque falten.
     """
-    app = FastAPI(title="TacticFox", description="Datos: StatsBomb Open Data.")
+    @asynccontextmanager
+    async def al_arrancar(_app):
+        # La API no se cae: si la base no está al día, avisa en el registro y responde 503.
+        aviso = aviso_de_la_base()
+        if aviso:
+            registro.error(aviso)
+        yield
+
+    app = FastAPI(
+        title="TacticFox",
+        description="Datos: StatsBomb Open Data.",
+        lifespan=al_arrancar,
+    )
     recursos = {"consultas": consultas, "llm": llm}
     guardadas = Respuestas(Path(informes) / "respuestas")
     explicadas = Respuestas(Path(informes) / "explicaciones")
@@ -217,6 +230,43 @@ def crear_app(
     def alertas_de(partido_id):
         # Si no hay eventos lanza el 404, y las excepciones no se guardan.
         return tuple(_alertas(eventos_o_404(partido_id), rejilla()))
+
+    estado = {"al_dia": False}
+
+    def aviso_de_la_base():
+        """El aviso si a Gold le faltan columnas del modelo; `None` si está al día.
+
+        Si la base no está configurada o no responde, tampoco hay aviso: ya lo dirá
+        cada ruta a su manera. Una vez al día, no se vuelve a mirar.
+        """
+        if estado["al_dia"]:
+            return None
+        if recursos["consultas"] is None and not os.environ.get("PIZARRA_DB_URL"):
+            return None
+        try:
+            faltan = columnas_que_faltan(gold().engine)
+        except Exception:
+            registro.warning("No se ha podido comprobar si la base está al día", exc_info=True)
+            return None
+        if faltan:
+            return aviso_base_desactualizada(faltan)
+        estado["al_dia"] = True
+        return None
+
+    @app.middleware("http")
+    async def base_al_dia(peticion, siguiente):
+        ruta = peticion.url.path
+        if ruta.startswith("/api/") and ruta != "/api/salud" and peticion.method != "OPTIONS":
+            aviso = aviso_de_la_base()
+            if aviso:
+                return JSONResponse({"detail": aviso}, status_code=503)
+        return await siguiente(peticion)
+
+    @app.get("/api/salud")
+    def salud():
+        """`{"estado": "ok"}`, o `{"estado": "aviso", "aviso": ...}` si la base no está al día."""
+        aviso = aviso_de_la_base()
+        return {"estado": "aviso", "aviso": aviso} if aviso else {"estado": "ok"}
 
     @app.middleware("http")
     async def ocultar_errores(peticion, siguiente):
