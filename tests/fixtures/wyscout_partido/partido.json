@@ -1,0 +1,62 @@
+{
+  "wyId": 777001,
+  "label": "Alfa - Beta, 1-0",
+  "dateutc": "2018-03-18 17:00:00",
+  "status": "Played",
+  "teamsData": {
+    "1001": {
+      "teamId": 1001,
+      "side": "home",
+      "score": 1,
+      "hasFormation": 1,
+      "formation": {
+        "lineup": [
+          {"playerId": 101, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 102, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 103, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 104, "goals": "0", "ownGoals": "0", "yellowCards": "1", "redCards": "0"},
+          {"playerId": 105, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 106, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 107, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 108, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 109, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 110, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 111, "goals": "1", "ownGoals": "0", "yellowCards": "0", "redCards": "0"}
+        ],
+        "bench": [
+          {"playerId": 112, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"}
+        ],
+        "substitutions": [
+          {"playerIn": 112, "playerOut": 111, "minute": 60}
+        ]
+      }
+    },
+    "2002": {
+      "teamId": 2002,
+      "side": "away",
+      "score": 0,
+      "hasFormation": 1,
+      "formation": {
+        "lineup": [
+          {"playerId": 201, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 202, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 203, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 204, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 205, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 206, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 207, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 208, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 209, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 210, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"},
+          {"playerId": 211, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"}
+        ],
+        "bench": [
+          {"playerId": 212, "goals": "0", "ownGoals": "0", "yellowCards": "0", "redCards": "0"}
+        ],
+        "substitutions": [
+          {"playerIn": 212, "playerOut": 210, "minute": 70}
+        ]
+      }
+    }
+  }
+}
