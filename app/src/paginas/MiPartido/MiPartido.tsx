@@ -210,7 +210,7 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
       </p>
 
       {fase === 'reposo' || fase === 'procesando' ? (
-        <button type="submit" className={`${estilos.boton} ${estilos.principal}`} disabled={!listo || procesando}>
+        <button type="submit" className="boton-principal" disabled={!listo || procesando}>
           {procesando ? 'Procesando…' : 'Subir y analizar'}
         </button>
       ) : null}
@@ -225,7 +225,7 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
           )}
           {fase === 'listo' && partidoId !== null && (
             <div className={estilos.acciones} role="status">
-              <Link to={`/partido/${partidoId}`} className={`${estilos.boton} ${estilos.principal}`}>
+              <Link to={`/partido/${partidoId}`} className="boton-principal">
                 Abrir mi partido
               </Link>
               <button type="button" className={estilos.boton} onClick={otro}>

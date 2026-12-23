@@ -130,7 +130,7 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
           )}
         </div>
 
-        <Link to={`/partido/${partido.id}`} className={estilos.boton}>
+        <Link to={`/partido/${partido.id}`} className="boton-principal">
           Ver la final
         </Link>
       </div>

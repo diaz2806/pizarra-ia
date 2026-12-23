@@ -74,12 +74,6 @@
   cursor: not-allowed;
 }
 
-.principal {
-  background: var(--cesped);
-  border-color: var(--cesped-claro);
-  font-weight: 700;
-}
-
 .peligro {
   background: transparent;
   border-color: var(--roja);

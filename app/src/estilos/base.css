@@ -86,6 +86,35 @@ h2 > .sub {
   padding: 24px 0;
 }
 
+/* Botón de la acción principal de una pantalla: el énfasis es --amarilla (skill pizarra-ui).
+   Texto --estadio sobre --amarilla: ≈10,3:1 (AA y AAA). El verde queda para «correcto o verificado». */
+.boton-principal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 20px;
+  color: var(--estadio);
+  background: var(--amarilla);
+  border: 1px solid var(--amarilla);
+  border-radius: var(--radio-dato);
+  font: 600 var(--texto-md) var(--texto);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton-principal:hover:not(:disabled) {
+  background: var(--cal);
+  border-color: var(--cal);
+}
+
+.boton-principal:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .pie {
   margin-top: 28px;
   color: var(--cal-tenue);
