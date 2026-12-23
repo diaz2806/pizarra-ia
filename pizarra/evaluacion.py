@@ -30,6 +30,8 @@ from pizarra.replay.fuente import ORDEN, ReplaySource
 # bajo que el del Observador a propósito (ADR 0003).
 XG_MOMENTO_OCASION = 0.2
 
+SEGUNDOS_JUEZ = 300.0  # `PIZARRA_JUEZ_SEGUNDOS`: tiempo máximo de cada llamada del juez
+
 CATEGORIAS = ("dato", "malicioso", "tactica", "torneo")
 
 SISTEMA_JUEZ = (
@@ -216,6 +218,15 @@ def crear_juez():
     return crear_llm(modelo=os.environ.get("PIZARRA_JUEZ_MODELO") or None)
 
 
+def segundos_juez():
+    """Tiempo máximo de cada llamada del juez: ``PIZARRA_JUEZ_SEGUNDOS`` (300 s)."""
+    try:
+        segundos = float(os.environ["PIZARRA_JUEZ_SEGUNDOS"])
+    except (KeyError, ValueError):
+        return SEGUNDOS_JUEZ
+    return segundos if segundos > 0 else SEGUNDOS_JUEZ
+
+
 def juzgar(llm, pregunta, respuesta, hechos):
     """Nota del juez a una respuesta: `{'nota': int de 1 a 5, 'motivo': str}`.
 
@@ -238,6 +249,7 @@ def juzgar(llm, pregunta, respuesta, hechos):
             [{"rol": "usuario", "texto": prompt}],
             [],
             usar_herramientas=False,
+            timeout=segundos_juez(),
         ).texto
     except Exception as error:
         return {"nota": None, "motivo": f"error: el juez ha fallado ({type(error).__name__})"}
@@ -408,9 +420,11 @@ class _LLMEspia(LLM):
         self.herramientas = []
         self.argumentos = []  # {"herramienta", "argumentos"}, para diagnosticar fallos
 
-    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+    def conversar(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
         respuesta = self._llm.conversar(
-            sistema, mensajes, herramientas, usar_herramientas
+            sistema, mensajes, herramientas, usar_herramientas, timeout=timeout
         )
         self.herramientas += [llamada.nombre for llamada in respuesta.llamadas]
         self.argumentos += [

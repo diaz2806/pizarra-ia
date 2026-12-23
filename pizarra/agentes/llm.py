@@ -63,12 +63,24 @@ def timeout():
     return _numero("PIZARRA_LLM_TIMEOUT", TIMEOUT, float)
 
 
+_timeout_del_entorno = timeout  # `conversar` tiene un parámetro `timeout` que lo tapa
+
+
 def max_tokens():
     return _numero("PIZARRA_LLM_MAX_TOKENS", MAX_TOKENS, int)
 
 
 def num_ctx():
     return _numero("PIZARRA_OLLAMA_NUM_CTX", NUM_CTX, int)
+
+
+class TiempoAgotado(Exception):
+    """La llamada al modelo ha superado su `timeout`."""
+
+
+def _es_timeout(error):
+    """Si `error` es un timeout del SDK (sin importarlo) o del sistema."""
+    return isinstance(error, TimeoutError) or type(error).__name__ == "APITimeoutError"
 
 
 @dataclass
@@ -93,9 +105,13 @@ def _con_traza(conversar):
     """Envuelve `conversar` para anotar una traza de Langfuse (no-op si está apagado)."""
 
     @functools.wraps(conversar)
-    def envuelto(self, sistema, mensajes, herramientas, usar_herramientas=True):
+    def envuelto(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
         if not observabilidad.activa():
-            return conversar(self, sistema, mensajes, herramientas, usar_herramientas)
+            return conversar(
+                self, sistema, mensajes, herramientas, usar_herramientas, timeout
+            )
         entrada = {"sistema": sistema, "mensajes": _resumir(mensajes)}
         with observabilidad.trazar(
             f"llm.{type(self).__name__}",
@@ -105,7 +121,9 @@ def _con_traza(conversar):
             temperatura=temperatura(),
             usar_herramientas=usar_herramientas,
         ) as traza:
-            respuesta = conversar(self, sistema, mensajes, herramientas, usar_herramientas)
+            respuesta = conversar(
+                self, sistema, mensajes, herramientas, usar_herramientas, timeout
+            )
             traza.actualizar(
                 output={
                     "texto": respuesta.texto,
@@ -139,11 +157,16 @@ class LLM(ABC):
             cls.conversar = _con_traza(cls.__dict__["conversar"])
 
     @abstractmethod
-    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+    def conversar(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
         """Siguiente turno del modelo, como `RespuestaLLM`.
 
         Con `usar_herramientas=False` se le pide que responda sin llamarlas. Siguen
         declaradas porque la conversación puede contener llamadas anteriores.
+
+        `timeout` (segundos) sustituye al de ``PIZARRA_LLM_TIMEOUT`` en esta llamada.
+        Si se agota, lanza `TiempoAgotado`.
         """
 
 
@@ -160,13 +183,16 @@ class LLMFalso(LLM):
         self._respuestas = None if respuestas is None else list(respuestas)
         self.peticiones = []
 
-    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
+    def conversar(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
         self.peticiones.append(
             {
                 "sistema": sistema,
                 "mensajes": list(mensajes),
                 "herramientas": herramientas,
                 "usar_herramientas": usar_herramientas,
+                "timeout": timeout,
             }
         )
         if self._respuestas is None:
@@ -189,11 +215,26 @@ class LLMCompatibleOpenAI(LLM):
                 base_url=url or os.environ.get("PIZARRA_LLM_URL") or URL_OLLAMA,
                 # Ollama no la comprueba, pero el SDK exige alguna.
                 api_key=os.environ.get("PIZARRA_LLM_CLAVE") or "ollama",
+                # Sin reintentos ocultos: cada llamada dura como mucho su timeout.
+                max_retries=0,
             )
         self._cliente = cliente
 
-    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
-        respuesta = self._cliente.chat.completions.create(
+    def conversar(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
+        try:
+            respuesta = self._pedir(
+                sistema, mensajes, herramientas, usar_herramientas, timeout
+            )
+        except Exception as error:
+            if _es_timeout(error):
+                raise TiempoAgotado(str(error)) from error
+            raise
+        return self._respuesta(respuesta)
+
+    def _pedir(self, sistema, mensajes, herramientas, usar_herramientas, timeout):
+        return self._cliente.chat.completions.create(
             model=self.modelo,
             messages=[{"role": "system", "content": sistema}]
             + [self._mensaje(m) for m in mensajes],
@@ -210,11 +251,14 @@ class LLMCompatibleOpenAI(LLM):
             ],
             tool_choice="auto" if usar_herramientas else "none",
             temperature=temperatura(),
-            timeout=timeout(),
+            timeout=_timeout_del_entorno() if timeout is None else timeout,
             max_tokens=max_tokens(),
             # Sin esto Ollama usa un contexto pequeño y corta el prompt sin avisar.
             extra_body={"options": {"num_ctx": num_ctx()}},
         )
+
+    @staticmethod
+    def _respuesta(respuesta):
         mensaje = respuesta.choices[0].message
         uso = getattr(respuesta, "usage", None)
         return RespuestaLLM(
@@ -266,12 +310,25 @@ class LLMAnthropic(LLM):
             cliente = Anthropic()
         self._cliente = cliente
 
-    def conversar(self, sistema, mensajes, herramientas, usar_herramientas=True):
-        respuesta = self._cliente.messages.create(
+    def conversar(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
+        try:
+            respuesta = self._pedir(
+                sistema, mensajes, herramientas, usar_herramientas, timeout
+            )
+        except Exception as error:
+            if _es_timeout(error):
+                raise TiempoAgotado(str(error)) from error
+            raise
+        return self._respuesta(respuesta)
+
+    def _pedir(self, sistema, mensajes, herramientas, usar_herramientas, timeout):
+        return self._cliente.messages.create(
             model=self.modelo,
             max_tokens=max_tokens(),
             temperature=temperatura(),
-            timeout=timeout(),
+            timeout=_timeout_del_entorno() if timeout is None else timeout,
             system=sistema,
             messages=self._mensajes(mensajes),
             tools=[
@@ -284,6 +341,9 @@ class LLMAnthropic(LLM):
             ],
             tool_choice={"type": "auto" if usar_herramientas else "none"},
         )
+
+    @staticmethod
+    def _respuesta(respuesta):
         bloques = respuesta.content
         uso = getattr(respuesta, "usage", None)
         return RespuestaLLM(

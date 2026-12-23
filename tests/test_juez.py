@@ -62,6 +62,28 @@ def test_prompt_con_pregunta_respuesta_y_hechos():
     assert peticion["usar_herramientas"] is False
 
 
+def test_el_juez_usa_300_segundos_por_defecto(monkeypatch):
+    monkeypatch.delenv("PIZARRA_JUEZ_SEGUNDOS", raising=False)
+    llm = LLMFalso(['{"nota": 3, "motivo": "ok"}'])
+    juzgar(llm, "p", "r", HECHOS)
+    assert llm.peticiones[0]["timeout"] == 300
+
+
+def test_el_juez_usa_pizarra_juez_segundos(monkeypatch):
+    monkeypatch.setenv("PIZARRA_JUEZ_SEGUNDOS", "45")
+    llm = LLMFalso(['{"nota": 3, "motivo": "ok"}'])
+    juzgar(llm, "p", "r", HECHOS)
+    assert llm.peticiones[0]["timeout"] == 45
+
+
+@pytest.mark.parametrize("valor", ["abc", "0", "-5"])
+def test_pizarra_juez_segundos_no_valido_usa_el_defecto(monkeypatch, valor):
+    monkeypatch.setenv("PIZARRA_JUEZ_SEGUNDOS", valor)
+    llm = LLMFalso(['{"nota": 3, "motivo": "ok"}'])
+    juzgar(llm, "p", "r", HECHOS)
+    assert llm.peticiones[0]["timeout"] == 300
+
+
 def test_juez_con_el_modelo_por_defecto(monkeypatch):
     monkeypatch.setenv("PIZARRA_LLM", "falso")
     monkeypatch.delenv("PIZARRA_JUEZ_MODELO", raising=False)

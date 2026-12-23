@@ -21,6 +21,7 @@ from pizarra.agentes.llm import (
     LLMFalso,
     LlamadaHerramienta,
     RespuestaLLM,
+    TiempoAgotado,
     crear_llm,
 )
 from pizarra.agentes.observador import Alerta
@@ -600,6 +601,105 @@ def test_sin_tiempo_deja_de_consultar_y_responde_con_lo_que_tiene(consultas, mon
     assert not respuesta.verificada
     assert len(llm.peticiones) == 2
     assert respuesta.fuentes == []
+
+
+class _LLMLento(LLMFalso):
+    """Cada llamada tarda más que su timeout: avanza el reloj falso y lo agota."""
+
+    def __init__(self, reloj, duracion=10_000):
+        super().__init__()
+        self.reloj = reloj
+        self.duracion = duracion
+
+    def conversar(
+        self, sistema, mensajes, herramientas, usar_herramientas=True, timeout=None
+    ):
+        self.peticiones.append({"timeout": timeout})
+        if self.duracion > timeout:
+            self.reloj.ahora += timeout
+            raise TiempoAgotado("timeout")
+        self.reloj.ahora += self.duracion
+        return RespuestaLLM("Hubo 99 tiros.")
+
+
+class _Reloj:
+    def __init__(self):
+        self.ahora = 0.0
+
+    def __call__(self):
+        return self.ahora
+
+
+def test_llm_que_tarda_mas_que_el_limite_acaba_en_el_limite(consultas, monkeypatch):
+    import pizarra.agentes.analista as modulo
+
+    monkeypatch.setattr(modulo, "TIEMPO_MAXIMO", 600)
+    monkeypatch.setenv("PIZARRA_LLM_TIMEOUT", "300")
+    reloj = _Reloj()
+    llm = _LLMLento(reloj)
+
+    respuesta = Analista(llm, consultas, reloj=reloj).responder("¿Tiros?", FINAL)
+
+    assert respuesta.texto == SIN_RESPUESTA and not respuesta.verificada
+    assert len(llm.peticiones) == 1  # no reintenta tras agotarse
+    assert llm.peticiones[0]["timeout"] == 300
+    assert reloj.ahora <= 600
+
+
+def test_el_timeout_de_cada_llamada_es_lo_que_queda_con_minimo_de_5s(
+    consultas, monkeypatch
+):
+    import pizarra.agentes.analista as modulo
+
+    monkeypatch.setenv("PIZARRA_LLM_TIMEOUT", "300")
+    reloj = _Reloj()
+    monkeypatch.setattr(modulo, "TIEMPO_MAXIMO", 100)
+    conversacion = modulo._Conversacion("p", [], limite=100, reloj=reloj)
+    assert conversacion.timeout_llamada() == 100
+    reloj.ahora = 70
+    assert conversacion.timeout_llamada() == 30
+    reloj.ahora = 99
+    assert conversacion.timeout_llamada() == 5
+    reloj.ahora = 500
+    assert conversacion.timeout_llamada() == 5
+
+
+def test_el_cliente_openai_se_crea_sin_reintentos(monkeypatch):
+    creado = {}
+
+    class OpenAIFalso:
+        def __init__(self, **kwargs):
+            creado.update(kwargs)
+
+    openai = pytest.importorskip("openai")
+    monkeypatch.setattr(openai, "OpenAI", OpenAIFalso)
+
+    LLMCompatibleOpenAI(modelo="m")
+
+    assert creado["max_retries"] == 0
+
+
+def test_timeout_de_conversar_sustituye_al_del_entorno(monkeypatch):
+    monkeypatch.setenv("PIZARRA_LLM_TIMEOUT", "300")
+    enviado = {}
+    LLMCompatibleOpenAI(modelo="m", cliente=_cliente_openai(enviado)).conversar(
+        "s", [{"rol": "usuario", "texto": "x"}], [HERRAMIENTA], timeout=12
+    )
+    assert enviado["timeout"] == 12
+
+
+def test_el_timeout_del_cliente_openai_pasa_a_tiempo_agotado():
+    class APITimeoutError(Exception):
+        pass
+
+    def create(**kwargs):
+        raise APITimeoutError("Request timed out.")
+
+    cliente = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    with pytest.raises(TiempoAgotado):
+        LLMCompatibleOpenAI(modelo="m", cliente=cliente).conversar("s", [], [])
 
 
 def test_responder_sin_partido_pregunta_por_el_torneo(consultas):
