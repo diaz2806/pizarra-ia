@@ -31,6 +31,8 @@ from pizarra.herramientas import (
     ejecutar,
     validar,
 )
+from pizarra.agentes.llm import TiempoAgotado
+from pizarra.agentes.llm import timeout as llm_timeout
 from pizarra.metricas import lectura
 from pizarra.metricas.dominio import dominio_por_tramos
 from pizarra.metricas.estilos import agrupar_estilos, etiqueta_estilo
@@ -51,8 +53,9 @@ MAX_REESCRITURAS = 2
 MAX_LLAMADAS_TOTAL = 12  # por respuesta
 # Tiempo de una respuesta, en segundos (`PIZARRA_ANALISTA_SEGUNDOS`). Al pasarlo, el
 # Analista deja de consultar y de reescribir y responde con lo que tenga. Cada turno del
-# modelo tiene además su propio límite (`PIZARRA_LLM_TIMEOUT`).
+# modelo dura como mucho `min(PIZARRA_LLM_TIMEOUT, tiempo que queda)`, con mínimo de 5 s.
 TIEMPO_MAXIMO = float(os.environ.get("PIZARRA_ANALISTA_SEGUNDOS", "600"))
+TIMEOUT_MINIMO = 5.0  # s: lo menos que se le da a una llamada al modelo
 MAX_CARACTERES_HERRAMIENTA = 12000  # `PIZARRA_MAX_CARACTERES_HERRAMIENTA`
 CARPETA_LOGS = Path("logs") / "analista"  # `PIZARRA_LOGS` cambia la carpeta `logs`
 SIN_RESPUESTA = "No se ha podido redactar una respuesta."
@@ -178,7 +181,9 @@ def _simplificar(texto):
 
 
 class Analista:
-    def __init__(self, llm, consultas, carpeta_logs=None, al_progreso=None):
+    def __init__(
+        self, llm, consultas, carpeta_logs=None, al_progreso=None, reloj=time.perf_counter
+    ):
         """`al_progreso(paso)`, si se pasa, recibe lo que va haciendo el Analista:
 
         - `{"paso": "herramienta", "herramienta": nombre}` antes de cada consulta;
@@ -186,7 +191,9 @@ class Analista:
         - `{"paso": "reescribiendo", "sin_respaldo": [...]}` si lo rechaza.
 
         Sirve para enseñar el progreso en la app; un fallo suyo no para la respuesta.
+        `reloj` (segundos, por defecto `time.perf_counter`) se inyecta en los tests.
         """
+        self._reloj = reloj
         self._llm = llm
         self._consultas = consultas
         self._al_progreso = al_progreso
@@ -260,8 +267,10 @@ class Analista:
         return FASES_ES.get(pedida, pedida).lower() if pedida != actual else None
 
     def _analizar(self, peticion, hechos, partido_id=None):
-        inicio = time.perf_counter()
-        conversacion = _Conversacion(peticion, hechos, limite=inicio + TIEMPO_MAXIMO)
+        inicio = self._reloj()
+        conversacion = _Conversacion(
+            peticion, hechos, limite=inicio + TIEMPO_MAXIMO, reloj=self._reloj
+        )
         for reescrituras in range(MAX_REESCRITURAS + 1):
             texto = sin_enlaces(self._redactar(conversacion))
             self._avisar(paso="verificando")
@@ -275,6 +284,7 @@ class Analista:
                 (texto and veredicto.ok)
                 or reescrituras == MAX_REESCRITURAS
                 or conversacion.sin_tiempo()
+                or conversacion.agotada
             ):
                 break
             self._avisar(paso="reescribiendo", sin_respaldo=veredicto.cifras_sin_respaldo)
@@ -343,7 +353,7 @@ class Analista:
             "herramientas": conversacion.registro,
             "tokens_entrada": conversacion.tokens("tokens_entrada"),
             "tokens_salida": conversacion.tokens("tokens_salida"),
-            "latencia_s": round(time.perf_counter() - inicio, 3),
+            "latencia_s": round(self._reloj() - inicio, 3),
             "veredicto": {
                 "ok": respuesta.veredicto.ok,
                 "cifras_sin_respaldo": list(respuesta.veredicto.cifras_sin_respaldo),
@@ -368,9 +378,18 @@ class Analista:
         insistencias = 0  # turnos en los que pide herramientas sin tenerlas
         while True:
             disponibles = conversacion.quedan_herramientas()
-            respuesta = self._llm.conversar(
-                SISTEMA, conversacion.mensajes, HERRAMIENTAS, disponibles
-            )
+            try:
+                respuesta = self._llm.conversar(
+                    SISTEMA,
+                    conversacion.mensajes,
+                    HERRAMIENTAS,
+                    disponibles,
+                    timeout=conversacion.timeout_llamada(),
+                )
+            except TiempoAgotado:
+                # Sin excepción: la respuesta sale como «sin respuesta por tiempo».
+                conversacion.agotada = True
+                return ""
             conversacion.respuestas.append(respuesta)
             escrita = _es_llamada_escrita(respuesta.texto)
             if not respuesta.llamadas and respuesta.texto and not escrita:
@@ -442,8 +461,10 @@ class _Conversacion:
     con su presupuesto), con un tope total por respuesta.
     """
 
-    def __init__(self, peticion, hechos, limite=None):
-        self.limite = limite  # `time.perf_counter()` a partir del que no hay más tiempo
+    def __init__(self, peticion, hechos, limite=None, reloj=time.perf_counter):
+        self.limite = limite  # valor de `reloj()` a partir del que no hay más tiempo
+        self._reloj = reloj
+        self.agotada = False  # una llamada al modelo ha superado su timeout
         self.mensajes = []
         self.hechos = hechos
         self.llamadas = 0  # total
@@ -458,7 +479,15 @@ class _Conversacion:
         self.fallos_formato = 0
 
     def sin_tiempo(self):
-        return self.limite is not None and time.perf_counter() >= self.limite
+        return self.limite is not None and self._reloj() >= self.limite
+
+    def timeout_llamada(self):
+        """Timeout de la próxima llamada al modelo: el de ``PIZARRA_LLM_TIMEOUT`` o,
+        si es menor, el tiempo que queda; nunca menos de `TIMEOUT_MINIMO`."""
+        timeout = llm_timeout()
+        if self.limite is not None:
+            timeout = min(timeout, self.limite - self._reloj())
+        return max(timeout, TIMEOUT_MINIMO)
 
     def quedan_herramientas(self):
         return (
