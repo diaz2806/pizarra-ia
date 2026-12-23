@@ -3,7 +3,18 @@ statsbombpy
 mplsoccer
 pandas
 pandera
+scikit-learn
 sqlalchemy
 psycopg[binary]
 jupyterlab
 pytest
+mcp>=2,<3
+openai
+anthropic
+pyyaml
+fastapi
+uvicorn[standard]
+python-multipart
+httpx
+# Opcional: trazas con Langfuse (ver pizarra/observabilidad.py). Sin LANGFUSE_* no se usa.
+# langfuse>=3,<4

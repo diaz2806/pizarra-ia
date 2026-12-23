@@ -1,0 +1,266 @@
+.pagina {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.volver::before {
+  content: '←';
+  margin-right: var(--espacio-sm);
+}
+
+.pagina h1 {
+  margin: 0;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--separacion);
+  align-items: start;
+  margin-top: var(--espacio-xl);
+}
+
+.ranking,
+.goleadoresPanel {
+  padding: var(--espacio-xl);
+}
+
+.ranking h2,
+.goleadoresPanel h2 {
+  margin: 0 0 var(--espacio-md);
+}
+
+/* Tabla de selecciones */
+.desplazable {
+  overflow-x: auto;
+  border-radius: var(--radio-dato);
+  /* Aviso de que hay más columnas: una sombra en el borde derecho que desaparece al llegar
+     al final (la tapa la capa «local», que se desplaza con el contenido). Funcional, no
+     de adorno: en el móvil la tabla corta «xG/partido» y no se notaba que seguía. */
+  background:
+    linear-gradient(to left, var(--grada) 40%, transparent) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.5), transparent) right center / 16px 100%
+      no-repeat scroll;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-sm);
+}
+
+.tabla th,
+.tabla td {
+  padding: 0 var(--espacio-sm);
+  border-bottom: 1px solid var(--linea);
+  white-space: nowrap;
+}
+
+.tabla thead th {
+  font-weight: 600;
+  color: var(--cal-tenue);
+  text-align: right;
+}
+
+.tabla thead th[aria-sort='ascending'],
+.tabla thead th[aria-sort='descending'] {
+  color: var(--amarilla);
+}
+
+.tabla thead .primera {
+  text-align: left;
+}
+
+.tabla tbody th {
+  font-weight: 400;
+  text-align: left;
+}
+
+/* La selección se queda a la vista al desplazar la tabla en pantallas estrechas. */
+.primera {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--grada);
+}
+
+.tabla td.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-xs);
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabla thead button:focus-visible,
+.enlace:focus-visible,
+.volver:focus-visible,
+.desplazable:focus-visible {
+  outline: var(--foco-ancho) solid var(--foco);
+  outline-offset: var(--foco-separacion);
+}
+
+.tabla tbody tr:hover th,
+.tabla tbody tr:hover td {
+  background: var(--grada-alta);
+}
+
+.enlace {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  color: var(--cal);
+  text-decoration: none;
+}
+
+.enlace:hover .nombre {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.enlace svg {
+  flex: none;
+  width: 22px;
+  height: 15px;
+}
+
+.sigla {
+  min-width: 2.4em;
+  color: var(--cal-tenue);
+  font: 600 var(--texto-sm) / 1 var(--cond);
+  letter-spacing: 0.04em;
+}
+
+.leyenda {
+  margin: var(--espacio-md) 0 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+}
+
+.fuente {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--espacio-sm);
+}
+
+/* Goleadores */
+.goleadores {
+  display: grid;
+  gap: var(--espacio-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goleadores li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espacio-md);
+  min-height: 52px;
+}
+
+.quien {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jugador {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.equipo {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+}
+
+.equipo svg {
+  flex: none;
+  width: 18px;
+  height: 12px;
+}
+
+.barras {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--espacio-xs);
+}
+
+.barras i,
+.clave {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.golesBarra {
+  background: var(--amarilla);
+}
+
+.xgBarra {
+  background: var(--cal-tenue);
+}
+
+.clave {
+  display: inline-block;
+  width: 14px;
+  margin: 0 var(--espacio-xs) 1px 0;
+}
+
+.cifras {
+  display: grid;
+  justify-items: end;
+  line-height: 1.1;
+}
+
+.cifras strong {
+  font: 700 var(--texto-xl) / 1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.cifras small {
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+}
+
+@media (max-width: 1100px) {
+  .rejilla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .ranking,
+  .goleadoresPanel {
+    padding: var(--espacio-lg);
+  }
+}

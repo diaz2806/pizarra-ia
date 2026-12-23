@@ -1,0 +1,179 @@
+/* Escritorio: 7 + 5 columnas, como el prototipo. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    'campo campo campo campo campo campo campo vest vest vest vest vest'
+    'momentum momentum momentum momentum momentum momentum momentum vest vest vest vest vest'
+    'cara cara cara cara cara cara cara pregunta pregunta pregunta pregunta pregunta'
+    'jugadores jugadores jugadores jugadores jugadores jugadores jugadores pregunta pregunta pregunta pregunta pregunta'
+    'tiros tiros tiros tiros tiros tiros tiros pregunta pregunta pregunta pregunta pregunta';
+  gap: var(--separacion);
+}
+
+.tiros {
+  grid-area: tiros;
+}
+
+.jugadores {
+  grid-area: jugadores;
+  font-size: var(--texto-sm);
+}
+
+.campo {
+  grid-area: campo;
+}
+
+.momentum {
+  grid-area: momentum;
+}
+
+.vestuario {
+  grid-area: vest;
+}
+
+.caraACara {
+  grid-area: cara;
+}
+
+.pregunta {
+  grid-area: pregunta;
+}
+
+.informe {
+  display: inline-block;
+  margin-top: var(--espacio-md);
+  color: var(--amarilla);
+  font-size: var(--texto-sm);
+}
+
+/* Franja discreta de los partidos subidos por el usuario (T1303). */
+.subido {
+  margin: var(--espacio-sm) auto;
+  padding: 2px var(--espacio-md);
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  background: var(--grada);
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.pestanas {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .informe {
+    min-height: 44px;
+    padding: var(--espacio-md) 0;
+  }
+}
+
+/* El vestuario ocupa su zona entera, también cuando la fila es más alta que su contenido. */
+.vestuario {
+  display: flex;
+}
+
+.vestuario > :global(.panel) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Escritorio: el vestuario arranca arriba, alineado con el campo, y mide lo que campo +
+   momentum. Su contenido no cuenta para el alto de las filas (el panel va en absoluto):
+   lo dicta la columna izquierda, y el feed tiene su propio scroll. */
+@media (min-width: 1024px) {
+  .vestuario {
+    position: relative;
+    min-height: 320px; /* Excepción: pantallas bajas, para que el panel no se quede minúsculo. */
+  }
+
+  .vestuario > :global(.panel) {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* Jerarquía: el campo manda; el resto es secundario y pesa menos. */
+.campo {
+  border-color: var(--cal-tenue);
+}
+
+.caraACara,
+.pregunta {
+  font-size: var(--texto-sm);
+}
+
+/* Tableta estrecha: campo y momentum a todo el ancho; vestuario y cara a cara en dos columnas.
+   A 1024 px aún cabe la rejilla de escritorio (7 + 5). */
+@media (max-width: 1023px) {
+  .rejilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'campo campo'
+      'momentum momentum'
+      'vest cara'
+      'jugadores jugadores'
+      'tiros tiros'
+      'pregunta pregunta';
+  }
+}
+
+@media (max-width: 768px) {
+  /* El campo, a todo el ancho. */
+  .rejilla {
+    display: flex;
+    flex-direction: column;
+    gap: var(--espacio-md);
+  }
+
+  /* Hueco para la barra fija: sin él tapa el pie, que cita a StatsBomb. */
+  :global(.app):has(.pestanas) {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+
+  .campo {
+    padding: var(--espacio-md) var(--espacio-sm);
+  }
+
+  .oculta {
+    display: none !important;
+  }
+
+  .pestanas {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    background: var(--grada);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--linea);
+  }
+
+  .pestanas button {
+    flex: 1;
+    min-width: 44px;
+    min-height: 56px;
+    background: none;
+    border: 0;
+    color: var(--cal);
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  /* La activa no depende solo del color: más peso, subrayado, fondo y barra gruesa. */
+  .pestanas button[aria-selected='true'] {
+    color: var(--amarilla);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    background: var(--estadio);
+    box-shadow: inset 0 5px 0 var(--amarilla);
+  }
+}

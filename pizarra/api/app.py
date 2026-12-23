@@ -1,0 +1,638 @@
+"""API HTTP del frontend. Solo envuelve lo que ya existe; lo único que escribe en Gold
+son los partidos subidos (`/api/mi-partido`, ADR 0010).
+
+Arranca con ``uvicorn pizarra.api.app:app --reload``; la documentación está en `/docs`.
+
+- ``PIZARRA_DB_URL``: base de datos con Gold (usuario de solo lectura).
+- ``PIZARRA_DB_URL_ESCRITURA``: la misma base con un usuario que pueda escribir; solo la
+  usan subir y borrar partidos. Sin ella se usa ``PIZARRA_DB_URL``.
+- ``PIZARRA_DATOS``: carpeta base de datos, con los eventos de Silver (``data``).
+- ``PIZARRA_LLM`` y compañía: el modelo (ver `pizarra.agentes.llm`).
+
+Los informes generados se guardan en ``informes/`` (los de selección y los de Preparar
+rival, en ``informes/selecciones/`` y ``informes/rivales/``) y las alertas de cada partido, en
+memoria: si cambian los datos, hay que pedir ``?regenerar=true`` y reiniciar. Las
+respuestas verificadas del Analista, en ``informes/respuestas/`` (ver
+`pizarra.api.respuestas`): si cambian los datos, se borra esa carpeta.
+
+Los errores llegan al cliente como ``{"detail": ...}``, sin trazas ni rutas.
+"""
+
+import json
+import logging
+import os
+import queue
+import tempfile
+import threading
+import time
+from contextlib import contextmanager
+from dataclasses import asdict
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Path as ParametroRuta
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from pydantic import BaseModel, StringConstraints
+from sqlalchemy import create_engine
+
+from pizarra.agentes.analista import Analista
+from pizarra.agentes.informe import datos_informe, generar_informe
+from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
+from pizarra.agentes.llm import crear_llm
+from pizarra.agentes.observador import Observador
+from pizarra.agentes.rival import preparar_rival
+from pizarra.api.proactivo import Explicador, clave_alerta
+from pizarra.api.respuestas import Respuestas
+from pizarra.consultas import Consultas
+from pizarra.ingesta.gold import resultado_eventos
+from pizarra.ingesta import subida
+from pizarra.ingesta.pipeline import leer_eventos_silver
+from pizarra.metricas.calcular import rejilla_gold
+from pizarra.replay.fuente import ReplaySource
+
+RAIZ = Path(__file__).resolve().parents[2]
+ORIGEN_FRONTEND = "http://localhost:5173"  # el servidor de desarrollo de Vite
+VELOCIDAD_MAXIMA = 1000
+MIN_PREGUNTA = 3  # caracteres, sin contar los espacios de los extremos
+MAX_PREGUNTA = 500
+MAX_SELECCION = 60  # caracteres del nombre o id de una selección
+MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
+
+# Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
+CAMPOS_EVENTO = {
+    "periodo": "period",
+    "minuto": "minute",
+    "segundo": "second",
+    "tipo": "tipo",
+    "seleccion": "team",
+    "jugador": "player",
+    "x": "x",
+    "y": "y",
+    "fin_x": "fin_x",
+    "fin_y": "fin_y",
+    "xg": "shot_statsbomb_xg",
+    "resultado": "resultado",
+}
+
+# Dónde se guardan las respuestas sobre todo el torneo (`informes/respuestas/0.json`).
+CLAVE_TORNEO = 0
+
+PartidoId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
+JugadorId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
+# Nombre (`Spain`) o id de la selección.
+SeleccionRuta = Annotated[str, ParametroRuta(min_length=1, max_length=MAX_SELECCION)]
+
+registro = logging.getLogger(__name__)
+
+
+class AlertaPedida(BaseModel):
+    """Identifica una alerta del replay. Se puede enviar tal cual llegó.
+
+    Lo demás (descripción y cifras) se ignora: lo vuelve a calcular el Observador,
+    para que el cliente no pueda dar por buena una cifra suya.
+    """
+
+    minuto: int
+    segundo: int
+    tipo: str
+    seleccion: str
+
+
+class Pregunta(BaseModel):
+    texto: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=MIN_PREGUNTA, max_length=MAX_PREGUNTA
+        ),
+    ]
+
+
+def crear_app(
+    consultas=None,
+    datos=None,
+    llm=None,
+    informes=RAIZ / "informes",
+    dormir=time.sleep,
+    proactivo=None,
+):
+    """La aplicación. Sin argumentos, todo sale de las variables de entorno.
+
+    La base de datos y el modelo se crean al usarlos por primera vez: la API arranca
+    y muestra `/docs` aunque falten.
+    """
+    app = FastAPI(title="TacticFox", description="Datos: StatsBomb Open Data.")
+    recursos = {"consultas": consultas, "llm": llm}
+    guardadas = Respuestas(Path(informes) / "respuestas")
+    explicadas = Respuestas(Path(informes) / "explicaciones")
+
+    def gold():
+        if recursos["consultas"] is None:
+            url = os.environ.get("PIZARRA_DB_URL")
+            if not url:
+                registro.error("Falta la variable de entorno PIZARRA_DB_URL")
+                raise HTTPException(503, "La base de datos no está configurada")
+            recursos["consultas"] = Consultas(url)
+        return recursos["consultas"]
+
+    def motor_escritura():
+        """El engine para subir y borrar partidos subidos (los únicos que escribe la API)."""
+        url = os.environ.get("PIZARRA_DB_URL_ESCRITURA")
+        if not url:
+            return gold().engine
+        if "escritura" not in recursos:
+            recursos["escritura"] = create_engine(url)
+        return recursos["escritura"]
+
+    def modelo():
+        if recursos["llm"] is None:
+            recursos["llm"] = crear_llm()
+        return recursos["llm"]
+
+    def analista(al_progreso=None):
+        return Analista(modelo(), gold(), al_progreso=al_progreso)
+
+    def explicar_alerta(partido_id, alerta):
+        """La explicación guardada de `alerta` o una nueva (se guarda si se verifica)."""
+        clave = clave_alerta(alerta)
+        guardada = explicadas.buscar(partido_id, clave, modelo().modelo)
+        if guardada is not None:
+            return {**guardada, "guardada": True}
+        respuesta = asdict(analista().explicar(alerta, partido_id))
+        explicadas.guardar(partido_id, clave, respuesta)
+        return {**respuesta, "guardada": False}
+
+    # `proactivo`: un `Explicador`, `False` para no explicar solo, o `None` para leer
+    # PIZARRA_PROACTIVO (por defecto, sí).
+    if proactivo is None:
+        proactivo = os.environ.get("PIZARRA_PROACTIVO", "1") != "0"
+    if proactivo is True:
+        proactivo = Explicador(
+            lambda partido_id, alerta: _solo_verificada(explicar_alerta(partido_id, alerta))
+        )
+    explicador = proactivo or None
+
+    def responder(partido_id, texto, al_progreso=None):
+        """La respuesta guardada o una nueva, que se guarda si está verificada."""
+        # `partido_id=None`: pregunta sobre el torneo. Sus respuestas se guardan con la
+        # clave `CLAVE_TORNEO`, que ningún partido tiene (`PartidoId` exige 1 o más).
+        clave = CLAVE_TORNEO if partido_id is None else partido_id
+        guardada = guardadas.buscar(clave, texto, modelo().modelo)
+        if guardada is not None:
+            return {**guardada, "guardada": True}
+        respuesta = asdict(analista(al_progreso).responder(texto, partido_id))
+        guardadas.guardar(clave, texto, respuesta)
+        return {**respuesta, "guardada": False}
+
+    def partido_o_404(partido_id):
+        consultas = gold()  # fuera del `try`: sus errores no son un 404
+        try:
+            return consultas.partido(partido_id)
+        except ValueError:
+            raise HTTPException(404, "No existe el partido") from None
+
+    def carpeta_datos():
+        return datos or os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+
+    def eventos_o_404(partido_id):
+        base = carpeta_datos()
+        try:
+            eventos = leer_eventos_silver(base, partido_id)
+        except FileNotFoundError:
+            raise HTTPException(404, "No hay eventos de este partido") from None
+        return eventos.assign(resultado=resultado_eventos(eventos))
+
+    @lru_cache(maxsize=1)
+    def rejilla():
+        """La rejilla de xT de Gold, o `None`: sin ella no hay `amenaza_sostenida`."""
+        try:
+            return rejilla_gold(gold().engine)
+        except Exception:
+            registro.warning("Sin rejilla de xT: no habrá alertas de amenaza")
+            return None
+
+    @lru_cache(maxsize=MAX_ALERTAS_EN_MEMORIA)
+    def alertas_de(partido_id):
+        # Si no hay eventos lanza el 404, y las excepciones no se guardan.
+        return tuple(_alertas(eventos_o_404(partido_id), rejilla()))
+
+    @app.middleware("http")
+    async def ocultar_errores(peticion, siguiente):
+        # Un `exception_handler(Exception)` respondería por fuera de CORS.
+        try:
+            return await siguiente(peticion)
+        except Exception:
+            registro.exception("Error en %s", peticion.url.path)
+            return JSONResponse({"detail": "Error interno"}, status_code=500)
+
+    # Se añade después para que envuelva también las respuestas de error.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[ORIGEN_FRONTEND],
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type"],
+    )
+
+    @app.get("/api/partidos")
+    def listar_partidos(fase: str | None = None):
+        """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…)."""
+        return gold().listar_partidos(fase)
+
+    @app.post("/api/mi-partido")
+    def subir_partido(
+        eventos: UploadFile,
+        alineaciones: UploadFile,
+        peticion: Request,
+        local: Annotated[str, Form()] = "",
+        visitante: Annotated[str, Form()] = "",
+        fecha: Annotated[str, Form()] = "",
+        competicion: Annotated[str, Form()] = "",
+    ):
+        """Sube un partido de StatsBomb Open Data (ADR 0010): `events/<id>.json` y
+        `lineups/<id>.json` más los datos del formulario. Devuelve `{partido_id}`."""
+        largo = peticion.headers.get("content-length", "")
+        if largo.isdecimal() and int(largo) > 2 * subida.MAX_BYTES + 1024 * 1024:
+            raise HTTPException(422, "Los ficheros son demasiado grandes.")
+        contenidos = []
+        for fichero, nombre in ((eventos, "eventos"), (alineaciones, "alineaciones")):
+            contenido = fichero.file.read(subida.MAX_BYTES + 1)  # con tope
+            if len(contenido) > subida.MAX_BYTES:
+                raise HTTPException(
+                    422,
+                    f"El fichero de {nombre} ocupa más de {subida.MAX_BYTES // (1024 * 1024)} MB.",
+                )
+            contenidos.append(contenido)
+        metadatos = {
+            "local": local,
+            "visitante": visitante,
+            "fecha": fecha,
+            "competicion": competicion,
+        }
+        try:
+            partido_id = subida.ingerir_subido(
+                motor_escritura(), *contenidos, metadatos, base=carpeta_datos()
+            )
+        except subida.ErrorSubida as error:
+            raise HTTPException(422, str(error)) from None
+        alertas_de.cache_clear()
+        return {"partido_id": partido_id}
+
+    @app.get("/api/mi-partido")
+    def listar_subidos():
+        """Los partidos que ha subido el usuario."""
+        return gold().listar_partidos(origen="subido")
+
+    @app.delete("/api/mi-partido/{partido_id}")
+    def borrar_partido_subido(partido_id: PartidoId):
+        """Borra un partido subido. Los de la Euro no se pueden borrar."""
+        try:
+            subida.borrar_subido(motor_escritura(), partido_id, base=carpeta_datos())
+        except subida.ErrorSubida as error:
+            existe = "No existe" in str(error)
+            raise HTTPException(404 if existe else 403, str(error)) from None
+        alertas_de.cache_clear()
+        guardadas.olvidar(partido_id)
+        explicadas.olvidar(partido_id)
+        (Path(informes) / f"{partido_id}.md").unlink(missing_ok=True)
+        return {"partido_id": partido_id}
+
+    @app.get("/api/partidos/{partido_id}")
+    def partido(partido_id: PartidoId):
+        """Fecha, fase, selecciones y marcador."""
+        return partido_o_404(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/metricas")
+    def metricas(partido_id: PartidoId):
+        """Métricas del partido y por tramos, cada una con su fuente."""
+        partido_o_404(partido_id)
+        return {
+            "partido": gold().metricas_partido(partido_id),
+            "tramos": gold().metricas_tramos(partido_id),
+            "resumen": gold().resumen_partido(partido_id),
+        }
+
+    @app.get("/api/partidos/{partido_id}/red-pases/{seleccion}")
+    def red_pases(partido_id: PartidoId, seleccion: str):
+        """Red de pases de una selección, por nombre (`Spain`) o id, con dorsales."""
+        partido_o_404(partido_id)
+        try:
+            return gold().red_pases(partido_id, seleccion, dorsales=True)
+        except (ValueError, OverflowError):
+            raise HTTPException(404, "No existe la selección") from None
+
+    @app.get("/api/partidos/{partido_id}/tiros")
+    def tiros(partido_id: PartidoId):
+        """Los tiros del partido con posición, xG y resultado, para el mapa de tiros."""
+        partido_o_404(partido_id)
+        return gold().tiros(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/xt-jugadores")
+    def xt_jugadores(partido_id: PartidoId):
+        """Los 5 jugadores con más xT de cada selección, con apodo y dorsal."""
+        partido_o_404(partido_id)
+        return gold().xt_ranking(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/xt-zonas")
+    def xt_zonas(partido_id: PartidoId):
+        """xT generado por cada selección desde cada zona (12 x 8), para la capa Amenaza."""
+        partido_o_404(partido_id)
+        return gold().xt_zonas(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/jugadores/{jugador_id}")
+    def jugador_en_partido(partido_id: PartidoId, jugador_id: JugadorId):
+        """Un jugador en el partido: minutos, cifras, xT y sus acciones con posición."""
+        partido_o_404(partido_id)
+        try:
+            return gold().jugador_en_partido(partido_id, jugador_id)
+        except (ValueError, OverflowError):
+            raise HTTPException(404, "El jugador no jugó este partido") from None
+
+    @app.get("/api/partidos/{partido_id}/replay", response_class=StreamingResponse)
+    def replay(
+        partido_id: PartidoId,
+        velocidad: Annotated[float, Query(gt=0, le=VELOCIDAD_MAXIMA)] = 30,
+        desde: Annotated[int, Query(ge=0)] = 0,
+    ):
+        """Server-Sent Events del partido a partir del minuto `desde`.
+
+        Envía un `evento` por cada evento, una `alerta` detrás del que la provoca y
+        un `fin` al acabar: al recibirlo hay que cerrar la conexión, o `EventSource`
+        volverá a empezar. Si el Analista es proactivo, explica solo cada alerta y,
+        cuando la explicación está verificada, la manda como `explicacion`
+        (`{"alerta": ..., "respuesta": ...}`).
+        """
+        eventos = eventos_o_404(partido_id)
+        fuente = ReplaySource(eventos, velocidad, desde, dormir)
+        return StreamingResponse(
+            _emitir(eventos, fuente, partido_id, explicador, rejilla()),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.post("/api/partidos/{partido_id}/explicar")
+    def explicar(partido_id: PartidoId, pedida: AlertaPedida):
+        """Explicación del Analista de una alerta, con fuentes y veredicto."""
+        partido_o_404(partido_id)
+        clave = pedida.model_dump()
+        alerta = next(
+            (
+                alerta
+                for alerta in alertas_de(partido_id)
+                if all(getattr(alerta, campo) == valor for campo, valor in clave.items())
+            ),
+            None,
+        )
+        if alerta is None:
+            raise HTTPException(404, "No existe esa alerta en el partido")
+        with _modelo_disponible():
+            return explicar_alerta(partido_id, alerta)
+
+    @app.get("/api/torneo/ranking")
+    def ranking_torneo():
+        """Una fila por selección con sus cifras de todo el torneo, de más a menos goles."""
+        return gold().ranking_torneo()
+
+    @app.get("/api/torneo/goleadores")
+    def goleadores_torneo(limite: Annotated[int, Query(ge=1, le=50)] = 10):
+        """Los máximos goleadores del torneo, con el xG de sus tiros."""
+        return gold().goleadores_torneo(limite)
+
+    @app.post("/api/torneo/pregunta")
+    def preguntar_del_torneo(pregunta: Pregunta):
+        """Respuesta del Analista a una pregunta sobre todo el torneo."""
+        with _modelo_disponible():
+            return responder(None, pregunta.texto)
+
+    @app.post("/api/torneo/pregunta/flujo")
+    def preguntar_del_torneo_en_flujo(pregunta: Pregunta):
+        """Como `/api/partidos/{partido_id}/pregunta/flujo`, sobre todo el torneo."""
+        with _modelo_disponible():
+            modelo()  # sin modelo, el 502 llega antes de abrir el flujo
+        return StreamingResponse(
+            _en_flujo(lambda avisar: responder(None, pregunta.texto, avisar)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.post("/api/partidos/{partido_id}/pregunta")
+    def preguntar(partido_id: PartidoId, pregunta: Pregunta):
+        """Respuesta del Analista a una pregunta, con fuentes y veredicto."""
+        partido_o_404(partido_id)
+        with _modelo_disponible():
+            return responder(partido_id, pregunta.texto)
+
+    @app.post("/api/partidos/{partido_id}/pregunta/flujo")
+    def preguntar_en_flujo(partido_id: PartidoId, pregunta: Pregunta):
+        """La misma respuesta, como SSE: antes, lo que va haciendo el Analista.
+
+        Mensajes `progreso` (ver `Analista`), y al final `respuesta` o `error`.
+        """
+        partido_o_404(partido_id)
+        with _modelo_disponible():
+            modelo()  # sin modelo, el 502 llega antes de abrir el flujo
+        return StreamingResponse(
+            _en_flujo(lambda avisar: responder(partido_id, pregunta.texto, avisar)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/api/partidos/{partido_id}/informe", response_class=PlainTextResponse)
+    def informe(partido_id: PartidoId, regenerar: bool = False):
+        """Informe en Markdown: el de `informes/` o, si no está, uno nuevo que se guarda.
+
+        Con `regenerar=true` se vuelve a generar aunque ya exista.
+        """
+        ruta = Path(informes) / f"{partido_id}.md"
+        if ruta.is_file() and not regenerar:
+            texto = ruta.read_text(encoding="utf-8")
+        else:
+            partido_o_404(partido_id)
+            # Se mira antes: un `ValueError` del modelo no significa que falten datos.
+            if not (
+                gold().metricas_partido(partido_id)["datos"]
+                and gold().metricas_tramos(partido_id)["datos"]
+            ):
+                raise HTTPException(404, "No hay datos para el informe de este partido")
+            with _modelo_disponible():
+                texto = generar_informe(partido_id, analista(), gold())
+            _guardar(ruta, texto)
+        return PlainTextResponse(texto, media_type="text/markdown")
+
+    @app.get("/api/partidos/{partido_id}/informe/datos")
+    def informe_datos(partido_id: PartidoId):
+        """El informe por secciones y en JSON, cada una con su `fuente`.
+
+        Nunca llama al modelo: `texto` es el Markdown ya guardado en `informes/` y, si
+        aún no se ha generado, queda vacío (el informe se genera en `/informe`).
+        """
+        partido_o_404(partido_id)
+        ruta = Path(informes) / f"{partido_id}.md"
+        texto = ruta.read_text(encoding="utf-8") if ruta.is_file() else ""
+        alertas = alertas_de(partido_id)  # sin eventos, 404
+        try:
+            return datos_informe(partido_id, gold(), alertas, texto)
+        except ValueError:
+            raise HTTPException(404, "No hay datos para el informe de este partido") from None
+
+    def seleccion_o_404(seleccion):
+        """(id, nombre) de la selección en Gold, o 404."""
+        listado = gold().listar_partidos()["datos"]
+        try:
+            return _buscar(seleccion.strip(), listado)
+        except ValueError:
+            raise HTTPException(404, "No existe la selección") from None
+
+    def informe_de_seleccion(seleccion, regenerar, carpeta, generar):
+        ident, _ = seleccion_o_404(seleccion)
+        ruta = Path(informes) / carpeta / f"{ident}.md"
+        if ruta.is_file() and not regenerar:
+            texto = ruta.read_text(encoding="utf-8")
+        else:
+            with _modelo_disponible():
+                agente = analista()  # un modelo mal configurado es un 502, no un 404
+                try:
+                    texto = generar(ident, agente, gold())
+                except ValueError:
+                    # Sin métricas en Gold: no es un fallo del modelo.
+                    raise HTTPException(
+                        404, "No hay datos para el informe de esta selección"
+                    ) from None
+            _guardar(ruta, texto)
+        return PlainTextResponse(texto, media_type="text/markdown")
+
+    @app.get("/api/selecciones/{seleccion}/informe", response_class=PlainTextResponse)
+    def informe_seleccion(seleccion: SeleccionRuta, regenerar: bool = False):
+        """Informe de la selección en Markdown (nombre o id), guardado en `informes/`."""
+        return informe_de_seleccion(
+            seleccion, regenerar, "selecciones", generar_informe_seleccion
+        )
+
+    @app.get("/api/selecciones/{seleccion}/rival", response_class=PlainTextResponse)
+    def rival(seleccion: SeleccionRuta, regenerar: bool = False):
+        """«Preparar rival»: ficha de la selección con recomendaciones, en Markdown."""
+        return informe_de_seleccion(seleccion, regenerar, "rivales", preparar_rival)
+
+    @app.get("/api/selecciones/{seleccion}/estilo")
+    def estilo(seleccion: SeleccionRuta):
+        """Estilo de juego de la selección en el torneo, con las que se le parecen."""
+        ident, _ = seleccion_o_404(seleccion)
+        respuesta = gold().estilo_juego(ident)
+        if not respuesta["datos"]:
+            raise HTTPException(404, "Aún no hay estilos de juego calculados")
+        return respuesta
+
+    return app
+
+
+@contextmanager
+def _modelo_disponible():
+    """Un fallo del modelo (apagado, sin clave…) se responde con un 502."""
+    try:
+        yield
+    except HTTPException:
+        raise
+    except Exception:
+        registro.exception("Ha fallado el Analista")
+        raise HTTPException(502, "El Analista no está disponible") from None
+
+
+def _guardar(ruta, texto):
+    """Escribe el informe de una vez: nadie puede leerlo a medias.
+
+    Si no se puede, queda en el registro y el informe se sirve igualmente.
+    """
+    temporal = None
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=ruta.parent, suffix=".tmp", delete=False
+        ) as fichero:
+            temporal = Path(fichero.name)
+            fichero.write(texto)
+        temporal.replace(ruta)
+    except OSError:
+        registro.exception("No se ha podido guardar el informe")
+        if temporal:
+            temporal.unlink(missing_ok=True)
+
+
+def _no_esperar(segundos):
+    pass
+
+
+def _alertas(eventos, rejilla=None):
+    """Todas las alertas del partido, en orden."""
+    observador = Observador(rejilla)
+    for evento in ReplaySource(eventos, dormir=_no_esperar):
+        yield from observador.procesar(evento)
+
+
+def _emitir(eventos, fuente, partido_id=None, explicador=None, rejilla=None):
+    """Mensajes SSE de `fuente`, un tramo final del partido `eventos`.
+
+    Con `explicador`, cada alerta se pide explicar y, tras cada evento, salen las
+    explicaciones que ya estén listas.
+    """
+    observador = Observador(rejilla)
+    anteriores = ReplaySource(eventos, dormir=_no_esperar)
+    pendientes = []  # alertas de este replay sin explicación enviada
+    for numero, evento in enumerate(fuente):
+        if numero == 0:
+            # El Observador necesita lo ya jugado para avisar igual que desde el 0.
+            for anterior in anteriores:
+                if anterior["id"] == evento["id"]:
+                    break
+                observador.procesar(anterior)
+        yield _mensaje(
+            "evento",
+            {campo: evento.get(columna) for campo, columna in CAMPOS_EVENTO.items()},
+        )
+        for alerta in observador.procesar(evento):
+            yield _mensaje("alerta", asdict(alerta))
+            if explicador is not None:
+                explicador.pedir(partido_id, alerta)
+                pendientes.append(alerta)
+        for alerta in list(pendientes):
+            if (respuesta := explicador.lista(partido_id, alerta)) is not None:
+                pendientes.remove(alerta)
+                pedida = {c: getattr(alerta, c) for c in ("minuto", "segundo", "tipo", "seleccion")}
+                yield _mensaje("explicacion", {"alerta": pedida, "respuesta": respuesta})
+    yield _mensaje("fin", {})
+
+
+def _solo_verificada(respuesta):
+    """La respuesta si el Crítico la verificó; una sin verificar no se ofrece sola."""
+    return respuesta if respuesta.get("verificada") else None
+
+
+def _en_flujo(trabajo):
+    """Mensajes SSE de `trabajo(avisar)`, que corre en otro hilo.
+
+    Cada `avisar(paso)` sale como `progreso`; el resultado, como `respuesta`, y un
+    fallo, como `error` sin detalles internos.
+    """
+    cola = queue.Queue()
+
+    def correr():
+        try:
+            cola.put(("respuesta", trabajo(lambda paso: cola.put(("progreso", paso)))))
+        except Exception:
+            registro.exception("Ha fallado el Analista")
+            cola.put(("error", {"detail": "El Analista no está disponible"}))
+
+    threading.Thread(target=correr, daemon=True).start()
+    while True:
+        nombre, datos = cola.get()
+        yield _mensaje(nombre, datos)
+        if nombre != "progreso":
+            return
+
+
+def _mensaje(nombre, datos):
+    # `json.dumps` escapa los saltos de línea: ningún dato puede cortar el mensaje.
+    return f"event: {nombre}\ndata: {json.dumps(datos, ensure_ascii=False)}\n\n"
+
+
+app = crear_app()

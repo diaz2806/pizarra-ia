@@ -1,0 +1,421 @@
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-md);
+}
+
+.opciones {
+  display: flex;
+  gap: var(--espacio-xs);
+  padding: 3px; /* Excepción: marco de 3 px del selector. */
+  background: var(--estadio);
+  border-radius: 8px;
+}
+
+.opciones button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-xs) var(--espacio-md);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.opciones button[aria-pressed='true'] {
+  background: var(--grada-alta);
+  color: var(--cal);
+}
+
+/* El campo es una pieza: 3:2 y nunca más alto que el 60 % de la pantalla. */
+.marco {
+  position: relative;
+  width: 100%;
+  max-width: 90vh;
+  margin: var(--espacio-md) auto 0;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+/* Modo televisión (T1003): el hueco que le da `ModoTele` es un contenedor; el campo mide lo
+   que cabe en ancho y en alto manteniendo el 3:2. */
+.marco.tele {
+  width: min(100cqw, 150cqh);
+  max-width: none;
+  margin: 0 auto;
+  border-radius: 0;
+}
+
+.cabecera.teleOculto,
+.leyenda.teleOculto {
+  display: none;
+}
+
+.marco svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+
+/* El esqueleto del campo tapa el césped mientras llega la capa. */
+.carga {
+  position: absolute;
+  inset: 0;
+}
+
+.carga > div {
+  height: 100%;
+  margin: 0;
+}
+
+.carga svg {
+  max-width: none;
+  height: 100%;
+}
+
+.errorCapa {
+  margin: 0;
+  background: var(--grada);
+}
+
+.aviso {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: 90%;
+  padding: var(--espacio-sm) var(--espacio-md);
+  background: var(--grada);
+  border-radius: var(--radio-dato);
+  font-size: var(--texto-sm);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.cal {
+  fill: none;
+  stroke: var(--cal);
+  stroke-opacity: 0.7;
+  stroke-width: 0.35;
+}
+
+/* El viewBox mide 120: a 390 px de pantalla 1 unidad ≈ 3 px, así que 3.8 ≈ 11 px. */
+.sentido {
+  fill: var(--cal);
+  font-size: 3.8px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
+}
+
+/* Contorno oscuro bajo los tiros: el color de la selección se distingue del césped. */
+.halo {
+  fill: none;
+  stroke: var(--estadio);
+  stroke-opacity: 0.8;
+  stroke-width: 1.4;
+}
+
+.pase {
+  stroke-dasharray: 1;
+  animation: traza 0.35s ease-out;
+}
+
+@keyframes traza {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.fallado {
+  stroke-dasharray: 1.4 1;
+  animation: aparece 0.35s ease-out;
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+
+.origen {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.anillo {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.45;
+  animation: anillo 2.4s ease-out infinite;
+}
+
+@keyframes anillo {
+  to {
+    stroke-opacity: 0;
+  }
+}
+
+/* La jugada del gol (T802). Los tiempos vienen de `TIEMPOS` en `replay/gol.ts` como
+   `--gol-tiro` y `--gol-destello`: pase 0–250 ms, tiro 250–500, destello y red 500–900. */
+.golPase,
+.golTiro {
+  stroke-dasharray: 1;
+  animation: trazaGol 0.25s ease-out both;
+}
+
+.golTiro {
+  animation-delay: var(--gol-tiro);
+}
+
+/* La punta de flecha no debe verse antes de que la línea empiece a trazarse. */
+@keyframes trazaGol {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  1% {
+    opacity: 1;
+  }
+}
+
+.golOrigen {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+  animation: aparece 0.1s ease-out var(--gol-tiro) both;
+}
+
+.golHilo {
+  stroke: var(--cal);
+  stroke-width: 0.4;
+  animation: vibra 0.3s linear both;
+}
+
+@keyframes vibra {
+  0% {
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+    transform: translateX(-0.8px);
+  }
+
+  30% {
+    transform: translateX(0.8px);
+  }
+
+  50% {
+    transform: translateX(-0.6px);
+  }
+
+  70% {
+    transform: translateX(0.6px);
+  }
+
+  90% {
+    opacity: 1;
+    transform: translateX(-0.3px);
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.golDestello,
+.golOnda {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: destelloGol 0.4s ease-out var(--gol-destello) both;
+}
+
+.golOnda {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.5;
+}
+
+@keyframes destelloGol {
+  from {
+    opacity: 0.85;
+    transform: scale(0.15);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* El balón (T803): lo mueve `Balon.tsx` con requestAnimationFrame, sin animaciones CSS. */
+.balon {
+  fill: var(--cal);
+  stroke: var(--estadio);
+  stroke-width: 0.4;
+}
+
+.estela {
+  stroke: var(--cal);
+  stroke-linecap: round;
+  stroke-width: 0.8;
+}
+
+.puntoEtiqueta {
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.etiquetaBalon {
+  fill: var(--cal);
+  font: 600 3.4px var(--cond); /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: var(--estadio);
+  stroke-linejoin: round;
+  stroke-width: 0.9;
+}
+
+.dorsal {
+  font: 700 4.2px var(--cond);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.nodo {
+  cursor: pointer;
+}
+
+.nodo:hover circle {
+  stroke: var(--amarilla);
+}
+
+.nodo:focus-visible {
+  outline: none;
+}
+
+.nodo:focus-visible circle {
+  stroke: var(--amarilla);
+  stroke-width: 1;
+}
+
+/* Los jugadores de la red, en una lista que se puede tocar con el dedo. */
+.jugadores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-sm);
+  margin: var(--espacio-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jugadores a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  padding: var(--espacio-xs) var(--espacio-md);
+  background: var(--estadio);
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  font-size: var(--texto-sm);
+}
+
+.jugadores b {
+  min-width: 2ch;
+  color: var(--cal-tenue);
+  font: 600 var(--texto-md) var(--cond);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-sm) var(--espacio-lg);
+  margin-top: var(--espacio-md);
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.leyenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.punto {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* Sin movimiento: las marcas aparecen ya dibujadas (base.css también lo fuerza). */
+@media (prefers-reduced-motion: reduce) {
+  .pase,
+  .fallado,
+  .anillo,
+  .golPase,
+  .golTiro,
+  .golOrigen,
+  .golHilo,
+  .golDestello,
+  .golOnda {
+    animation: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .opciones {
+    width: 100%;
+  }
+
+  .opciones button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  /* A 390 px una unidad del viewBox son ~3 px: flechas, orígenes y jugadores más grandes
+     (el CSS manda sobre los atributos SVG). Las puntas crecen con el trazo. */
+  .flecha {
+    stroke-width: 0.95;
+  }
+
+  .destacada {
+    stroke-width: 1.3;
+  }
+
+  .origen {
+    r: 1.6;
+  }
+
+  .jugador {
+    r: 4.8;
+  }
+
+  .dorsal {
+    font-size: 5.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  }
+
+  .balon {
+    r: 1.9;
+  }
+
+  .etiquetaBalon {
+    font-size: 4.6px; /* Excepción: unidades del viewBox SVG, no de pantalla. */
+  }
+
+  /* Leyenda compacta: huecos pequeños y letra menor, para que quepa en dos líneas. */
+  .leyenda {
+    gap: var(--espacio-xs) var(--espacio-md);
+    margin-top: var(--espacio-sm);
+    font-size: var(--texto-xs);
+  }
+}

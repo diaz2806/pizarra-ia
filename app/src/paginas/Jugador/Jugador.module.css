@@ -1,0 +1,75 @@
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xl);
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-md);
+}
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.volver::before {
+  content: '←';
+  margin-right: var(--espacio-sm);
+}
+
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--espacio-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  min-width: 0;
+  padding: var(--espacio-md) var(--espacio-lg);
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+}
+
+.tarjeta h3 {
+  flex: 1;
+  margin: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-weight: 500;
+}
+
+.valor {
+  margin: var(--espacio-xs) 0 0;
+  font: 600 var(--texto-xl) / 1.1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.nota {
+  margin: var(--espacio-xs) 0 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+@media (max-width: 768px) {
+  .tarjetas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

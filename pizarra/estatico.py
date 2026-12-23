@@ -1,0 +1,259 @@
+"""Exportador estático: la API real, guardada como ficheros para una demo sin servidor.
+
+`exportar` llama con el `TestClient` de FastAPI a cada endpoint GET de la API y guarda
+la respuesta tal cual en ``destino/api/...``, con la misma ruta que el endpoint
+(`/api/partidos/3943043/tiros` -> ``api/partidos/3943043/tiros.json``). No hay una
+segunda implementación ni se recalcula ninguna cifra: el estático es lo que responde la API.
+
+Formato de lo exportado (lo lee el cliente estático de la app):
+
+- ``api/**/*.json``: el cuerpo JSON del endpoint, byte a byte.
+- ``api/partidos/<id>/informe/datos.json``: el informe por secciones (JSON). Como el
+  Markdown, solo se exporta si el informe ya está generado.
+- ``api/.../informe.md`` y ``api/selecciones/<nombre>/{informe,rival}.md``: los informes
+  son Markdown, no JSON; se guardan con su contenido tal cual.
+- ``api/partidos/<id>/replay.json``: lista ordenada de ``{"evento": ..., "datos": ...}``
+  con lo que emite `/replay` (eventos y alertas), más las ``explicacion`` verificadas
+  que haya en la caché. Los eventos van con sus minutos y segundos: los tiempos de la
+  reproducción los pone el cliente.
+- ``respuestas/<clave>.json`` y ``explicaciones/<clave>.json``: las cachés verificadas del
+  Analista (la clave 0 es el torneo).
+- ``manifiesto.json``: fecha, partidos, ficheros con su tamaño, tamaño total, fuente y
+  lo omitido.
+
+El exportador nunca llama al modelo: un informe que no esté ya generado en ``informes/``
+se omite y queda anotado en el manifiesto.
+"""
+
+import json
+import logging
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi.testclient import TestClient
+
+from pizarra.api.app import CLAVE_TORNEO, RAIZ
+from pizarra.api.proactivo import clave_alerta
+
+FUENTE = "StatsBomb Open Data"
+VELOCIDAD_REPLAY = 1000  # la máxima de la API: el cliente aplica los tiempos
+
+registro = logging.getLogger(__name__)
+
+
+def _compacto(datos):
+    return json.dumps(datos, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _guardar(ruta, contenido):
+    """Escribe `contenido` (bytes) de una vez: nadie puede leer un fichero a medias."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=ruta.parent, suffix=".tmp", delete=False) as f:
+        temporal = Path(f.name)
+        f.write(contenido)
+    temporal.replace(ruta)
+
+
+def _mensajes(texto):
+    """Pares (nombre, datos) de un texto de Server-Sent Events."""
+    salida = []
+    for bloque in texto.strip().split("\n\n"):
+        if not bloque.strip():
+            continue
+        nombre, contenido = bloque.split("\n", 1)
+        salida.append(
+            (
+                nombre.removeprefix("event: "),
+                json.loads(contenido.removeprefix("data: ")),
+            )
+        )
+    return salida
+
+
+def _leer_json(ruta):
+    try:
+        return json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        registro.warning("No se puede leer %s; se ignora", ruta)
+        return {}
+
+
+def _verificadas(ruta):
+    """Lo verificado de un fichero de caché (`{clave: respuesta}`)."""
+    return {
+        clave: respuesta
+        for clave, respuesta in _leer_json(ruta).items()
+        if isinstance(respuesta, dict) and respuesta.get("verificada") is True
+    }
+
+
+class _Exportacion:
+    def __init__(self, app, destino, informes):
+        self.cliente = TestClient(app)
+        self.destino = Path(destino)
+        self.informes = Path(informes)
+        self.ficheros = {}  # ruta relativa -> tamaño
+        self.omitidos = []
+
+    def escribir(self, relativa, contenido):
+        _guardar(self.destino / relativa, contenido)
+        self.ficheros[Path(relativa).as_posix()] = len(contenido)
+
+    def omitir(self, que, motivo):
+        registro.warning("Se omite %s: %s", que, motivo)
+        self.omitidos.append({"ruta": que, "motivo": motivo})
+
+    def traer(self, ruta, markdown=False, generado=None):
+        """Guarda la respuesta del GET `ruta` tal cual; devuelve el cuerpo JSON o `None`.
+
+        `generado`: el fichero de `informes/` que debe existir para pedirlo. Sin él, la
+        API llamaría al modelo para escribir el informe, y el exportador nunca lo hace.
+        """
+        if generado is not None and not Path(generado).is_file():
+            self.omitir(ruta, "informe sin generar")
+            return None
+        respuesta = self.cliente.get(quote(ruta, safe="/?=&"))
+        if respuesta.status_code != 200:
+            self.omitir(ruta, f"la API responde {respuesta.status_code}")
+            return None
+        relativa = ruta.lstrip("/") + (".md" if markdown else ".json")
+        self.escribir(relativa, respuesta.content)
+        return None if markdown else respuesta.json()
+
+    def replay(self, partido_id):
+        ruta = f"/api/partidos/{partido_id}/replay?velocidad={VELOCIDAD_REPLAY}"
+        respuesta = self.cliente.get(ruta)
+        if respuesta.status_code != 200:
+            self.omitir(ruta, f"la API responde {respuesta.status_code}")
+            return
+        mensajes = [
+            {"evento": nombre, "datos": datos}
+            for nombre, datos in _mensajes(respuesta.text)
+        ]
+        explicaciones = _verificadas(self.informes / "explicaciones" / f"{partido_id}.json")
+        if explicaciones:
+            extra = []
+            for posicion, mensaje in enumerate(mensajes):
+                if mensaje["evento"] != "alerta":
+                    continue
+                datos = mensaje["datos"]
+                clave = clave_alerta(_Alerta(datos))
+                if clave in explicaciones:
+                    pedida = {
+                        c: datos[c] for c in ("minuto", "segundo", "tipo", "seleccion")
+                    }
+                    extra.append(
+                        (
+                            posicion,
+                            {
+                                "evento": "explicacion",
+                                "datos": {"alerta": pedida, "respuesta": explicaciones[clave]},
+                            },
+                        )
+                    )
+            # Cada explicación va justo detrás de su alerta.
+            for desplazamiento, (posicion, mensaje) in enumerate(extra):
+                mensajes.insert(posicion + 1 + desplazamiento, mensaje)
+        self.escribir(
+            f"api/partidos/{partido_id}/replay.json", _compacto(mensajes)
+        )
+
+    def caches(self, claves):
+        for carpeta in ("respuestas", "explicaciones"):
+            origen = self.informes / carpeta
+            if not origen.is_dir():
+                continue
+            for fichero in sorted(origen.glob("*.json")):
+                if not fichero.stem.isdigit() or int(fichero.stem) not in claves:
+                    continue
+                verificadas = _verificadas(fichero)
+                if verificadas:
+                    self.escribir(f"{carpeta}/{fichero.name}", _compacto(verificadas))
+
+
+class _Alerta:
+    """Lo mínimo de una alerta que necesita `clave_alerta`."""
+
+    def __init__(self, datos):
+        self.minuto = datos["minuto"]
+        self.segundo = datos["segundo"]
+        self.tipo = datos["tipo"]
+        self.seleccion = datos["seleccion"]
+
+
+def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
+    """Exporta la API de `app` a `destino`. `partidos`: ids a exportar (todos si es `None`).
+
+    Devuelve el manifiesto, que también queda en ``destino/manifiesto.json``.
+    """
+    exportacion = _Exportacion(app, destino, informes)
+    lista = exportacion.traer("/api/partidos")
+    if lista is None:
+        raise RuntimeError("La API no lista los partidos: ¿está configurada la base de datos?")
+    existentes = {fila["id"] for fila in lista["datos"]}
+    if partidos is None:
+        ids = sorted(existentes)
+    else:
+        ids = sorted(set(partidos))
+        desconocidos = [i for i in ids if i not in existentes]
+        if desconocidos:
+            raise ValueError(f"No existen los partidos {desconocidos}")
+
+    exportacion.traer("/api/torneo/ranking")
+    exportacion.traer("/api/torneo/goleadores")
+
+    selecciones = {}  # nombre -> id
+    for partido_id in ids:
+        base = f"/api/partidos/{partido_id}"
+        detalle = exportacion.traer(base)
+        if detalle is None:
+            continue
+        exportacion.traer(f"{base}/metricas")
+        exportacion.traer(f"{base}/tiros")
+        exportacion.traer(f"{base}/xt-jugadores")
+        exportacion.traer(f"{base}/xt-zonas")
+        exportacion.traer(
+            f"{base}/informe",
+            markdown=True,
+            generado=exportacion.informes / f"{partido_id}.md",
+        )
+        exportacion.traer(
+            f"{base}/informe/datos",
+            generado=exportacion.informes / f"{partido_id}.md",
+        )
+        jugadores = set()
+        for lado in ("local", "visitante"):
+            nombre = detalle["datos"][lado]
+            selecciones[nombre] = detalle["datos"][f"{lado}_id"]
+            red = exportacion.traer(f"{base}/red-pases/{nombre}")
+            if red:
+                jugadores.update(nodo["jugador_id"] for nodo in red["datos"]["nodos"])
+        for jugador_id in sorted(jugadores):
+            exportacion.traer(f"{base}/jugadores/{jugador_id}")
+        exportacion.replay(partido_id)
+
+    for nombre, ident in sorted(selecciones.items()):
+        base = f"/api/selecciones/{nombre}"
+        for ruta, carpeta in (("informe", "selecciones"), ("rival", "rivales")):
+            exportacion.traer(
+                f"{base}/{ruta}",
+                markdown=True,
+                generado=exportacion.informes / carpeta / f"{ident}.md",
+            )
+        exportacion.traer(f"{base}/estilo")
+
+    exportacion.caches({CLAVE_TORNEO, *ids})
+
+    manifiesto = {
+        "fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "fuente": FUENTE,
+        "partidos": len(ids),
+        "partidos_ids": ids,
+        "ficheros": dict(sorted(exportacion.ficheros.items())),
+        "omitidos": exportacion.omitidos,
+    }
+    manifiesto["tamano_total"] = sum(manifiesto["ficheros"].values())
+    _guardar(Path(destino) / "manifiesto.json", _compacto(manifiesto))
+    return manifiesto

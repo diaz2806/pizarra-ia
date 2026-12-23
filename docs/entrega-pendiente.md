@@ -1,0 +1,33 @@
+# Pendiente para la entrega (28/01/2027)
+
+Estado a 23/12/2026 sobre `pre-deploy`.
+
+## Hecho
+- Memoria principal enviada y aceptada por el tutor (15/12).
+- Pipeline Bronze → Silver → Gold con Airflow; xT entrenado con Wyscout y guardado en Gold (ADR 0006), con validación Pandera.
+- Observador, Analista y Crítico; chat con progreso y caché; fuentes ⓘ por tarjeta.
+- RAG del torneo con pgvector (ADR 0007) y Analista proactivo en el replay.
+- Evaluación de regresión de 87 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
+- Hallazgos visuales medios cerrados y estilos migrados a tokens.
+- «Mi partido» (lote 13): subir un partido de StatsBomb con API en local, con equipos
+  desconocidos bien tratados (escudo genérico, siglas, colores) y README y guion al día (T1303).
+  Sin probar con un partido real del Mundial 2022 subido a la API con Gold de verdad.
+
+## Sin probar con datos reales
+- [ ] DAG completo con la imagen de pgvector y la tarea `indexar_rag`; contar `gold.fragmento`.
+- [ ] `scripts/precalentar.py --alertas` (explicaciones proactivas).
+- [ ] Evaluación completa tras #127, #128 y #129. Última referencia parcial: dato 31/35 y tácticas unos 2,6/5.
+
+## Fase 1 (10/01)
+- [ ] Fusionar `pre-deploy` → `main` (PR #119) cuando la evaluación salga bien.
+
+## Fase 2 (21/01)
+- [ ] Momentos clave a mano de al menos dos partidos más (hoy solo la final) y medir el Observador con ellos.
+- [ ] Decidir el despliegue: respuestas precalculadas sin modelo en vivo (recomendado), con la API de Claude para preguntas libres, o sin despliegue.
+- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md`, si sobra tiempo.
+
+## Entrega (28/01)
+- [x] Capturas en el README (22/12, T1103).
+- [ ] Vídeo de demostración y enlace en el README (el bloque opcional de «Mi partido» está en `docs/video-demo.md`).
+- [ ] Lote 14: adaptador de Wyscout para «Mi partido» (ver `docs/formato-mi-partido.md`).
+- [ ] Repasar el README con el estado final y las cifras de la evaluación.

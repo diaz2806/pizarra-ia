@@ -1,0 +1,436 @@
+/** Contrato de la API (T20). Las lecturas de Gold tienen la forma de `pizarra.consultas`. */
+
+export interface Fuente {
+  tabla: string
+  filtros: Record<string, string | number>
+  /** La consulta devolvió más filas de las que se muestran. */
+  truncado?: boolean
+  /** El Analista recibió el resultado recortado. */
+  recortado?: boolean
+}
+
+export interface Consulta<T> {
+  datos: T
+  fuente: Fuente
+}
+
+export interface Partido {
+  id: number
+  fecha: string
+  fase: string
+  local_id: number
+  visitante_id: number
+  goles_local: number
+  goles_visitante: number
+  local: string
+  visitante: string
+  /** `euro2024` o `subido` (ADR 0010). */
+  origen?: 'euro2024' | 'subido'
+}
+
+/** Lo que pide el formulario de «Mi partido»: los dos ficheros de StatsBomb y los datos. */
+export interface SubidaPartido {
+  eventos: File
+  alineaciones: File
+  local: string
+  visitante: string
+  fecha: string
+  competicion: string
+}
+
+export interface MetricaPartido {
+  partido_id: number
+  seleccion_id: number
+  seleccion: string
+  ppda: number | null
+  altura_recuperacion: number | null
+  formacion_inicial: string
+}
+
+export interface MetricaTramo {
+  partido_id: number
+  seleccion_id: number
+  seleccion: string
+  tramo: string
+  pases_completados: number
+  tiros: number
+  xg: number
+  field_tilt: number | null
+}
+
+/** Totales de una selección en el partido (`resumen_partido`, sobre gold.evento). */
+export interface ResumenSeleccion {
+  seleccion_id: number
+  seleccion: string
+  goles: number
+  tiros: number
+  tiros_a_puerta: number
+  xg: number
+  pases: number
+  pases_completados: number
+  pases_ultimo_tercio: number
+  acierto_pase: number | null
+  field_tilt: number | null
+}
+
+export interface Metricas {
+  partido: Consulta<MetricaPartido[]>
+  tramos: Consulta<MetricaTramo[]>
+  resumen: Consulta<ResumenSeleccion[]>
+}
+
+export interface NodoRed {
+  jugador_id: number
+  jugador: string
+  seleccion_id: number
+  x: number
+  y: number
+  pases: number
+  /** `null` si no fue titular. */
+  dorsal: number | null
+}
+
+export interface AristaRed {
+  de_id: number
+  a_id: number
+  de: string
+  a: string
+  seleccion_id: number
+  pases: number
+}
+
+export interface RedPases {
+  nodos: NodoRed[]
+  aristas: AristaRed[]
+}
+
+/** Una zona de la rejilla de xT (12 × 8) con el xT que generó la selección desde ella. */
+export interface ZonaXt {
+  /** 0 .. 11, de la propia portería al ataque (en los datos, sin invertir). */
+  columna: number
+  /** 0 .. 7. */
+  fila: number
+  xt: number
+}
+
+export interface XtDeSeleccion {
+  seleccion: string
+  seleccion_id: number
+  /** Solo las zonas con xT positivo. */
+  zonas: ZonaXt[]
+  /** El mayor `xt` de sus zonas (0 si no hay): la escala de la capa. */
+  maximo: number
+}
+
+/** `GET /api/partidos/{id}/xt-zonas`: vacío (`selecciones: []`) si Gold no tiene la rejilla. */
+export interface XtZonas {
+  columnas: number
+  filas: number
+  selecciones: XtDeSeleccion[]
+}
+
+/** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
+export interface TiroDePartido {
+  periodo: number
+  minuto: number
+  segundo: number
+  seleccion: string
+  jugador: string | null
+  /** El `player_nickname` de StatsBomb («Nico Williams»), o `null`. */
+  apodo: string | null
+  /** Campo de 120 × 80 de StatsBomb; cada selección ataca hacia x = 120. */
+  x: number | null
+  y: number | null
+  /** `null` si StatsBomb no lo da. */
+  xg: number | null
+  resultado: string | null
+  es_gol: boolean
+  penalti: boolean
+}
+
+/**
+ * Un jugador del ranking de xT (`GET /api/partidos/{id}/xt-jugadores`): los 5 con más xT de
+ * cada selección, la local primero y cada grupo de más a menos.
+ */
+export interface XtDeJugador {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  xt: number
+  acciones: number
+  /** `null` si no fue titular. */
+  dorsal: number | null
+}
+
+/** Lo que se pinta en el mapa de un jugador; son las claves de `acciones_por_tipo`. */
+export type TipoAccion =
+  | 'pase'
+  | 'tiro'
+  | 'regate'
+  | 'recuperacion'
+  | 'intercepcion'
+  | 'presion'
+  | 'falta'
+
+/** Una acción de un jugador, en el campo de 120 × 80 (siempre ataca hacia x = 120). */
+export interface AccionDeJugador {
+  tipo: TipoAccion
+  periodo: number
+  minuto: number
+  segundo: number
+  x: number
+  y: number
+  /** Dónde acaba un pase. */
+  fin_x: number | null
+  fin_y: number | null
+  xg: number | null
+  /** En un pase, `null` es completado; en un tiro, `Goal`, `Saved`… */
+  resultado: string | null
+}
+
+/** Las cifras de un jugador en un partido (`estadisticas_jugadores`). */
+export interface EstadisticasJugador {
+  pases: number
+  pases_completados: number
+  pases_ultimo_tercio: number
+  tiros: number
+  tiros_a_puerta: number
+  goles: number
+  xg: number
+  regates_completados: number
+  recuperaciones: number
+  intercepciones: number
+  presiones: number
+  faltas_cometidas: number
+  faltas_recibidas: number
+}
+
+/** Un jugador en un partido (`GET /api/partidos/{id}/jugadores/{jugador_id}`). */
+export interface JugadorEnPartido {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  titular: boolean
+  /** `null` si Gold no lo trae. */
+  dorsal: number | null
+  minutos: number
+  estadisticas: EstadisticasJugador
+  /** `null` si no tiene acciones con xT en el partido. */
+  xt: { xt: number; acciones: number } | null
+  acciones: AccionDeJugador[]
+  acciones_por_tipo: Record<TipoAccion, number>
+}
+
+/** Estilo de juego de una selección en el torneo (`GET /api/selecciones/{s}/estilo`). */
+export interface EstiloJuego {
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  /** Número de grupo de estilo: arbitrario, no se enseña. */
+  grupo: number
+  /** Texto que genera el código, p. ej. «presiona mucho, recupera arriba». */
+  etiqueta: string
+  /** Partidos usados para las medias. */
+  partidos: number
+  ppda: number | null
+  altura_recuperacion: number | null
+  field_tilt: number | null
+  /** Pases completados por partido. */
+  pases: number | null
+  /** Las otras selecciones del mismo grupo de estilo. */
+  similares: string[]
+  /** Media de cada rasgo entre todas las selecciones del torneo. */
+  media_torneo: RasgosEstilo
+  /** Mínimo y máximo de cada rasgo en el torneo: solo para dibujar el radar. */
+  rango_torneo: { [R in keyof RasgosEstilo]: { min: number | null; max: number | null } }
+}
+
+export interface RasgosEstilo {
+  ppda: number | null
+  altura_recuperacion: number | null
+  field_tilt: number | null
+  pases: number | null
+}
+
+/** Una selección en todo el torneo (`GET /api/torneo/ranking`, ya calculado en Gold). */
+export interface FilaRanking {
+  seleccion_id: number
+  /** Nombre en Gold, en inglés (`Spain`). */
+  seleccion: string
+  /** Partidos con eventos en Gold. */
+  partidos: number
+  goles: number
+  /** `null` si aún no ha jugado (también en el resto de medias). */
+  xg_por_partido: number | null
+  tiros_por_partido: number | null
+  ppda: number | null
+  /** De 0 a 100. */
+  field_tilt: number | null
+  /** De 0 a 100. */
+  acierto_pase: number | null
+}
+
+/** Un máximo goleador del torneo (`GET /api/torneo/goleadores`). */
+export interface Goleador {
+  jugador_id: number
+  jugador: string
+  apodo: string | null
+  seleccion_id: number
+  seleccion: string
+  /** `null` si Gold no lo trae. */
+  dorsal: number | null
+  goles: number
+  /** xG de todos sus tiros, sin la tanda de penaltis. */
+  xg: number
+  tiros: number
+}
+
+export interface EventoReplay {
+  /** 1 y 2, las partes; 3 y 4, la prórroga; 5, la tanda de penaltis. */
+  periodo: number
+  minuto: number
+  segundo: number
+  tipo: string
+  seleccion: string
+  jugador: string | null
+  x: number | null
+  y: number | null
+  fin_x: number | null
+  fin_y: number | null
+  xg: number | null
+  resultado: string | null
+}
+
+/** Tipos de alerta que el Vestuario trata de forma propia (el resto se pintan en genérico). */
+export type TipoAlerta = 'amenaza_sostenida'
+
+/** `datos` de `amenaza_sostenida` (ADR 0008), tal cual los emite el Observador. */
+export interface DatosAmenazaSostenida {
+  /** Suma de xT de la selección en la ventana. */
+  xt: number
+  desde_minuto: number
+  hasta_minuto: number
+  acciones: number
+}
+
+export interface Alerta {
+  minuto: number
+  segundo: number
+  tipo: string
+  seleccion: string
+  descripcion: string
+  datos: Record<string, unknown>
+}
+
+export interface Veredicto {
+  ok: boolean
+  cifras_sin_respaldo: string[]
+  cifras_respaldadas: { cifra: string; fuente: Fuente }[]
+}
+
+export interface Respuesta {
+  texto: string
+  fuentes: Fuente[]
+  veredicto: Veredicto
+  verificada: boolean
+  /** Ya estaba respondida y verificada: llega al momento, sin pasar por el modelo. */
+  guardada?: boolean
+}
+
+/** Lo que va haciendo el Analista mientras responde (`pizarra.agentes.analista`). */
+export type PasoAnalista =
+  | { paso: 'herramienta'; herramienta: string }
+  | { paso: 'verificando' }
+  | { paso: 'reescribiendo'; sin_respaldo: string[] }
+
+export interface OpcionesReplay {
+  velocidad?: number
+  /** Minuto del marcador desde el que empezar. */
+  desde?: number
+}
+
+/** El Analista ha explicado solo una alerta del replay (Analista proactivo). */
+export interface ExplicacionReplay {
+  alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>
+  respuesta: Respuesta
+}
+
+export interface ManejadoresReplay {
+  alEvento: (evento: EventoReplay) => void
+  alAlerta: (alerta: Alerta) => void
+  /** Llega detrás de su alerta, cuando el Crítico ya la ha verificado. */
+  alExplicacion?: (explicacion: ExplicacionReplay) => void
+  /** El flujo se ha cerrado: `completo` si llegó al fin, `false` si se cortó. */
+  alCerrar?: (completo: boolean) => void
+}
+
+/**
+ * El informe del partido por secciones (`GET /api/partidos/{id}/informe/datos`), cada una con
+ * su fuente. Todo viene de Gold: el front no calcula nada.
+ */
+export interface InformeDatos {
+  /** La cabecera: selecciones y marcador. */
+  partido: Consulta<Partido>
+  resumen: Consulta<ResumenSeleccion[]>
+  /** Las alertas del Observador, en el orden en que ocurren. */
+  momentos: Consulta<Alerta[]>
+  /** Los 3 con más xT de cada selección (la local primero). */
+  jugadores: Consulta<XtDeJugador[]>
+  tramos: Consulta<MetricaTramo[]>
+  /** El Markdown del informe, para la descarga. Vacío si aún no se ha generado. */
+  texto: Consulta<string>
+}
+
+export interface ClienteApi {
+  partidos(): Promise<Consulta<Partido[]>>
+  partido(id: number): Promise<Consulta<Partido>>
+  metricas(id: number): Promise<Metricas>
+  redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
+  tiros(id: number): Promise<Consulta<TiroDePartido[]>>
+  xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
+  xtZonas(id: number): Promise<Consulta<XtZonas>>
+  jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
+  /** Devuelve la función que detiene el replay. */
+  replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
+  explicar(id: number, alerta: Alerta): Promise<Respuesta>
+  /** `alProgreso` recibe cada paso del Analista antes de la respuesta. */
+  preguntar(
+    id: number,
+    pregunta: string,
+    alProgreso?: (paso: PasoAnalista) => void,
+  ): Promise<Respuesta>
+  /** Pregunta sobre todo el torneo, sin partido; igual que `preguntar`. */
+  preguntarDelTorneo(
+    pregunta: string,
+    alProgreso?: (paso: PasoAnalista) => void,
+  ): Promise<Respuesta>
+  /** Markdown. */
+  informe(id: number): Promise<string>
+  /** El informe por secciones, sin Markdown que pintar. `null` si aún no hay datos. */
+  informeDatos(id: number): Promise<InformeDatos | null>
+  /** Markdown del informe de selección (nombre en Gold o id). Vacío si aún no hay datos. */
+  informeSeleccion(seleccion: string): Promise<string>
+  /** Markdown de «Preparar rival». Vacío si aún no hay datos. */
+  prepararRival(seleccion: string): Promise<string>
+  /** `null` si aún no se han calculado los estilos de juego. */
+  estilo(seleccion: string): Promise<Consulta<EstiloJuego> | null>
+  /** Una fila por selección con sus cifras de todo el torneo. */
+  rankingTorneo(): Promise<Consulta<FilaRanking[]>>
+  /** Los máximos goleadores del torneo (10), de más a menos goles. */
+  goleadoresTorneo(): Promise<Consulta<Goleador[]>>
+  /**
+   * Sube un partido (ADR 0010) y devuelve su id. Si el servidor lo rechaza (422), el error
+   * lleva su motivo. En la demo estática no hay servidor y rechaza siempre.
+   */
+  subirPartido(subida: SubidaPartido): Promise<number>
+  /** Los partidos que ha subido el usuario; en la demo estática, ninguno. */
+  listarSubidos(): Promise<Consulta<Partido[]>>
+  /** Borra un partido subido. */
+  borrarSubido(id: number): Promise<void>
+}

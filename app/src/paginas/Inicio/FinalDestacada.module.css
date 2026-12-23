@@ -1,0 +1,124 @@
+.final {
+  margin-bottom: var(--separacion);
+}
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px) auto;
+  align-items: center;
+  gap: var(--separacion);
+  margin-top: 8px;
+}
+
+/* Sigla y goleadores de cada selección van en su columna, a cada lado de la cifra. */
+.marcador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.lado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.visitante {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.resultado {
+  align-self: start;
+}
+
+.equipo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 28px var(--cond);
+}
+
+.equipo svg {
+  width: 36px;
+  height: 24px;
+}
+
+.resultado {
+  font: 700 64px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.lado ul {
+  margin: 0;
+  padding: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-md);
+  list-style: none;
+}
+
+.momentum {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--estadio);
+  background: var(--amarilla);
+  border-radius: var(--radio-dato);
+  font: 600 var(--texto-md) var(--texto);
+  text-decoration: none;
+}
+
+.boton:hover {
+  background: var(--cal);
+}
+
+@media (max-width: 1199px) {
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .marcador {
+    grid-column: 1 / -1;
+  }
+
+  .dominio {
+    grid-column: 1 / -1;
+  }
+
+  .boton {
+    grid-column: 1 / -1;
+  }
+}
+
+/* En móvil la franja va encima del cuadro y todo se apila. */
+@media (max-width: 768px) {
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .marcador {
+    gap: 8px;
+  }
+
+  .equipo {
+    font-size: 22px;
+  }
+
+  .resultado {
+    font-size: 48px;
+  }
+}

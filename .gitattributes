@@ -4,3 +4,5 @@
 *.sql  text eol=lf
 *.yml  text eol=lf
 *.yaml text eol=lf
+# Los fixtures son la copia exacta de StatsBomb: git no debe convertir sus finales de línea.
+tests/fixtures/*.json -text

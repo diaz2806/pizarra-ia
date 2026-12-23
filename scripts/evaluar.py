@@ -1,0 +1,222 @@
+"""Evalúa al Analista con el set de regresión y al Observador con los momentos clave.
+
+Hace cada pregunta de `eval/regresion/preguntas.yaml` al Analista y guarda un JSON y
+un Markdown en `eval/resultados/`. Cada pregunta lleva su `partido_id` (por defecto, la
+final, 3943043); se hacen las del partido pedido.
+
+Variables de entorno:
+  PIZARRA_DB_URL  base de datos con Gold (usuario de solo lectura). Obligatoria.
+  PIZARRA_LLM     openai (por defecto: Ollama en local), anthropic o falso; con él,
+                  PIZARRA_LLM_URL, PIZARRA_LLM_MODELO y PIZARRA_LLM_CLAVE.
+  PIZARRA_JUEZ_MODELO  modelo del juez de las preguntas `tactica` (nota de 1 a 5);
+                  si no se define, usa el mismo modelo que el Analista. Conviene uno
+                  mayor que el evaluado (con Ollama, `qwen3:8b`).
+  PIZARRA_DATOS   carpeta con los eventos de Silver para el Observador (data/).
+
+Uso: python scripts/evaluar.py --partido 3943043
+     python scripts/evaluar.py --partido 3942819 --borrador   (momentos clave)
+"""
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ))  # para importar `pizarra` al lanzarlo como script
+
+import yaml  # noqa: E402
+
+from pizarra.agentes.llm import crear_llm  # noqa: E402
+from pizarra.consultas import Consultas  # noqa: E402
+from pizarra.evaluacion import (  # noqa: E402
+    crear_juez,
+    esperadas_de_gold,
+    evaluar_caso,
+    evaluar_observador,
+    informe_markdown,
+    juzgar_caso,
+    momentos_borrador,
+    resumir,
+)
+from pizarra.ingesta.pipeline import leer_eventos_silver  # noqa: E402
+
+PARTIDO_DE_LAS_PREGUNTAS = 3943043
+PREGUNTAS = RAIZ / "eval" / "regresion" / "preguntas.yaml"
+MOMENTOS = RAIZ / "eval" / "momentos_clave"
+RESULTADOS = RAIZ / "eval" / "resultados"
+VARIABLE_URL = "PIZARRA_DB_URL"
+
+
+def _guardar(evaluacion, base):
+    """Escribe el JSON y el Markdown de la evaluación (lo hecho hasta ahora)."""
+    base.with_suffix(".json").write_text(
+        json.dumps(evaluacion, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+    base.with_suffix(".md").write_text(informe_markdown(evaluacion), encoding="utf-8")
+
+
+def main(argumentos=None):
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--partido", type=int, required=True, help="id del partido")
+    parser.add_argument(
+        "--salida",
+        type=Path,
+        default=RESULTADOS,
+        help="carpeta de los resultados (por defecto, eval/resultados/)",
+    )
+    parser.add_argument(
+        "--solo",
+        help="ids de las preguntas que se hacen, separados por comas (p. ej. "
+        "D14,D29,D30): para repetir solo lo que falló",
+    )
+    parser.add_argument(
+        "--borrador",
+        action="store_true",
+        help="no evalúa: escribe el borrador de momentos clave del partido desde "
+        "Silver (PIZARRA_DATOS) para completarlo a mano",
+    )
+    opciones = parser.parse_args(argumentos)
+    partido_id = opciones.partido
+    if opciones.borrador:
+        _escribir_borrador(partido_id)
+        return
+    todas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
+    preguntas = [
+        p for p in todas if p.get("partido_id", PARTIDO_DE_LAS_PREGUNTAS) == partido_id
+    ]
+    if not preguntas:
+        validos = sorted(
+            {p.get("partido_id", PARTIDO_DE_LAS_PREGUNTAS) for p in todas}
+        )
+        parser.error(f"solo hay preguntas de los partidos {', '.join(map(str, validos))}")
+    if opciones.solo:
+        pedidas = {i.strip().upper() for i in opciones.solo.split(",") if i.strip()}
+        desconocidas = pedidas - {p["id"] for p in preguntas}
+        if desconocidas:
+            parser.error(f"no hay preguntas {', '.join(sorted(desconocidas))}")
+        preguntas = [p for p in preguntas if p["id"] in pedidas]
+
+    url = os.environ.get(VARIABLE_URL)
+    if not url:
+        raise SystemExit(f"Define la variable de entorno {VARIABLE_URL}")
+    consultas = Consultas(url)
+    try:
+        consultas.partido(partido_id)
+    except ValueError as error:
+        raise SystemExit(f"{error} en Gold") from None
+    # Lo esperado es lo que dice Gold hoy: si ha cambiado (p. ej. el xT entrenado con
+    # Wyscout), se avisa y se evalúa contra el valor nuevo.
+    preguntas, cambios = esperadas_de_gold(preguntas, consultas.engine)
+    for clave, antes, ahora in cambios:
+        print(f"Gold ha cambiado en {clave}: {antes} → {ahora}", flush=True)
+    llm = crear_llm()
+    juez = crear_juez()
+    if not os.environ.get("PIZARRA_JUEZ_MODELO"):
+        print(
+            "Aviso: sin PIZARRA_JUEZ_MODELO, el juez es el mismo modelo que se evalúa "
+            "y sus notas de las preguntas `tactica` son poco fiables.",
+            flush=True,
+        )
+
+    # Primero el Observador: es inmediato y no depende del modelo.
+    observador = _observador(partido_id)
+    ahora = datetime.now()
+    opciones.salida.mkdir(parents=True, exist_ok=True)
+    base = opciones.salida / f"{partido_id}_{ahora:%Y%m%d-%H%M%S}"
+    evaluacion = {
+        "partido_id": partido_id,
+        "fecha": ahora.isoformat(timespec="seconds"),
+        "modelo": getattr(llm, "modelo", type(llm).__name__),
+        "juez": getattr(juez, "modelo", type(juez).__name__),
+        "completa": False,
+        "resumen": resumir([]),
+        "observador": observador,
+        "casos": [],
+    }
+    casos = evaluacion["casos"]
+    for numero, pregunta in enumerate(preguntas, 1):
+        caso = evaluar_caso(pregunta, llm, consultas, partido_id)
+        juzgar_caso(caso, juez)
+        casos.append(caso)
+        nota = f", nota {caso['nota']}" if caso.get("nota") is not None else ""
+        print(
+            f"[{numero}/{len(preguntas)}] {caso['id']}: {caso['resultado']}{nota} "
+            f"({caso['segundos']} s)",
+            flush=True,
+        )
+        # Se guarda tras cada caso: si se corta (Ctrl+C), lo hecho no se pierde.
+        evaluacion["resumen"] = resumir(casos)
+        evaluacion["completa"] = numero == len(preguntas)
+        _guardar(evaluacion, base)
+    if not preguntas:
+        _guardar(evaluacion, base)
+
+    for categoria, total in evaluacion["resumen"]["categorias"].items():
+        if categoria == "tactica":
+            print(
+                f"{categoria}: nota media {total['nota_media']} sobre 5 "
+                f"({total['juzgados']}/{total['casos']} juzgados)"
+            )
+            continue
+        print(
+            f"{categoria}: {total['porcentaje_acierto']} % de acierto "
+            f"({total['aciertos']}/{total['casos']})"
+        )
+    print(f"Resultados en {base}.json y {base}.md")
+    if all(caso["resultado"] == "error" for caso in casos):
+        raise SystemExit("Todas las preguntas han fallado: ¿está disponible el modelo?")
+
+
+def _datos():
+    return os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+
+
+def _escribir_borrador(partido_id):
+    """Guarda `momentos_clave/<partido>.json` como borrador; no pisa uno existente."""
+    destino = MOMENTOS / f"{partido_id}.json"
+    if destino.exists():
+        raise SystemExit(f"Ya existe {destino}: no se sobrescribe")
+    try:
+        eventos = leer_eventos_silver(_datos(), partido_id)
+    except FileNotFoundError as error:
+        raise SystemExit(f"Faltan los eventos de Silver: {error.filename}") from None
+    fichero = {
+        "partido_id": partido_id,
+        "borrador": True,
+        "nota": "BORRADOR generado con pizarra.evaluacion.momentos_borrador. "
+        "Pendiente de completar a mano; al terminar, poner borrador a false. "
+        "Datos: StatsBomb Open Data.",
+        "momentos": momentos_borrador(eventos),
+    }
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(
+        json.dumps(fichero, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"Borrador en {destino}: {len(fichero['momentos'])} momentos")
+
+
+def _observador(partido_id):
+    """Evaluación del Observador, o `None` si faltan los eventos o los momentos."""
+    datos = _datos()
+    try:
+        fichero = json.loads(
+            (MOMENTOS / f"{partido_id}.json").read_text(encoding="utf-8")
+        )
+        eventos = leer_eventos_silver(datos, partido_id)
+    except FileNotFoundError as error:
+        print(f"Observador sin evaluar: no existe {error.filename}")
+        return None
+    return {
+        **evaluar_observador(eventos, fichero["momentos"]),
+        "borrador": fichero["borrador"],
+    }
+
+
+if __name__ == "__main__":
+    main()

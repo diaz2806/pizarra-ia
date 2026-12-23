@@ -1,0 +1,231 @@
+.propuestas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+
+.chip:hover {
+  background: var(--grada-alta);
+}
+
+.chip[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.registro {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 380px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.registro:empty {
+  display: none;
+}
+
+.turno {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* La pregunta del usuario, a la derecha; la respuesta, con filete a la izquierda. */
+.tuya {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 12px;
+  background: var(--grada-alta);
+  border-radius: 12px 12px 2px 12px;
+  font-size: 14.5px;
+}
+
+.respuesta {
+  padding-left: 14px;
+  border-left: 2px solid var(--linea);
+}
+
+.quien {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cal-tenue);
+  font-size: 13px;
+}
+
+.texto {
+  max-width: 60ch;
+  margin-top: 6px;
+  font-size: 14.5px;
+}
+
+.fallo {
+  padding-left: 10px;
+  border-left: 2px solid var(--roja);
+  color: var(--cal-tenue);
+  font-size: 13px;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.etiqueta {
+  color: var(--cal-tenue);
+  font-size: 13px;
+}
+
+.fila {
+  display: flex;
+  gap: 8px;
+}
+
+.vacio {
+  max-width: 60ch;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--linea);
+  border-radius: 8px;
+  color: var(--cal-tenue);
+  font-size: 13.5px;
+}
+
+.error {
+  padding-left: 10px;
+  border-left: 2px solid var(--roja);
+  font-size: 13px;
+}
+
+.formulario input[aria-invalid='true'] {
+  border-color: var(--roja);
+}
+
+.formulario input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+}
+
+.formulario button {
+  padding: 8px 16px;
+  background: var(--amarilla);
+  border: 0;
+  border-radius: 8px;
+  color: var(--estadio);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.formulario button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  /* Carrusel: una sola fila que se desliza, para que el cuadro de texto no baje. */
+  .propuestas {
+    flex-wrap: nowrap;
+    margin-inline: calc(-1 * var(--espacio-xs));
+    padding: var(--espacio-xs);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+
+  .propuestas li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+
+  .chip {
+    white-space: nowrap;
+  }
+
+  .chip,
+  .formulario input,
+  .formulario button {
+    min-height: 44px;
+  }
+}
+
+/* Lo que va haciendo el Analista: los pasos hechos con un check; el actual, marcado. */
+.pasos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  margin: var(--espacio-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--texto-sm);
+}
+
+.paso,
+.pasoActual {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+.paso {
+  color: var(--cal-tenue);
+}
+
+.paso svg {
+  color: var(--cesped-claro);
+  flex: none;
+}
+
+.pasoActual {
+  color: var(--cal);
+  font-weight: 600;
+}
+
+/* El paso actual late; quieto si se piden menos movimientos. */
+.punto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--amarilla);
+  animation: latido 1.2s ease-in-out infinite;
+}
+
+@keyframes latido {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .punto {
+    animation: none;
+  }
+}
+
+.guardada {
+  color: var(--cal-tenue);
+}

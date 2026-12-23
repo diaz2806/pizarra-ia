@@ -1,0 +1,72 @@
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font: 700 22px var(--cond);
+  text-decoration: none;
+}
+
+.logo {
+  width: 32px;
+  height: 32px;
+}
+
+.fox {
+  color: var(--zorro);
+}
+
+/* En el móvil la cabecera cabe en una fila: sin «Euro 2024» y con los botones solo de
+   icono (el texto sigue para el lector de pantalla, oculto a la vista). */
+@media (max-width: 480px) {
+  .torneo {
+    display: none;
+  }
+
+  .cambiar {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .texto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.selector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  color: var(--cal-tenue);
+  font-size: 14px;
+}
+
+.cambiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--cal);
+  text-decoration: none;
+}

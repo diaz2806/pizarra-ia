@@ -14,3 +14,14 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Frontend
+app/node_modules/
+app/dist/
+app/public/demo/
+app/capturas/
+app/.env*.local
+
+# Resultados de scripts/evaluar.py
+eval/resultados/*
+!eval/resultados/.gitkeep

@@ -1,0 +1,343 @@
+.informe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--separacion);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-bottom: var(--espacio-xl);
+}
+
+/* Volver y descargar: los controles, que no salen en papel. */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-sm) var(--espacio-md);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--espacio-md);
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  cursor: pointer;
+  font-size: var(--texto-sm);
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.boton:hover:not(:disabled) {
+  background: var(--grada-alta);
+}
+
+.boton:disabled {
+  color: var(--cal-tenue);
+  cursor: progress;
+}
+
+a.boton::before {
+  content: '←';
+}
+
+.aviso {
+  flex-basis: 100%;
+}
+
+/* Cabecera: local · marcador · visitante, como el rótulo de televisión pero quieto. */
+.cabecera {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    'local resultado visitante'
+    'contexto contexto contexto';
+  align-items: center;
+  gap: var(--espacio-md) var(--separacion);
+}
+
+.cabecera > :nth-child(2) {
+  grid-area: local;
+}
+
+.cabecera > :nth-child(3) {
+  grid-area: resultado;
+}
+
+.cabecera > :nth-child(4) {
+  grid-area: visitante;
+  justify-self: end;
+  flex-direction: row-reverse;
+  border-left: 0;
+  border-right: 3px solid var(--color-seleccion);
+  padding: 0 var(--espacio-md) 0 0;
+  text-align: right;
+}
+
+.equipo {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  padding-left: var(--espacio-md);
+  border-left: 3px solid var(--color-seleccion);
+}
+
+.equipo > svg {
+  flex: none;
+  width: 32px;
+  height: 22px;
+}
+
+.sigla {
+  font: 700 var(--texto-xl) var(--cond);
+}
+
+.nombre {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.resultado {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-md);
+  font: 700 64px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.guion {
+  color: var(--cal-tenue);
+}
+
+.contexto {
+  grid-area: contexto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-xs);
+}
+
+/* Cifras clave y jugadores, lado a lado cuando cabe. */
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--separacion);
+}
+
+.selecciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-md) var(--separacion);
+  margin-top: var(--espacio-md);
+}
+
+.seleccionJugadores {
+  margin: 0 0 var(--espacio-sm);
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.filas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jugador {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  padding: var(--espacio-xs) 6px;
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  text-decoration: none;
+}
+
+.jugador:hover {
+  background: var(--grada-alta);
+}
+
+.apellido {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cifra {
+  color: var(--cal-tenue);
+  font: 600 16px/1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Línea de tiempo vertical: el eje pasa por los iconos. */
+.linea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: var(--espacio-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linea::before {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: calc(48px + var(--espacio-md) + 15px);
+  width: 2px;
+  background: var(--linea);
+  content: '';
+}
+
+.momento {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 32px minmax(0, 1fr);
+  gap: var(--espacio-md);
+  padding: var(--espacio-sm) 0;
+  break-inside: avoid;
+}
+
+.minuto {
+  padding-top: 4px;
+  color: var(--cal-tenue);
+  font: 600 var(--texto-lg) var(--cond);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* La amarilla marca el aviso del Observador; el icono dice de qué tipo es. */
+.icono {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--grada-alta);
+  border: 2px solid var(--amarilla);
+  border-radius: 50%;
+  color: var(--cal);
+}
+
+.texto p {
+  margin: 4px 0 0;
+}
+
+.ver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--amarilla);
+  font-size: var(--texto-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cita {
+  text-align: center;
+}
+
+@media (max-width: 1024px) {
+  .rejilla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .informe {
+    gap: var(--espacio-lg);
+  }
+
+  .resultado {
+    font-size: 40px;
+  }
+
+  .cabecera {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--espacio-md);
+  }
+
+  /* El nombre largo no cabe junto al marcador: bastan la sigla y la bandera. */
+  .nombre {
+    display: none;
+  }
+
+  .selecciones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Impresión: fondo blanco, sin controles y a dos hojas A4. Los colores (--cal, --grada…) los
+   pasa a tinta `base.css`; aquí solo se compacta. */
+@media print {
+  .acciones,
+  .ver {
+    display: none;
+  }
+
+  .informe {
+    max-width: none;
+    gap: var(--espacio-md);
+    padding: 0;
+    font-size: 11px;
+  }
+
+  .cabecera,
+  .rejilla > *,
+  .momentum,
+  .cita {
+    break-inside: avoid;
+  }
+
+  .informe :global(.panel) {
+    padding: var(--espacio-sm) var(--espacio-md);
+    border-color: #999;
+    border-radius: var(--radio-dato);
+  }
+
+  .informe h2 {
+    font-size: var(--texto-md);
+    break-after: avoid;
+  }
+
+  .rejilla {
+    gap: var(--espacio-md);
+  }
+
+  .resultado {
+    font-size: 40px;
+  }
+
+  .momento {
+    padding: 2px 0;
+  }
+
+  .momento p {
+    margin: 0;
+  }
+
+  .minuto {
+    font-size: var(--texto-md);
+  }
+
+  .jugador {
+    min-height: 0;
+  }
+
+  /* Las barras y las camisetas llevan el color de su selección: que el papel lo respete. */
+  .informe,
+  .informe * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
