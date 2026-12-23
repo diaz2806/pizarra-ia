@@ -7,7 +7,7 @@ Estado a 23/12/2026 sobre `pre-deploy`.
 - Pipeline Bronze → Silver → Gold con Airflow; xT entrenado con Wyscout y guardado en Gold (ADR 0006), con validación Pandera.
 - Observador, Analista y Crítico; chat con progreso y caché; fuentes ⓘ por tarjeta.
 - RAG del torneo con pgvector (ADR 0007) y Analista proactivo en el replay.
-- Evaluación de regresión de 87 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
+- Evaluación de regresión de 89 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
 - Hallazgos visuales medios cerrados y estilos migrados a tokens.
 - «Mi partido» (lote 13): subir un partido de StatsBomb con API en local, con equipos
   desconocidos bien tratados (escudo genérico, siglas, colores) y README y guion al día (T1303).

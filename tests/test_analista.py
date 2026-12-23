@@ -14,6 +14,7 @@ from pizarra.agentes.analista import (
     SIN_RESPUESTA,
     SISTEMA,
     Analista,
+    _ambito,
 )
 from pizarra.agentes.llm import (
     LLMAnthropic,
@@ -760,3 +761,42 @@ def test_una_pregunta_de_la_propia_final_sigue_siendo_del_partido(consultas):
     Analista(llm, consultas).responder("¿Quién ganó la final?", FINAL)
 
     assert f"partido_id {FINAL}" in llm.peticiones[0]["mensajes"][0]["texto"]
+
+
+@pytest.mark.parametrize(
+    "pregunta, esperado",
+    [
+        ("¿Cómo fue la primera parte de España?", {"periodo": 1}),
+        ("¿Quién dominó en la Primera Parte?", {"periodo": 1}),
+        ("¿Cómo fue la segunda parte?", {"periodo": 2}),
+        ("¿Quién generó más xT tras el descanso?", {"periodo": 2}),
+        ("¿Cómo fue el partido de España?", None),
+        ("¿Qué cambió entre la primera parte y la segunda parte?", None),
+    ],
+)
+def test_el_ambito_se_calcula_en_codigo(pregunta, esperado):
+    assert _ambito(pregunta) == esperado
+
+
+def test_una_cifra_de_todo_el_partido_se_reescribe_con_resumen_por_parte(consultas):
+    xt = consultas.xt_selecciones(FINAL, "Spain")["datos"][0]["xt"]
+    tiros = consultas.resumen_partido(FINAL, "Spain", periodo=2)["datos"][0]["tiros"]
+    llm = LLMFalso(
+        [
+            pide(llamada("xt_selecciones", partido_id=FINAL, seleccion="Spain")),
+            f"En la segunda parte España generó {xt} de xT.",
+            pide(llamada("resumen_partido", "2", partido_id=FINAL, periodo=2)),
+            f"En la segunda parte España tiró {tiros} veces.",
+        ]
+    )
+
+    respuesta = Analista(llm, consultas).responder(
+        "¿Cómo fue la segunda parte de España?", FINAL
+    )
+
+    reescritura = llm.peticiones[2]["mensajes"][-1]["texto"]
+    assert str(xt) in reescritura
+    assert "todo el partido" in reescritura
+    assert "`resumen_partido` con `periodo` 2" in reescritura
+    assert respuesta.verificada
+    assert any(f.get("filtros", {}).get("periodo") == 2 for f in respuesta.fuentes)
