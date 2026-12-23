@@ -41,6 +41,7 @@ from pizarra.evaluacion import (  # noqa: E402
     momentos_borrador,
     resumir,
 )
+from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan  # noqa: E402
 from pizarra.ingesta.pipeline import leer_eventos_silver  # noqa: E402
 
 PARTIDO_DE_LAS_PREGUNTAS = 3943043
@@ -106,6 +107,9 @@ def main(argumentos=None):
     if not url:
         raise SystemExit(f"Define la variable de entorno {VARIABLE_URL}")
     consultas = Consultas(url)
+    faltan = columnas_que_faltan(consultas.engine)
+    if faltan:
+        raise SystemExit(aviso_base_desactualizada(faltan))
     try:
         consultas.partido(partido_id)
     except ValueError as error:
