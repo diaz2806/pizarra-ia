@@ -414,6 +414,16 @@ python -m pytest -q
 No necesitan red ni base de datos real: usan los datos de `tests/fixtures/` y SQLite en
 memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
 
+### CI
+
+[![CI](https://github.com/diaz2806/pizarra-ia/actions/workflows/ci.yml/badge.svg)](https://github.com/diaz2806/pizarra-ia/actions/workflows/ci.yml)
+
+`.github/workflows/ci.yml` se ejecuta en cada PR contra `pre-deploy` y `main`, y en cada push
+a esas ramas. Dos trabajos, sin secretos ni despliegues:
+
+- **Python 3.12:** `ruff check pizarra scripts tests dags --select F,E9` y `python -m pytest -q`.
+- **App (Node 20):** `npm --prefix app ci`, `lint`, `test` y `build` (no lanza `captura`).
+
 ## Evaluación
 
 Resultados con datos reales (22 y 23/12/2026, `qwen3:4b` en local y juez `qwen3:8b`; detalle
