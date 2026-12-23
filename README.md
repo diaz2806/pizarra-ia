@@ -416,9 +416,12 @@ memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
 
 ## Evaluación
 
-La evaluación con datos reales está por hacer: el runner y las preguntas existen y se
-prueban con `PIZARRA_LLM=falso`, pero aún no hay una ejecución completa con el modelo real,
-así que este README no da cifras de acierto.
+Resultados con datos reales (22 y 23/12/2026, `qwen3:4b` en local y juez `qwen3:8b`; detalle
+en [`docs/evaluacion-diciembre.md`](docs/evaluacion-diciembre.md)):
+
+| Dato | Táctica (juez 1-5) | Maliciosas | Torneo |
+| --- | --- | --- | --- |
+| 35 / 35 | 4,4 de media | 25 / 27, sin cifras inventadas verificadas | 0 / 7 (corregido en código, pendiente de medir) |
 
 Hace al Analista las 87 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
 tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra
@@ -467,12 +470,15 @@ in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0
 
 ## Límites conocidos
 
-- El RAG indexa fichas escritas por código e informes ya generados; las preguntas de
-  evaluación del torneo están por hacer. `nomic-embed-text` funciona mejor en inglés.
+- El RAG indexa fichas escritas por código e informes ya generados. En la evaluación del
+  23/12 el modelo de 4B no lo usó al preguntar por otros partidos desde la final; ahora esas
+  preguntas se enrutan en código como del torneo. `nomic-embed-text` funciona mejor en inglés.
+- El Crítico comprueba que cada cifra exista en lo consultado, no que se use en su contexto
+  (una cifra real de otro partido o de todo el partido presentada como de una parte pasa).
 
 - Los momentos clave están hechos a mano solo para la final (partido 3943043); las
   preguntas de regresión cubren además dos semifinales y el resto de partidos no tiene
-  evaluación. Aún no hay una ejecución completa con el modelo real: no hay cifras de acierto.
+  evaluación.
 - Los umbrales de `amenaza_sostenida` (ADR 0008) están por revisar con la rejilla de xT de
   Wyscout; el mapa de tiros y la página de jugador no tienen preguntas propias de evaluación.
 - La rejilla de xT se entrena con clubes de 2017/18 y solo con pases (Wyscout no tiene

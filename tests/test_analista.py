@@ -635,3 +635,28 @@ def test_sin_partido_se_nombran_las_selecciones_de_la_pregunta(consultas):
 
 def test_el_prompt_explica_las_preguntas_del_torneo():
     assert "todo el torneo" in SISTEMA and "listar_partidos" in SISTEMA
+
+
+def test_una_pregunta_de_otra_fase_hecha_desde_la_final_va_como_del_torneo(consultas):
+    # TR01 (23/12): desde la final contestaba «la semifinal fue contra England».
+    llm = LLMFalso(
+        [pide(llamada("listar_partidos", fase="Semi-finals"))] + ["No lo encuentro."] * 3
+    )
+
+    respuesta = Analista(llm, consultas).responder(
+        "¿Contra qué selección jugó España la semifinal?", FINAL
+    )
+
+    primero = llm.peticiones[0]["mensajes"][0]["texto"]
+    assert primero.startswith("Pregunta sobre todo el torneo")
+    assert "semifinal" in primero and f"partido {FINAL}" in primero
+    # En modo torneo no se ata a las selecciones de la final (sin `partido_id`).
+    assert respuesta.trace_id
+
+
+def test_una_pregunta_de_la_propia_final_sigue_siendo_del_partido(consultas):
+    llm = LLMFalso(["España."])
+
+    Analista(llm, consultas).responder("¿Quién ganó la final?", FINAL)
+
+    assert f"partido_id {FINAL}" in llm.peticiones[0]["mensajes"][0]["texto"]

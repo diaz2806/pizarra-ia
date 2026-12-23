@@ -13,7 +13,9 @@ import inspect
 import json
 import logging
 import os
+import re
 import time
+import unicodedata
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -42,6 +44,7 @@ from pizarra.metricas.xt import (
     xt_por_jugador,
     xt_por_zonas,
 )
+from pizarra.selecciones import FASES_ES
 
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
 MAX_REESCRITURAS = 2
@@ -158,6 +161,21 @@ class Respuesta:
     modelo: str = ""
 
 
+# Fases que puede nombrar una pregunta, ya sin tildes ni mayúsculas (`_simplificar`).
+# «la final» no está: desde la final es este partido, y desde otro es ambiguo.
+_FASES_PREGUNTA = (
+    (r"\bsemifinal", "Semi-finals"),
+    (r"\bcuartos\b", "Quarter-finals"),
+    (r"\boctavos\b", "Round of 16"),
+    (r"\bfase de grupos\b", "Group Stage"),
+)
+
+
+def _simplificar(texto):
+    descompuesto = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in descompuesto if not unicodedata.combining(c)).casefold()
+
+
 class Analista:
     def __init__(self, llm, consultas, carpeta_logs=None, al_progreso=None):
         """`al_progreso(paso)`, si se pasa, recibe lo que va haciendo el Analista:
@@ -202,7 +220,21 @@ class Analista:
         Sin partido, el modelo localiza los partidos con `listar_partidos` y
         `buscar_en_informes`, y el Crítico solo acepta las selecciones que nombre la
         pregunta o traigan los datos consultados.
+
+        Una pregunta hecha desde un partido que habla de otra fase («la semifinal») o de
+        todo el torneo se responde como pregunta del torneo: con el partido, el modelo de
+        4B contestaba con los datos de este partido (evaluación del 23/12, TR01-TR07).
         """
+        if partido_id is not None:
+            otra = self._otro_ambito(pregunta, partido_id)
+            if otra:
+                peticion = (
+                    "Pregunta sobre todo el torneo (sin un partido concreto). Llega desde "
+                    f"la página del partido {int(partido_id)}, pero habla de {otra}: "
+                    "localiza ese partido con `listar_partidos` o `buscar_en_informes` y "
+                    f"no uses los datos del partido {int(partido_id)}.\n{pregunta}"
+                )
+                return self._analizar(peticion, [], None)
         if partido_id is None:
             peticion = f"Pregunta sobre todo el torneo (sin un partido concreto):\n{pregunta}"
         else:
@@ -210,6 +242,21 @@ class Analista:
                 f"Pregunta sobre el partido con partido_id {int(partido_id)}:\n{pregunta}"
             )
         return self._analizar(peticion, [], partido_id)
+
+    def _otro_ambito(self, pregunta, partido_id):
+        """De qué habla la pregunta si no es de este partido («la semifinal», «toda la
+        Euro»); `None` si es de este partido o no se puede saber."""
+        texto = _simplificar(pregunta)
+        if re.search(r"\b(toda la euro|todo el torneo|en el torneo|en la euro entera)\b", texto):
+            return "todo el torneo"
+        pedida = next((fase for patron, fase in _FASES_PREGUNTA if re.search(patron, texto)), None)
+        if pedida is None:
+            return None
+        try:
+            actual = self._consultas.partido(partido_id)["datos"]["fase"]
+        except Exception:  # sin partido en Gold: que lo resuelva el modelo
+            return None
+        return FASES_ES.get(pedida, pedida).lower() if pedida != actual else None
 
     def _analizar(self, peticion, hechos, partido_id=None):
         inicio = time.perf_counter()
