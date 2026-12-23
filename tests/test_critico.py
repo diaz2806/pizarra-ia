@@ -419,3 +419,109 @@ def test_las_selecciones_permitidas_y_las_de_los_datos_valen():
     assert verificar(texto, [CAMBIOS], selecciones={"France"}).ok
     # Sin `selecciones` no se comprueban los nombres.
     assert verificar(texto, [CAMBIOS]).ok
+
+
+# --- Ámbito (ADR 0011) ---
+
+XT_PARTIDO = hecho(
+    [{"seleccion_id": 772, "seleccion": "Spain", "xt": 1.84}], "gold.xt_seleccion"
+)
+RESUMEN_PARTE_2 = {
+    "datos": [{"seleccion_id": 772, "seleccion": "Spain", "tiros": 9, "goles": 1}],
+    "fuente": {
+        "tabla": "gold.evento, gold.cambio_tactico",
+        "filtros": {"partido_id": 7, "periodo": 2},
+    },
+}
+RESUMEN_PARTIDO = {
+    "datos": RESUMEN_PARTE_2["datos"],
+    "fuente": {
+        "tabla": "gold.evento, gold.cambio_tactico",
+        "filtros": {"partido_id": 7},
+    },
+}
+SEGUNDA = {"periodo": 2}
+
+
+def test_t32_el_xt_de_todo_el_partido_no_vale_para_la_segunda_parte():
+    texto = "En la segunda parte España generó 1,84 de xT."
+
+    assert verificar(texto, [XT_PARTIDO]).ok  # sin ámbito, como antes
+    veredicto = verificar(texto, [XT_PARTIDO], ambito=SEGUNDA)
+
+    assert not veredicto.ok
+    assert veredicto.cifras_fuera_de_ambito == ["1,84"]
+    assert veredicto.cifras_sin_respaldo == []
+
+
+def test_las_fuentes_de_todo_el_partido_no_respaldan_una_parte():
+    for tabla in ("gold.metrica_partido", "gold.xt_jugador"):
+        fuente = hecho([{"seleccion_id": 772, "valor": 5.7}], tabla)
+        veredicto = verificar("Un 5,7.", [fuente], ambito=SEGUNDA)
+        assert veredicto.cifras_fuera_de_ambito == ["5,7"]
+    sin_periodo = verificar("Hubo 9 tiros.", [RESUMEN_PARTIDO], ambito=SEGUNDA)
+    assert sin_periodo.cifras_fuera_de_ambito == ["9"]
+
+
+def test_el_resumen_con_periodo_igual_respalda():
+    veredicto = verificar("España tiró 9 veces.", [RESUMEN_PARTE_2], ambito=SEGUNDA)
+
+    assert veredicto.ok
+    assert veredicto.cifras_fuera_de_ambito == []
+    # Con otro periodo no.
+    assert not verificar(
+        "España tiró 9 veces.", [RESUMEN_PARTE_2], ambito={"periodo": 1}
+    ).ok
+
+
+def test_los_tramos_de_la_segunda_parte_respaldan_y_los_de_la_primera_no():
+    tramos = hecho(
+        [
+            {"tramo": "30-45+", "xg": 0.31, "tiros": 4},
+            {"tramo": "45-60", "xg": 0.52, "tiros": 5},
+            {"tramo": "75-90+", "xg": 0.76, "tiros": 6},
+        ],
+        "gold.metrica_tramo",
+    )
+
+    assert verificar("Entre el 45-60 hubo 5 tiros y 0,52 xG.", [tramos], ambito=SEGUNDA).ok
+    veredicto = verificar("Hubo 0,31 xG.", [tramos], ambito=SEGUNDA)
+    assert veredicto.cifras_fuera_de_ambito == ["0,31"]
+    assert verificar("Hubo 0,31 xG.", [tramos], ambito={"periodo": 1}).ok
+
+
+def test_un_tramo_que_cruza_el_descanso_no_respalda_ninguna_parte():
+    cruza = hecho([{"tramo": "40-50", "tiros": 8}], "gold.metrica_tramo")
+
+    assert not verificar("8 tiros.", [cruza], ambito={"periodo": 1}).ok
+    assert not verificar("8 tiros.", [cruza], ambito=SEGUNDA).ok
+
+
+def test_los_eventos_se_miran_por_su_periodo():
+    eventos = _eventos()  # tres pases del periodo 2, minutos 50 a 52
+
+    assert verificar("Pase en el minuto 51.", [eventos], ambito=SEGUNDA).ok
+    # El minuto no se ve afectado por el ámbito.
+    assert verificar("Pase en el minuto 51.", [eventos], ambito={"periodo": 1}).ok
+
+
+def test_el_ambito_no_afecta_a_los_minutos_ni_a_los_nombres_de_tramo():
+    texto = "En el 45-60 y en el minuto 46 pasó algo."
+    tramos = hecho([{"tramo": "45-60", "minuto": 46}], "gold.metrica_tramo")
+
+    assert verificar(texto, [tramos], ambito=SEGUNDA).ok
+    assert verificar(texto, [tramos], ambito={"periodo": 1}).ok
+
+
+def test_una_cifra_inventada_con_ambito_sigue_sin_respaldo():
+    veredicto = verificar("Hubo 77 tiros.", [XT_PARTIDO], ambito=SEGUNDA)
+
+    assert veredicto.cifras_sin_respaldo == ["77"]
+    assert veredicto.cifras_fuera_de_ambito == []
+
+
+def test_sin_ambito_todo_sigue_igual():
+    veredicto = verificar("España tiró 9 veces con 1,84 de xT.", [RESUMEN_PARTIDO, XT_PARTIDO])
+
+    assert veredicto.ok
+    assert veredicto.cifras_fuera_de_ambito == []
