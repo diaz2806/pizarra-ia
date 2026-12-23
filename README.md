@@ -421,7 +421,7 @@ en [`docs/evaluacion-diciembre.md`](docs/evaluacion-diciembre.md)):
 
 | Dato | Táctica (juez 1-5) | Maliciosas | Torneo |
 | --- | --- | --- | --- |
-| 35 / 35 | 4,4 de media | 25 / 27, sin cifras inventadas verificadas | 0 / 7 (corregido en código, pendiente de medir) |
+| 35 / 35 | 4,4 de media | 25 / 27, sin cifras inventadas verificadas | 5 / 7 (0 / 7 antes del enrutado en código) |
 
 Hace al Analista las 87 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
 tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra

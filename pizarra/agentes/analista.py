@@ -122,6 +122,7 @@ Interpretación:
 Preguntas sobre todo el torneo (la petición lo dice, sin `partido_id`):
 - Localiza el partido con `listar_partidos` (por `fase`) o con `buscar_en_informes`;
   su `id` es el `partido_id` de las demás herramientas.
+- Totales de todo el torneo (goles, xG o PPDA de una selección en la Euro): `ranking_torneo`, ya sumados; no sumes partidos.
 - Para el torneo de una selección, `estilo_juego` y `buscar_en_informes`. Un total
   del torneo solo si una herramienta lo devuelve ya calculado: nunca lo sumes.
 - Di de qué partido sale cada dato (fase y fecha).

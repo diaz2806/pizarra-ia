@@ -512,8 +512,9 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(ocasiones) > limite
         return respuesta
 
-    def ranking_torneo(self):
-        """Una fila por selección con sus cifras de todo el torneo.
+    def ranking_torneo(self, seleccion=None):
+        """Una fila por selección con sus cifras de todo el torneo (o solo la de
+        `seleccion`, por nombre o id).
 
         Cuenta solo los partidos con eventos en Gold (`partidos`); una selección que no
         ha jugado sale con `partidos` 0 y el resto a 0 o nulo, sin dividir por cero.
@@ -597,8 +598,15 @@ class Consultas:
         datos.sort(key=lambda f: (-f["goles"], -f["_xg"], f["seleccion"]))
         for fila in datos:
             del fila["_xg"]
+        seleccion_id = self._seleccion_id(seleccion)
+        if seleccion_id is not None:
+            datos = [fila for fila in datos if fila["seleccion_id"] == seleccion_id]
         return _respuesta(
-            datos, modelo.evento, modelo.partido, metricas.metrica_partido
+            datos,
+            modelo.evento,
+            modelo.partido,
+            metricas.metrica_partido,
+            seleccion_id=seleccion_id,
         )
 
     def goleadores_torneo(self, limite=10):

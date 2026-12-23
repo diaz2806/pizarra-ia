@@ -25,6 +25,7 @@ FINAL = 3943043
 
 LLAMADAS = {
     "listar_partidos": {},
+    "ranking_torneo": {"seleccion": "Spain"},
     "partido": {"partido_id": FINAL},
     "resumen_partido": {"partido_id": FINAL, "periodo": 2},
     "metricas_partido": {"partido_id": FINAL},

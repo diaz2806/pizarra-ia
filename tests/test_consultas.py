@@ -756,3 +756,11 @@ def test_tiros_y_red_de_pases_traen_el_apodo(consultas):
     # Los agentes no lo piden: sin `dorsales`, ni dorsal ni apodo.
     sin = consultas.red_pases(FINAL, "Spain")["datos"]["nodos"]
     assert not any("apodo" in nodo for nodo in sin)
+
+
+def test_ranking_torneo_de_una_seleccion(consultas):
+    todas = consultas.ranking_torneo()["datos"]
+    [espana] = consultas.ranking_torneo("Spain")["datos"]
+
+    assert espana == next(fila for fila in todas if fila["seleccion"] == "Spain")
+    assert consultas.ranking_torneo("Spain")["fuente"]["filtros"]["seleccion_id"] == espana["seleccion_id"]
