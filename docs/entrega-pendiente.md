@@ -24,7 +24,8 @@ Estado a 23/12/2026 sobre `pre-deploy`.
 ## Fase 2 (21/01)
 - [ ] Momentos clave a mano de al menos dos partidos más (hoy solo la final) y medir el Observador con ellos.
 - [ ] Decidir el despliegue: respuestas precalculadas sin modelo en vivo (recomendado), con la API de Claude para preguntas libres, o sin despliegue.
-- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md`, si sobra tiempo.
+- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md` (lote 18).
+- [ ] Accesibilidad con axe, humo de la demo en el CI y el xT de otro partido (lote 19).
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
