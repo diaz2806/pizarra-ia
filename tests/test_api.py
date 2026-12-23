@@ -550,6 +550,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
     assert set(cliente.get("/openapi.json").json()["paths"]) == {
         "/api/mi-partido",
         "/api/mi-partido/{partido_id}",
+        "/api/salud",
         "/api/partidos",
         "/api/partidos/{partido_id}",
         "/api/partidos/{partido_id}/metricas",
