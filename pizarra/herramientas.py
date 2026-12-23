@@ -294,6 +294,15 @@ HERRAMIENTAS = [
         seleccion=_SELECCION,
     ),
     _herramienta(
+        "ranking_torneo",
+        "Cifras de cada selección en TODO el torneo, ya sumadas en código: `partidos`, "
+        "`goles`, `xg_por_partido`, `tiros_por_partido`, `ppda`, `field_tilt` y "
+        "`acierto_pase`. Para «¿cuántos goles marcó España en toda la Euro?» o comparar "
+        "selecciones en el torneo; no sumes partidos tú.",
+        [],
+        seleccion=_SELECCION,
+    ),
+    _herramienta(
         "estilo_juego",
         "Estilo de juego de una selección en todo el torneo: `grupo`, `etiqueta`, "
         "`partidos` usados, rasgos medios por partido (`ppda`, `altura_recuperacion`, "
