@@ -86,7 +86,7 @@ Revisadas las capturas de `npm run captura` en las tres medidas (escritorio 1440
 | Abierto | Modo televisión (1:15) | En móvil el rótulo aún cubre la parte baja del campo (título en dos líneas); solo se evita acortando el título, que viene de los datos | móvil | baja | `partido-tele-movil` |
 | Abierto | Partido, escritorio (2:05) | Los controles del replay quedan centrados y más estrechos que la rejilla, sin alinear con el campo; arreglarlo cambia la estructura de la página | escritorio | baja | `partido-escritorio-completa` |
 | Cerrado (T1801) | Jugador y Comparar (2:50) | «Volver al partido» era un enlace subrayado; Torneo, Selección, Rival y Mi partido usaban el mismo patrón. El componente `Volver` (botón secundario, icono `ArrowLeft`, 44 px) sustituye a todos a la vez, y el Informe lo usa también | todos | baja | `jugador-escritorio-completa`, `comparar-escritorio-completa` |
-| Abierto | Comparar (2:50) | En móvil y tableta el chip «Faltas cometidas» queda solo en una segunda fila | móvil, tableta | baja | `comparar-movil-completa` |
+| Cerrado (T1803) | Comparar (2:50) | En móvil y tableta el chip «Faltas cometidas» quedaba solo en una segunda fila; ahora la fila de chips (≤ 1024 px) se desplaza en horizontal con la sombra de desplazamiento de Torneo | móvil, tableta | baja | `comparar-movil-completa` |
 | Abierto | La Euro en datos (1:00) | Los goleadores usan el nombre completo («Nicholas Williams Arthuer»); T1202 no los incluyó entre los sitios con nombre corto | todos | media | `torneo-escritorio-completa` |
 | Cerrado (T1802) | Partido, mapa de tiros | Los círculos se amontonaban junto a la portería de Inglaterra (ver arriba); resuelto con medio campo por selección en móvil | móvil | baja | `partido-mapa-tiros-movil` |
 
@@ -106,7 +106,7 @@ Hecha por Claude con todas las capturas (188) de `pre-deploy` tras el lote 12, e
 | Visto, sin cambio | Modo televisión: campo a toda la altura y controles en su franja (T1201), también a 1920 × 1080 | escritorio | `partido-tele-escritorio-fhd` |
 | Visto, sin cambio | Goleadores en una línea en el móvil (T1202) | móvil | `inicio-movil` |
 | Abierto (baja) | Las capturas `partido-momentum` y `partido-pregunta` salen con la capa «Amenaza» porque el paso anterior de `captura.mjs` la deja elegida (se recuerda por visitante). Es del guion de capturas, no de la app | escritorio | `partido-momentum-escritorio` |
-| Abierto (baja) | El radar de la selección es pequeño en escritorio frente a sus tarjetas de cifras | escritorio | `seleccion-escritorio` |
+| Cerrado (T1803) | El radar de la selección era pequeño en escritorio frente a sus tarjetas de cifras; ahora va encima de ellas, a todo el ancho (hasta 560 px) | escritorio | `seleccion-escritorio` |
 
 ## Resultado de las comprobaciones automáticas
 
