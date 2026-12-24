@@ -21,6 +21,7 @@ import type {
 import partidosJson from './datos/partidos.json'
 import subidoClubesJson from './datos/subido-clubes.json'
 import subidosJson from './datos/subidos.json'
+import subidoWyscoutJson from './datos/subido-wyscout.json'
 
 const FINAL = 3943043
 const partidos = partidosJson as unknown as Consulta<Partido[]>
@@ -447,4 +448,28 @@ function conClubes(base: ClienteApi): ClienteApi {
   return envuelto as unknown as ClienteApi
 }
 
-export const clienteMock: ClienteApi = conClubes(clienteBase)
+/**
+ * Un partido subido de Wyscout (T1402): no trae xG, así que el resumen lo manda como `null`.
+ * Se abre por su id (no sale en la lista de subidos) y enseña las pantallas de la final con
+ * las métricas de `subido-wyscout.json`, que no llevan xG.
+ */
+const ID_SUBIDO_WYSCOUT = 2_000_000_003
+const wyscout = subidoWyscoutJson as unknown as {
+  partido: Consulta<Partido>
+  metricas: Metricas
+}
+
+function conWyscout(base: ClienteApi): ClienteApi {
+  const envuelto: Record<string, Llamable> = {}
+  for (const [nombre, metodo] of Object.entries(base) as [string, Llamable][]) {
+    envuelto[nombre] = (...args) => {
+      if (args[0] !== ID_SUBIDO_WYSCOUT) return metodo(...args)
+      if (nombre === 'partido') return Promise.resolve(wyscout.partido)
+      if (nombre === 'metricas') return Promise.resolve(wyscout.metricas)
+      return metodo(FINAL, ...args.slice(1))
+    }
+  }
+  return envuelto as unknown as ClienteApi
+}
+
+export const clienteMock: ClienteApi = conWyscout(conClubes(clienteBase))

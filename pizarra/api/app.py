@@ -50,6 +50,7 @@ from pizarra.consultas import Consultas
 from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan
 from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta import subida
+from pizarra.ingesta.adaptadores.wyscout import adaptar_partido
 from pizarra.ingesta.pipeline import leer_eventos_silver
 from pizarra.metricas.calcular import rejilla_gold
 from pizarra.replay.fuente import ReplaySource
@@ -60,6 +61,7 @@ VELOCIDAD_MAXIMA = 1000
 MIN_PREGUNTA = 3  # caracteres, sin contar los espacios de los extremos
 MAX_PREGUNTA = 500
 MAX_SELECCION = 60  # caracteres del nombre o id de una selección
+FORMATOS_SUBIDA = ("statsbomb", "wyscout")  # `formato` de POST /api/mi-partido
 MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
@@ -293,20 +295,36 @@ def crear_app(
     @app.post("/api/mi-partido")
     def subir_partido(
         eventos: UploadFile,
-        alineaciones: UploadFile,
         peticion: Request,
+        alineaciones: UploadFile | None = None,
+        partido: UploadFile | None = None,
+        jugadores: UploadFile | None = None,
+        formato: Annotated[str, Form()] = "statsbomb",
         local: Annotated[str, Form()] = "",
         visitante: Annotated[str, Form()] = "",
         fecha: Annotated[str, Form()] = "",
         competicion: Annotated[str, Form()] = "",
     ):
-        """Sube un partido de StatsBomb Open Data (ADR 0010): `events/<id>.json` y
-        `lineups/<id>.json` más los datos del formulario. Devuelve `{partido_id}`."""
+        """Sube un partido propio (ADR 0010) y devuelve `{partido_id}`.
+
+        `formato=statsbomb` (por defecto): `eventos` (`events/<id>.json`) y `alineaciones`
+        (`lineups/<id>.json`). `formato=wyscout`: `eventos` (los del partido), `partido` (su
+        entrada de `matches`) y `jugadores` (`players`); pasan por `de_wyscout` y después por
+        `ingerir_subido`. Más los datos del formulario."""
+        if formato not in FORMATOS_SUBIDA:
+            raise HTTPException(422, "El formato debe ser «statsbomb» o «wyscout».")
+        if formato == "wyscout":
+            ficheros = (("eventos", eventos), ("partido", partido), ("jugadores", jugadores))
+        else:
+            ficheros = (("eventos", eventos), ("alineaciones", alineaciones))
+        faltan = [nombre for nombre, fichero in ficheros if fichero is None]
+        if faltan:
+            raise HTTPException(422, f"Falta el fichero de {', '.join(faltan)}.")
         largo = peticion.headers.get("content-length", "")
-        if largo.isdecimal() and int(largo) > 2 * subida.MAX_BYTES + 1024 * 1024:
+        if largo.isdecimal() and int(largo) > len(ficheros) * subida.MAX_BYTES + 1024 * 1024:
             raise HTTPException(422, "Los ficheros son demasiado grandes.")
         contenidos = []
-        for fichero, nombre in ((eventos, "eventos"), (alineaciones, "alineaciones")):
+        for nombre, fichero in ficheros:
             contenido = fichero.file.read(subida.MAX_BYTES + 1)  # con tope
             if len(contenido) > subida.MAX_BYTES:
                 raise HTTPException(
@@ -321,6 +339,8 @@ def crear_app(
             "competicion": competicion,
         }
         try:
+            if formato == "wyscout":
+                contenidos = _de_wyscout(*contenidos)
             partido_id = subida.ingerir_subido(
                 motor_escritura(), *contenidos, metadatos, base=carpeta_datos()
             )
@@ -574,6 +594,34 @@ def crear_app(
         return respuesta
 
     return app
+
+
+def _de_wyscout(eventos, partido, jugadores):
+    """Los tres ficheros de Wyscout como `(eventos, alineaciones)` de StatsBomb.
+
+    `partido` es la entrada de `matches` del partido (o una lista con esa sola entrada).
+    Lanza `ErrorSubida` con un motivo en español si algo no es lo que se espera.
+    """
+    eventos = subida._cargar_json(eventos, "eventos")
+    partido = subida._cargar_json(partido, "partido")
+    jugadores = subida._cargar_json(jugadores, "jugadores")
+    if isinstance(partido, list) and len(partido) == 1:
+        partido = partido[0]
+    if not isinstance(eventos, list) or not isinstance(jugadores, list):
+        raise subida.ErrorSubida(
+            "Los eventos y los jugadores de Wyscout deben ser una lista de objetos."
+        )
+    if not isinstance(partido, dict):
+        raise subida.ErrorSubida(
+            "El fichero del partido debe ser la entrada de `matches` de ese partido."
+        )
+    try:
+        eventos_statsbomb, alineaciones, _ = adaptar_partido(eventos, partido, jugadores)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise subida.ErrorSubida(
+            f"Los ficheros no parecen de Wyscout (v2): {error}. Mira docs/formato-mi-partido.md."
+        ) from None
+    return eventos_statsbomb, alineaciones
 
 
 @contextmanager

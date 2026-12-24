@@ -2,8 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, modoDemo } from '../../api'
+import type { FormatoSubida } from '../../api/tipos'
 import Camiseta, { type Agente, type Estado } from '../../componentes/Camiseta/Camiseta'
-import { comprobarAlineaciones, comprobarEventos, MAX_BYTES } from './comprobar'
+import {
+  comprobarAlineaciones,
+  comprobarEventos,
+  comprobarEventosWyscout,
+  comprobarJugadoresWyscout,
+  comprobarPartidoWyscout,
+  MAX_BYTES,
+} from './comprobar'
 import estilos from './MiPartido.module.css'
 import Subidos from './Subidos'
 import ZonaFichero from './ZonaFichero'
@@ -83,9 +91,41 @@ function Estatico() {
   )
 }
 
+/** Qué ficheros hacen falta en cada formato, y de dónde salen. */
+const FORMATOS: Record<
+  FormatoSubida,
+  { nombre: string; ayuda: string; zonas: { clave: Clave; etiqueta: string; ayuda: string; comprobar: Comprobador }[] }
+> = {
+  statsbomb: {
+    nombre: 'StatsBomb',
+    ayuda: 'Necesitas el fichero de eventos y el de alineaciones del partido, en el formato de StatsBomb Open Data.',
+    zonas: [
+      { clave: 'eventos', etiqueta: 'Eventos', ayuda: 'events/<id>.json', comprobar: comprobarEventos },
+      { clave: 'alineaciones', etiqueta: 'Alineaciones', ayuda: 'lineups/<id>.json', comprobar: comprobarAlineaciones },
+    ],
+  },
+  wyscout: {
+    nombre: 'Wyscout',
+    ayuda:
+      'Necesitas los eventos del partido, su entrada de «matches» y los jugadores («players»), en el formato público de Wyscout (v2).',
+    zonas: [
+      { clave: 'eventos', etiqueta: 'Eventos', ayuda: 'los eventos del partido (events_*.json filtrado)', comprobar: comprobarEventosWyscout },
+      { clave: 'partido', etiqueta: 'Partido', ayuda: 'su entrada de matches_*.json', comprobar: comprobarPartidoWyscout },
+      { clave: 'jugadores', etiqueta: 'Jugadores', ayuda: 'players.json', comprobar: comprobarJugadoresWyscout },
+    ],
+  },
+}
+
+/** Lo que dice el aviso de Wyscout: sus tiros no traen xG. */
+export const AVISO_WYSCOUT =
+  'Wyscout no trae xG: los tiros del partido saldrán sin xG («sin xG en los datos de origen»), no con un 0. El resto de métricas, sí.'
+
+type Clave = 'eventos' | 'alineaciones' | 'partido' | 'jugadores'
+type Comprobador = (texto: string, bytes?: number) => string | null
+
 function Formulario({ alSubido }: { alSubido: () => void }) {
-  const [eventos, setEventos] = useState<Elegido | null>(null)
-  const [alineaciones, setAlineaciones] = useState<Elegido | null>(null)
+  const [formato, setFormato] = useState<FormatoSubida>('statsbomb')
+  const [ficheros, setFicheros] = useState<Partial<Record<Clave, Elegido>>>({})
   const [local, setLocal] = useState('')
   const [visitante, setVisitante] = useState('')
   const [fecha, setFecha] = useState('')
@@ -104,17 +144,29 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
     return () => temporizadores.forEach((t) => window.clearTimeout(t))
   }, [procesando])
 
-  const listo = eventos && alineaciones && local.trim() && visitante.trim()
+  const formatoActual = FORMATOS[formato]
+  const completos = formatoActual.zonas.every(({ clave }) => ficheros[clave])
+  const listo = completos && local.trim() && visitante.trim()
+
+  /** Cambiar de formato cambia los ficheros que hacen falta: los elegidos se descartan. */
+  function elegirFormato(nuevo: FormatoSubida) {
+    setFormato(nuevo)
+    setFicheros({})
+  }
 
   async function subir(evento: FormEvent) {
     evento.preventDefault()
-    if (!eventos || !alineaciones || !listo) return
+    if (!listo) return
     setFase('procesando')
     setPaso(0)
     try {
+      const archivo = (clave: Clave) => ficheros[clave]?.archivo
       const id = await api.subirPartido({
-        eventos: eventos.archivo,
-        alineaciones: alineaciones.archivo,
+        formato,
+        eventos: archivo('eventos')!,
+        alineaciones: archivo('alineaciones'),
+        partido: archivo('partido'),
+        jugadores: archivo('jugadores'),
         local: local.trim(),
         visitante: visitante.trim(),
         fecha,
@@ -131,8 +183,7 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
   }
 
   function otro() {
-    setEventos(null)
-    setAlineaciones(null)
+    setFicheros({})
     setLocal('')
     setVisitante('')
     setFecha('')
@@ -145,28 +196,45 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
   return (
     <form className={`panel ${estilos.formulario}`} onSubmit={subir} aria-labelledby="subir-titulo">
       <h2 id="subir-titulo">Sube tu partido</h2>
+      <fieldset className={estilos.formato} disabled={procesando}>
+        <legend>Formato de los datos</legend>
+        {(Object.keys(FORMATOS) as FormatoSubida[]).map((clave) => (
+          <label key={clave} className={estilos.opcionFormato}>
+            <input
+              type="radio"
+              name="formato"
+              value={clave}
+              checked={formato === clave}
+              onChange={() => elegirFormato(clave)}
+            />
+            {FORMATOS[clave].nombre}
+          </label>
+        ))}
+      </fieldset>
       <p className={estilos.ayuda}>
-        Necesitas el fichero de eventos y el de alineaciones del partido, en el formato de StatsBomb
-        Open Data. Máximo {MAX_BYTES / (1024 * 1024)} MB cada uno.
+        {formatoActual.ayuda} Máximo {MAX_BYTES / (1024 * 1024)} MB cada uno.
       </p>
+      {formato === 'wyscout' && (
+        <p className={estilos.avisoFichero} role="note">
+          {AVISO_WYSCOUT}
+        </p>
+      )}
 
       <div className={estilos.zonas}>
-        <ZonaFichero
-          etiqueta="Eventos"
-          ayuda="events/<id>.json"
-          archivo={eventos?.archivo ?? null}
-          aviso={eventos?.aviso ?? null}
-          deshabilitada={procesando}
-          alElegir={async (a) => setEventos(await elegir(a, comprobarEventos))}
-        />
-        <ZonaFichero
-          etiqueta="Alineaciones"
-          ayuda="lineups/<id>.json"
-          archivo={alineaciones?.archivo ?? null}
-          aviso={alineaciones?.aviso ?? null}
-          deshabilitada={procesando}
-          alElegir={async (a) => setAlineaciones(await elegir(a, comprobarAlineaciones))}
-        />
+        {formatoActual.zonas.map(({ clave, etiqueta, ayuda, comprobar }) => (
+          <ZonaFichero
+            key={`${formato}-${clave}`}
+            etiqueta={etiqueta}
+            ayuda={ayuda}
+            archivo={ficheros[clave]?.archivo ?? null}
+            aviso={ficheros[clave]?.aviso ?? null}
+            deshabilitada={procesando}
+            alElegir={async (a) => {
+              const elegido = await elegir(a, comprobar)
+              setFicheros((antes) => ({ ...antes, [clave]: elegido }))
+            }}
+          />
+        ))}
       </div>
 
       <fieldset className={estilos.datos} disabled={procesando}>
@@ -268,7 +336,7 @@ export default function MiPartido() {
       </Link>
       <h1 className={estilos.titulo}>Mi partido</h1>
       <p className="sub">
-        Analiza cualquier partido con datos de eventos de StatsBomb con las mismas pantallas, agentes y
+        Analiza cualquier partido con datos de eventos de StatsBomb o Wyscout con las mismas pantallas, agentes y
         métricas que un partido de la Euro.
       </p>
       {modoDemo ? (

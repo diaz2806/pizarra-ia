@@ -30,6 +30,8 @@ const RUTAS = {
   // inventados): colores por defecto, escudo genérico, siglas por iniciales y la franja.
   'partido-subido': '/partido/2000000002',
   'informe-subido': '/partido/2000000002/informe',
+  // T1402: un partido de Wyscout, sin xG: las tarjetas de xG dicen que falta, no ponen 0.
+  'mi-partido-wyscout-sin-xg': '/partido/2000000003',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -473,6 +475,26 @@ async function miPartido(pagina, fallos, capturar) {
   }
   const subir = pagina.getByRole('button', { name: 'Subir y analizar' })
   try {
+    // T1402: el selector de formato cambia los ficheros que hacen falta y avisa de que
+    // Wyscout no trae xG (capturas `mi-partido-wyscout-*`).
+    await pagina.getByLabel('Wyscout').check()
+    await pagina.getByText('Wyscout no trae xG').waitFor({ timeout: 5000 })
+    if ((await pagina.locator('[data-entrada]').count()) !== 3) fallos.push(`${donde}: Wyscout no pide tres ficheros`)
+    await capturar('wyscout-formato')
+    await pagina.locator('[data-entrada="Eventos"]').setInputFiles(
+      fichero([{ eventName: 'Pass', teamId: 1, matchPeriod: '1H' }]),
+    )
+    await pagina.locator('[data-entrada="Partido"]').setInputFiles(fichero({ teamsData: {} }))
+    await pagina.locator('[data-entrada="Jugadores"]').setInputFiles(fichero([{ wyId: 1 }]))
+    await pagina.getByLabel('Local').fill('Spain')
+    await pagina.getByLabel('Visitante').fill('England')
+    await pagina.waitForTimeout(200)
+    if (await subir.isDisabled()) fallos.push(`${donde}: con los ficheros de Wyscout no deja subir`)
+    await capturar('wyscout-ficheros')
+    await pagina.getByLabel('StatsBomb').check()
+    if ((await pagina.locator('[data-entrada="Alineaciones"]').count()) !== 1) fallos.push(`${donde}: StatsBomb no pide alineaciones`)
+    if (!(await subir.isDisabled())) fallos.push(`${donde}: al cambiar de formato siguen los ficheros anteriores`)
+
     // Sin ficheros ni nombres no se puede subir.
     if (!(await subir.isDisabled())) fallos.push(`${donde}: se puede subir sin ficheros`)
     await rellenar()
@@ -1310,6 +1332,13 @@ try {
         for (const sigla of ['DA', 'RM']) {
           if ((await pagina.getByText(sigla, { exact: true }).count()) < 1) fallos.push(`${donde}: falta la sigla ${sigla}`)
         }
+      }
+      if (nombre === 'mi-partido-wyscout-sin-xg') {
+        const donde = `${nombre} ${pantalla}`
+        await abrirPestana(pagina, 'Datos')
+        await pagina.getByText('sin xG en los datos de origen').first().waitFor({ timeout: 5000 })
+        const cara = await pagina.locator('li', { hasText: /^xG/ }).first().textContent()
+        if (/\b0,00\b/.test(cara ?? '')) fallos.push(`${donde}: la tarjeta de xG pone 0 en vez de «sin xG»`)
       }
       if (nombre === 'mi-partido') {
         await miPartido(pagina, fallos, async (momento) => {
