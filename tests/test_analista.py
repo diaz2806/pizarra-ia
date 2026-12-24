@@ -755,6 +755,30 @@ def test_una_pregunta_de_otra_fase_hecha_desde_la_final_va_como_del_torneo(consu
     assert respuesta.trace_id
 
 
+def test_el_prompt_pide_buscar_el_partido_id_de_otro_partido():
+    assert (
+        "primero busca su `partido_id` con `listar_partidos` y después llama a las "
+        "herramientas de ese partido (`xt_selecciones`" in SISTEMA
+    )
+
+
+def test_tr07_desde_la_final_va_como_pregunta_del_torneo_sin_partido_id(consultas):
+    # TR07 (23/12): el xT de la semifinal, preguntado desde la final.
+    llm = LLMFalso(
+        [pide(llamada("listar_partidos", fase="Semi-finals"))] + ["No lo encuentro."] * 3
+    )
+
+    Analista(llm, consultas).responder(
+        "¿Qué selección generó más xT en la semifinal entre España y Francia?", FINAL
+    )
+
+    primero = llm.peticiones[0]["mensajes"][0]["texto"]
+    assert primero.startswith("Pregunta sobre todo el torneo (sin un partido concreto)")
+    assert "listar_partidos" in primero
+    assert f"no uses los datos del partido {FINAL}" in primero
+    assert f"partido_id {FINAL}" not in primero
+
+
 def test_una_pregunta_de_la_propia_final_sigue_siendo_del_partido(consultas):
     llm = LLMFalso(["España."])
 
