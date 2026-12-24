@@ -1,10 +1,11 @@
+import { useEffect, useState } from 'react'
 import { api, type Partido, type TiroDePartido } from '../../api'
 import { coloresPartido, nombreSeleccion } from '../../estilos/selecciones'
 import type { Jugada } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Cesped from '../Campo/Cesped'
-import { lados } from '../Campo/lados'
+import { lados, type Lados } from '../Campo/lados'
 import Tiro from '../Campo/Tiro'
 import Hueco from '../Hueco/Hueco'
 import estilos from '../Campo/Campo.module.css'
@@ -19,12 +20,32 @@ const comoJugada = (tiro: TiroDePartido, n: number): Jugada => ({
   t: 0,
 })
 
+const CONSULTA_MOVIL = '(max-width: 480px)'
+
+/** `true` con la pantalla de 480 px o menos (sigue los cambios de tamaño). */
+function useEstrecho() {
+  const [estrecho, setEstrecho] = useState(
+    () => typeof window.matchMedia === 'function' && window.matchMedia(CONSULTA_MOVIL).matches,
+  )
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const medios = window.matchMedia(CONSULTA_MOVIL)
+    const alCambiar = () => setEstrecho(medios.matches)
+    medios.addEventListener('change', alCambiar)
+    return () => medios.removeEventListener('change', alCambiar)
+  }, [])
+  return estrecho
+}
+
 /** Todos los tiros del partido sobre el campo, con el área proporcional al xG. */
 export default function MapaTiros({ partido }: { partido: Partido }) {
   const { id, local, visitante } = partido
   const { datos, error, reintentar } = useConsulta(() => api.tiros(id), id)
   const colores = coloresPartido(local, visitante)
   const campo = lados(local, visitante, colores)
+  const estrecho = useEstrecho()
+  // En móvil cada selección se dibuja en su propio medio campo, atacando hacia x = 120: sin invertir.
+  const mismaMitad: Lados = { ...campo, punto: (_seleccion, x, y) => [x, y] }
 
   const titulo = (
     <div className="con-fuente">
@@ -67,12 +88,33 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
     <>
       {titulo}
       <div className={estilos.marco}>
-        <svg viewBox="0 0 120 80" role="img" aria-label={resumen}>
-          <Cesped />
-          {tiros.map((tiro, i) => (
-            <Tiro key={i} tiro={comoJugada(tiro, i)} lados={campo} />
-          ))}
-        </svg>
+        {estrecho ? (
+          // Móvil: solo la mitad que ataca cada selección, una encima de otra (local arriba).
+          <svg
+            viewBox="60 0 60 160"
+            style={{ aspectRatio: '60 / 160' }}
+            role="img"
+            aria-label={resumen}
+          >
+            {[local, visitante].map((seleccion, fila) => (
+              <g key={seleccion} transform={`translate(0 ${fila * 80})`}>
+                <Cesped />
+                {tiros.map((tiro, i) =>
+                  tiro.seleccion === seleccion ? (
+                    <Tiro key={i} tiro={comoJugada(tiro, i)} lados={mismaMitad} legible />
+                  ) : null,
+                )}
+              </g>
+            ))}
+          </svg>
+        ) : (
+          <svg viewBox="0 0 120 80" role="img" aria-label={resumen}>
+            <Cesped />
+            {tiros.map((tiro, i) => (
+              <Tiro key={i} tiro={comoJugada(tiro, i)} lados={campo} />
+            ))}
+          </svg>
+        )}
       </div>
       <div className={estilos.leyenda}>
         {[local, visitante].map((seleccion) => (
