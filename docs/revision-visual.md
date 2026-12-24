@@ -62,7 +62,7 @@ Revisadas las capturas de mapa de tiros, página de jugador y pregunta del torne
 | Estado | Hallazgo | Tamaño | Cómo se ve |
 | --- | --- | --- | --- |
 | Abierto (baja) | Mapa de tiros: los círculos son pequeños y se amontonan junto a la portería de Inglaterra; en móvil cuesta distinguir los tiros sin gol | móvil | `partido-mapa-tiros-movil` |
-| Abierto (baja) | Página de jugador: «Volver al partido» sigue siendo un enlace subrayado, distinto del botón secundario que ya usa el informe | todos | `jugador-movil`, `jugador-mapa-movil` |
+| Cerrado (T1801) | Página de jugador: «Volver al partido» era un enlace subrayado, distinto del botón secundario del informe. Ahora todas las páginas usan el componente `Volver` | todos | `jugador-movil`, `jugador-escritorio` |
 | Resuelto (T1203) | Pregunta del torneo en Inicio: el texto vacío decía «datos de el torneo». Ahora dice «del torneo» (y «del partido» en la pantalla de partido); `Pregunta.tsx` | todos | `inicio-escritorio-completa` |
 
 | Resuelto (22/12) | Pregunta del torneo en Inicio: el texto vacío dice «datos de el torneo» (debería ser «del torneo»; se construye con `ambito` en `Pregunta.tsx`) | todos | `inicio-tableta-completa` |
@@ -85,7 +85,7 @@ Revisadas las capturas de `npm run captura` en las tres medidas (escritorio 1440
 | Resuelto | Partido, Pregunta (2:20) | «datos de el partido» (misma causa) | todos | alta | `partido-pregunta-movil` |
 | Abierto | Modo televisión (1:15) | En móvil el rótulo aún cubre la parte baja del campo (título en dos líneas); solo se evita acortando el título, que viene de los datos | móvil | baja | `partido-tele-movil` |
 | Abierto | Partido, escritorio (2:05) | Los controles del replay quedan centrados y más estrechos que la rejilla, sin alinear con el campo; arreglarlo cambia la estructura de la página | escritorio | baja | `partido-escritorio-completa` |
-| Abierto | Jugador y Comparar (2:50) | «Volver al partido» sigue siendo un enlace subrayado (ver arriba); Torneo, Selección y Rival usan el mismo patrón, así que cambiar solo dos pantallas dejaría la app incoherente | todos | baja | `jugador-escritorio-completa`, `comparar-escritorio-completa` |
+| Cerrado (T1801) | Jugador y Comparar (2:50) | «Volver al partido» era un enlace subrayado; Torneo, Selección, Rival y Mi partido usaban el mismo patrón. El componente `Volver` (botón secundario, icono `ArrowLeft`, 44 px) sustituye a todos a la vez, y el Informe lo usa también | todos | baja | `jugador-escritorio-completa`, `comparar-escritorio-completa` |
 | Abierto | Comparar (2:50) | En móvil y tableta el chip «Faltas cometidas» queda solo en una segunda fila | móvil, tableta | baja | `comparar-movil-completa` |
 | Abierto | La Euro en datos (1:00) | Los goleadores usan el nombre completo («Nicholas Williams Arthuer»); T1202 no los incluyó entre los sitios con nombre corto | todos | media | `torneo-escritorio-completa` |
 | Abierto | Partido, mapa de tiros | Los círculos se amontonan junto a la portería de Inglaterra (ver arriba) | móvil | baja | `partido-mapa-tiros-movil` |

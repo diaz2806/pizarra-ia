@@ -1,10 +1,11 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { api, type JugadorEnPartido } from '../../api'
 import barras from '../../componentes/CaraACara/CaraACara.module.css'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
+import Volver from '../../componentes/Volver/Volver'
 import { coloresPartido } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import { escribirCifra, filasComparacion } from './lectura'
@@ -25,7 +26,7 @@ export default function Comparar() {
     ])
     return { partido: partido.datos, a: jugadorA, b: jugadorB }
   }, `${id}/${a}/${b}`)
-  const volver = <Link to={`/partido/${partidoId}`}>Volver al partido</Link>
+  const volver = <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
 
   if (error)
     return (
@@ -72,9 +73,7 @@ export default function Comparar() {
 
   return (
     <main className={estilos.pagina}>
-      <Link to={`/partido/${partidoId}`} className={estilos.volver}>
-        Volver al partido
-      </Link>
+      <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
       <h1 className="solo-lectores">
         Comparar a {nombreA} y a {nombreB}
       </h1>

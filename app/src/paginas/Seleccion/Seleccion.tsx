@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm'
 import { api, type EstiloJuego } from '../../api'
 import Bandera from '../../componentes/Bandera/Bandera'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Volver from '../../componentes/Volver/Volver'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { FASES, fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
@@ -182,9 +183,7 @@ export default function Seleccion({ vista }: { vista: Vista }) {
 
   return (
     <main className={estilos.pagina}>
-      <Link to="/" className={estilos.volver}>
-        Volver al inicio
-      </Link>
+      <Volver a="/">Volver al inicio</Volver>
       <h1 className={estilos.titulo}>
         <Punto seleccion={seleccion} />
         {nombreSeleccion(seleccion)}

@@ -42,10 +42,6 @@
   cursor: progress;
 }
 
-a.boton::before {
-  content: '←';
-}
-
 .aviso {
   flex-basis: 100%;
 }

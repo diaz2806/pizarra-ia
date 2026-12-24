@@ -1,0 +1,33 @@
+/* Botón secundario (fondo --estadio, borde --linea), con zona táctil de 44 px. */
+.volver {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--espacio-sm);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--espacio-md);
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.volver:hover {
+  background: var(--grada-alta);
+}
+
+.volver:focus-visible {
+  outline: var(--foco-ancho) solid var(--foco);
+  outline-offset: var(--foco-separacion);
+}
+
+@media print {
+  .volver {
+    display: none;
+  }
+}

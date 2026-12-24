@@ -1,10 +1,11 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { api, type Consulta, type Fuente, type JugadorEnPartido } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import ComparaCon from '../../componentes/ComparaCon/ComparaCon'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
+import Volver from '../../componentes/Volver/Volver'
 import { coloresPartido } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Jugador.module.css'
@@ -20,7 +21,7 @@ export default function Jugador() {
     ])
     return { partido: partido.datos, jugador }
   }, `${id}/${jid}`)
-  const volver = <Link to={`/partido/${partidoId}`}>Volver al partido</Link>
+  const volver = <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
 
   if (error)
     return (
@@ -49,9 +50,7 @@ export default function Jugador() {
   return (
     <main className={estilos.pagina}>
       <div className={estilos.acciones}>
-        <Link to={`/partido/${partidoId}`} className={estilos.volver}>
-          Volver al partido
-        </Link>
+        <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
         <ComparaCon
           partidoId={partidoId}
           jugadorId={jugadorId}

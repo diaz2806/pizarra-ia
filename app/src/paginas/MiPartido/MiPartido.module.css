@@ -3,23 +3,6 @@
   margin: 0 auto;
 }
 
-.volver {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  min-width: 44px;
-  color: var(--cal);
-  font-size: var(--texto-sm);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.volver::before {
-  content: '←';
-  margin-right: var(--espacio-sm);
-}
-
-.volver:focus-visible,
 .boton:focus-visible,
 .enlaceSubido:focus-visible,
 .datos input:focus-visible {

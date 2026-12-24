@@ -7,6 +7,7 @@ import Bandera from '../../componentes/Bandera/Bandera'
 import CamisetaJugador from '../../componentes/Camiseta/CamisetaJugador'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Volver from '../../componentes/Volver/Volver'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import { invertir, ordenar, type Direccion } from './ordenar'
@@ -219,9 +220,7 @@ function Goleadores() {
 export default function Torneo() {
   return (
     <main className={estilos.pagina}>
-      <Link to="/" className={estilos.volver}>
-        Volver al inicio
-      </Link>
+      <Volver a="/">Volver al inicio</Volver>
       <h1>La Euro en datos</h1>
       <p className="sub">Cada selección en todo el torneo, y quién marcó más de lo esperado.</p>
 
