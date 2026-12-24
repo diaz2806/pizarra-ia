@@ -273,6 +273,8 @@ class Consultas:
         Una parte que no se ha jugado deja `datos` vacío, no a cero.
 
         - `acierto_pase`: % de `pases_completados` sobre `pases` (nulo sin pases).
+        - `xg`: suma del xG de sus tiros; nulo si tiene tiros y ninguno trae xG (un partido
+          de Wyscout no lo trae: no es un 0, es que no hay dato).
         - `pases_ultimo_tercio`: pases completados que salen desde `x` >= 80, como en
           `dominio_por_tramos`.
         - `field_tilt`: % de `pases_ultimo_tercio` de la selección sobre el de ambas, en
@@ -310,6 +312,7 @@ class Consultas:
                 func.lower(evento.resultado).in_(["goal", "saved", "saved to post"]),
             ),
             "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
+            "tiros_con_xg": contar(tiro, evento.xg.is_not(None)),
             "pases": contar(pase),
             "pases_completados": contar(pase, evento.resultado.is_(None)),
             "pases_ultimo_tercio": contar(
@@ -364,7 +367,8 @@ class Consultas:
             fila["seleccion_id"]: fila["cambios"] for fila in self._filas(cambios)
         }
         for fila in datos:
-            fila["xg"] = round(float(fila["xg"]), 2)
+            con_xg = fila.pop("tiros_con_xg")
+            fila["xg"] = round(float(fila["xg"]), 2) if con_xg or not fila["tiros"] else None
             fila["cambios_de_sistema"] = por_seleccion.get(fila["seleccion_id"], 0)
             fila["cambios_de_sistema_partido"] = sum(por_seleccion.values())
             fila["acierto_pase"] = (
@@ -562,7 +566,7 @@ class Consultas:
                 fila = filas[resumen["seleccion_id"]]
                 fila["partidos"] += 1
                 for campo in ("goles", "xg", "tiros", "pases", "pases_completados"):
-                    fila[campo] += resumen[campo]
+                    fila[campo] += resumen[campo] or 0  # xG nulo: partido sin xG de origen
                 valor = ppda.get((partido["id"], resumen["seleccion_id"]))
                 if valor is not None:
                     fila["_ppda"].append(valor)

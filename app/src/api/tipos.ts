@@ -28,10 +28,20 @@ export interface Partido {
   origen?: 'euro2024' | 'subido'
 }
 
-/** Lo que pide el formulario de «Mi partido»: los dos ficheros de StatsBomb y los datos. */
+/** De dónde vienen los ficheros de «Mi partido». */
+export type FormatoSubida = 'statsbomb' | 'wyscout'
+
+/**
+ * Lo que pide el formulario de «Mi partido»: los ficheros del formato elegido y los datos.
+ * StatsBomb: `eventos` y `alineaciones`. Wyscout: `eventos`, `partido` (su entrada de
+ * `matches`) y `jugadores` (`players`).
+ */
 export interface SubidaPartido {
+  formato: FormatoSubida
   eventos: File
-  alineaciones: File
+  alineaciones?: File
+  partido?: File
+  jugadores?: File
   local: string
   visitante: string
   fecha: string
@@ -65,7 +75,8 @@ export interface ResumenSeleccion {
   goles: number
   tiros: number
   tiros_a_puerta: number
-  xg: number
+  /** `null` si los datos de origen no traen xG (Wyscout): no es un 0. */
+  xg: number | null
   pases: number
   pases_completados: number
   pases_ultimo_tercio: number

@@ -41,13 +41,44 @@ function comprobar(
   campos: readonly string[],
   que: string,
   bytes?: number,
+  origen = 'StatsBomb Open Data',
 ): string | null {
   if (bytes !== undefined && bytes > MAX_BYTES)
     return `Ocupa más de ${MAX_BYTES / (1024 * 1024)} MB, el máximo de cada fichero.`
   const leida = leerLista(texto)
   if ('aviso' in leida) return leida.aviso
   const aviso = faltante(leida.lista, campos)
-  return aviso ? `${aviso} ¿Es el fichero de ${que} de StatsBomb Open Data?` : null
+  return aviso ? `${aviso} ¿Es el fichero de ${que} de ${origen}?` : null
+}
+
+/** Campos de cada evento de Wyscout (v2) y de cada jugador de `players`. */
+export const CAMPOS_EVENTO_WYSCOUT = ['eventName', 'teamId', 'matchPeriod'] as const
+export const CAMPOS_JUGADOR_WYSCOUT = ['wyId'] as const
+
+/** Los eventos del partido de Wyscout: lista con `eventName`, `teamId` y `matchPeriod`. */
+export const comprobarEventosWyscout = (texto: string, bytes?: number): string | null =>
+  comprobar(texto, CAMPOS_EVENTO_WYSCOUT, 'eventos', bytes, 'Wyscout')
+
+/** `players` de Wyscout: lista de jugadores con `wyId`. */
+export const comprobarJugadoresWyscout = (texto: string, bytes?: number): string | null =>
+  comprobar(texto, CAMPOS_JUGADOR_WYSCOUT, 'jugadores', bytes, 'Wyscout')
+
+/** La entrada de `matches` del partido: un objeto con `teamsData` (o una lista con solo esa). */
+export function comprobarPartidoWyscout(texto: string, bytes?: number): string | null {
+  if (bytes !== undefined && bytes > MAX_BYTES)
+    return `Ocupa más de ${MAX_BYTES / (1024 * 1024)} MB, el máximo de cada fichero.`
+  let datos: unknown
+  try {
+    datos = JSON.parse(texto)
+  } catch {
+    return 'No es un JSON válido.'
+  }
+  const entrada = Array.isArray(datos) && datos.length === 1 ? datos[0] : datos
+  if (typeof entrada !== 'object' || entrada === null || Array.isArray(entrada))
+    return 'Debe ser la entrada de «matches» de ese partido (un solo partido).'
+  return 'teamsData' in entrada
+    ? null
+    : 'Le falta el campo «teamsData». ¿Es la entrada de «matches» de Wyscout?'
 }
 
 /** `events/<id>.json`: lista de eventos con `id`, `type`, `period`, `minute` y `team`. */

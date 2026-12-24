@@ -80,7 +80,73 @@
   color: var(--roja-texto);
 }
 
-/* Las dos zonas de soltar ficheros. */
+/* El selector de formato (StatsBomb o Wyscout), antes de las zonas. */
+.formato {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-md);
+  margin: var(--espacio-lg) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.formato legend {
+  margin-bottom: var(--espacio-sm);
+  padding: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+/* El radio cubre toda la etiqueta, invisible: el objetivo táctil es la etiqueta entera (44 px). */
+.opcionFormato input {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.opcionFormato {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  min-height: 46px;
+  padding: 0 var(--espacio-lg);
+  background: var(--estadio);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  color: var(--cal);
+  cursor: pointer;
+}
+
+.opcionFormato::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--cal-tenue);
+  border-radius: 50%;
+}
+
+.opcionFormato:has(input:checked)::before {
+  border-color: var(--amarilla);
+  background: var(--amarilla);
+}
+
+.opcionFormato:has(input:checked) {
+  border-color: var(--amarilla);
+  background: var(--grada-alta);
+}
+
+.opcionFormato:has(input:focus-visible) {
+  outline: 2px solid var(--amarilla);
+  outline-offset: 2px;
+}
+
+/* Las zonas de soltar ficheros. */
 .zonas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

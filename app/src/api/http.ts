@@ -96,10 +96,13 @@ export function clienteHttp(base: string): ClienteApi {
     rankingTorneo: async () => (await pedir('/api/torneo/ranking', undefined, true)).json(),
     goleadoresTorneo: async () => (await pedir('/api/torneo/goleadores', undefined, true)).json(),
 
-    async subirPartido({ eventos, alineaciones, local, visitante, fecha, competicion }) {
+    async subirPartido({ formato, eventos, alineaciones, partido, jugadores, local, visitante, fecha, competicion }) {
       const formulario = new FormData()
+      formulario.append('formato', formato)
       formulario.append('eventos', eventos)
-      formulario.append('alineaciones', alineaciones)
+      if (alineaciones) formulario.append('alineaciones', alineaciones)
+      if (partido) formulario.append('partido', partido)
+      if (jugadores) formulario.append('jugadores', jugadores)
       formulario.append('local', local)
       formulario.append('visitante', visitante)
       formulario.append('fecha', fecha)

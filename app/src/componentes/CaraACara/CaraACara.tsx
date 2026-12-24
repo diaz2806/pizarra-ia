@@ -13,6 +13,9 @@ interface Fila {
   nota?: string
 }
 
+/** Lo que se escribe en la tarjeta de xG de un partido cuyo origen no trae xG. */
+export const SIN_XG = 'sin xG en los datos de origen'
+
 const decimal = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const entero = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 0 })
 const porcentaje = (n: number) => `${entero(n)}%`
@@ -35,8 +38,13 @@ export function filasCaraACara(partido: Partido, metricas: Pick<Metricas, 'resum
     formato: Fila['formato'],
   ): Fila => ({ nombre, local: valor(partido.local), visitante: valor(partido.visitante), formato })
 
+  // Con tiros pero sin xG en ninguna selección: los datos de origen no lo traen (Wyscout).
+  const sinXg = filas.length > 0 && filas.every((f) => f.xg === null)
   return [
-    fila('xG', campo('xg'), decimal),
+    {
+      ...fila('xG', campo('xg'), decimal),
+      ...(sinXg && { nota: SIN_XG }),
+    },
     fila('Tiros', campo('tiros'), entero),
     fila('Pases completados', campo('pases_completados'), entero),
     fila('Acierto de pase', campo('acierto_pase'), porcentaje),

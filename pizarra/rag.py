@@ -239,10 +239,14 @@ def fragmentos_partido(consultas, partido_id):
     ficha = _Ficha()
     for fila in consultas.resumen_partido(partido_id)["datos"]:
         nombre = es.get(fila["seleccion"], fila["seleccion"])
+        con_xg = (
+            f"con {ficha.cifra(fila['xg'])} de xG"
+            if fila["xg"] is not None
+            else "sin xG en los datos de origen"
+        )
         ficha.frases.append(
             f"{nombre} tiró {ficha.entero(fila['tiros'])} veces "
-            f"({ficha.entero(fila['tiros_a_puerta'])} a puerta) con "
-            f"{ficha.cifra(fila['xg'])} de xG y completó "
+            f"({ficha.entero(fila['tiros_a_puerta'])} a puerta) {con_xg} y completó "
             f"{ficha.entero(fila['pases_completados'])} pases."
         )
     xt = consultas.xt_selecciones(partido_id)

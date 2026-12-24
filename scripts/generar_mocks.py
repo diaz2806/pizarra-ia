@@ -129,6 +129,29 @@ def subido_con_clubes(partidos):
     return {"datos": subido, "fuente": {"tabla": "gold.partido", "filtros": {"id": ID_SUBIDO_CLUB}}}
 
 
+ID_SUBIDO_WYSCOUT = ID_SUBIDO + 2
+
+
+def subido_sin_xg(partidos, metricas):
+    """Un partido subido de Wyscout de ejemplo (T1402): la final, con otro id y sin xG.
+
+    Wyscout no trae xG, así que `resumen_partido` lo manda como `null` (no 0). Aquí se
+    parte de las métricas de la final y se quita el xG, que es lo que haría Gold con un
+    partido cuyos tiros no lo tienen. Se abre por su id, no sale en la lista de subidos.
+    """
+    [final] = [fila for fila in partidos["datos"] if fila["id"] == FINAL]
+    partido = {
+        "datos": {**final, "id": ID_SUBIDO_WYSCOUT, "origen": "subido", "fase": "Liga"},
+        "fuente": {"tabla": "gold.partido", "filtros": {"id": ID_SUBIDO_WYSCOUT}},
+    }
+    sin_xg = json.loads(json.dumps(metricas))
+    for fila in sin_xg["resumen"]["datos"]:
+        fila["xg"] = None
+    for fila in sin_xg["tramos"]["datos"]:
+        fila["xg"] = None
+    return {"partido": partido, "metricas": sin_xg}
+
+
 def jugadores(consultas):
     """`Consultas.jugador_en_partido` de cada titular y suplente de la final, por id."""
     ids = []
@@ -200,14 +223,13 @@ def main():
         guardar("partidos.json", partidos)
         guardar("subidos.json", lista_subidos(partidos))
         guardar("subido-clubes.json", subido_con_clubes(partidos))
-        guardar(
-            "metricas.json",
-            {
-                "partido": consultas.metricas_partido(FINAL),
-                "tramos": consultas.metricas_tramos(FINAL),
-                "resumen": consultas.resumen_partido(FINAL),
-            },
-        )
+        metricas_final = {
+            "partido": consultas.metricas_partido(FINAL),
+            "tramos": consultas.metricas_tramos(FINAL),
+            "resumen": consultas.resumen_partido(FINAL),
+        }
+        guardar("metricas.json", metricas_final)
+        guardar("subido-wyscout.json", subido_sin_xg(partidos, metricas_final))
         guardar(
             "red-pases.json",
             {
