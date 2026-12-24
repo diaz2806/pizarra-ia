@@ -18,10 +18,16 @@ Atribución, frase a frase: si la frase nombra una sola selección y la cifra so
 en datos de otra, no está respaldada. Quedan fuera los marcadores («2-1») y los
 momentos («46'», «minuto 46»), que son de las dos. Un dato del que no se sabe la
 selección vale para cualquiera.
+
+Ámbito (ADR 0011): con `ambito={"periodo": 1 | 2}` la cifra debe valer para esa parte.
+Respaldan una consulta con ese `periodo`, los tramos de la parte (los que cruzan el
+descanso o son de la prórroga no cuentan) y los eventos de la parte. Las fuentes de todo
+el partido no respaldan nada: la cifra va a `cifras_fuera_de_ambito`. Los minutos y los
+nombres de tramo no se miran. No se comprueba el razonamiento, solo de dónde sale la cifra.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -94,6 +100,18 @@ DE_LAS_DOS = TEXTOS_CON_CIFRAS | {"periodo", "cambios_de_sistema_partido"}
 # red de pases) que respaldarían casi cualquier cifra inventada.
 COORDENADAS = {"x", "y", "fin_x", "fin_y", "fin_z"}
 
+# Tablas de Gold que resumen todo el partido, y el par de tablas de `resumen_partido`
+# (que sin filtro `periodo` también es de todo el partido).
+TABLAS_DE_TODO_EL_PARTIDO = {
+    "gold.metrica_partido",
+    "gold.xt_seleccion",
+    "gold.xt_jugador",
+}
+TABLAS_DEL_RESUMEN = "gold.evento, gold.cambio_tactico"
+# Claves que nunca se ven afectadas por el ámbito.
+CLAVES_SIN_AMBITO = {"minuto", "tramo"}
+TRAMO = re.compile(r"(\d+)-(\d+)")
+
 
 class Dato(NamedTuple):
     """Un valor de los hechos que puede respaldar una cifra."""
@@ -102,6 +120,7 @@ class Dato(NamedTuple):
     fuente: dict
     seleccion: str | None  # nombre en Gold; `None` si no se sabe o es de las dos
     clave: str | None
+    en_ambito: bool = True  # `False`: es de otra parte o de todo el partido
 
 
 @dataclass
@@ -111,9 +130,10 @@ class Veredicto:
     ok: bool
     cifras_sin_respaldo: list  # de str
     cifras_respaldadas: list  # de {"cifra": str, "fuente": dict}
+    cifras_fuera_de_ambito: list = field(default_factory=list)  # de str
 
 
-def verificar(texto, hechos, partido_id=None, selecciones=None):
+def verificar(texto, hechos, partido_id=None, selecciones=None, ambito=None):
     """Revisa las cifras de `texto` contra `hechos`, la lista de respuestas usadas.
 
     `partido_id`, el partido por el que se preguntó: su id no cuenta como cifra.
@@ -121,6 +141,10 @@ def verificar(texto, hechos, partido_id=None, selecciones=None):
     Una tabla completa (sin `truncado` ni `recortado`) respalda también su número de
     filas: «hubo 3 cambios de sistema» con las 3 filas de `cambios_tacticos`. Las
     listas de eventos sueltos no: contarlas es calcular, y eso no lo hace el modelo.
+
+    `ambito`, si se pasa, es `{"periodo": 1}` o `{"periodo": 2}`: la cifra solo cuenta si
+    la respalda algo de esa parte. Lo que solo está en otra parte o en una fuente de todo
+    el partido va a `cifras_fuera_de_ambito` y `ok` es falso. Sin ámbito, nada cambia.
 
     `selecciones`, si se pasa, son los nombres en Gold de las selecciones que se pueden
     nombrar además de las que traen los datos (las del partido y las de la pregunta).
@@ -133,24 +157,33 @@ def verificar(texto, hechos, partido_id=None, selecciones=None):
     for hecho in hechos:
         fuente = hecho["fuente"]
         pedida = nombres.get(fuente["filtros"].get("seleccion_id"))
+        partes = _por_ambito(hecho, ambito)
         if _tabla_completa(hecho):
-            numeros.append(Dato(Decimal(len(hecho["datos"])), fuente, pedida, "filas"))
-        for clave, valor, seleccion in _valores(hecho["datos"], nombres, pedida):
+            todas = all(en for _, en in partes)
+            numeros.append(
+                Dato(Decimal(len(hecho["datos"])), fuente, pedida, "filas", todas)
+            )
+        valores = [
+            (clave, valor, seleccion, en_ambito or clave in CLAVES_SIN_AMBITO)
+            for datos, en_ambito in partes
+            for clave, valor, seleccion in _valores(datos, nombres, pedida)
+        ]
+        for clave, valor, seleccion, en in valores:
             if isinstance(valor, (int, float)):
                 decimal = Decimal(str(valor))
                 if decimal.is_finite():  # un NaN no respalda nada
-                    numeros.append(Dato(decimal, fuente, seleccion, clave))
+                    numeros.append(Dato(decimal, fuente, seleccion, clave, en))
             elif clave in ("formacion_inicial", "formacion"):
                 formaciones.append(Dato(valor, fuente, seleccion, clave))
             elif clave in TEXTOS_CON_CIFRAS:
                 numeros.extend(
-                    Dato(Decimal(n), fuente, None, clave)
+                    Dato(Decimal(n), fuente, None, clave, en)
                     for n in re.findall(r"\d+", valor)
                 )
 
     torneos = [m.span() for m in TORNEO.finditer(texto)]
     marcadores = [m.span() for m in MARCADOR.finditer(texto)]
-    sin_respaldo, respaldadas = [], []
+    sin_respaldo, respaldadas, fuera_de_ambito = [], [], []
     for encontrada in CIFRA.finditer(texto):
         if _dentro(encontrada, torneos):
             continue
@@ -181,12 +214,64 @@ def verificar(texto, hechos, partido_id=None, selecciones=None):
             ]
         if not candidatos:
             sin_respaldo.append(cifra)
+        elif not any(d.en_ambito for _, d in candidatos):
+            fuera_de_ambito.append(cifra)
         else:
+            candidatos = [par for par in candidatos if par[1].en_ambito]
             _, dato = min(candidatos, key=lambda par: par[0])
             respaldadas.append({"cifra": cifra, "fuente": dato.fuente})
     if selecciones is not None:
         sin_respaldo += _selecciones_ajenas(texto, hechos, nombres, selecciones)
-    return Veredicto(not sin_respaldo, sin_respaldo, respaldadas)
+    return Veredicto(
+        not sin_respaldo and not fuera_de_ambito,
+        sin_respaldo,
+        respaldadas,
+        fuera_de_ambito,
+    )
+
+
+def _por_ambito(hecho, ambito):
+    """Pares (datos, en_ambito): el hecho entero, o sus filas si cada una tiene parte."""
+    datos = hecho["datos"]
+    if not ambito:
+        return [(datos, True)]
+    periodo = ambito["periodo"]
+    base = _hecho_en_ambito(hecho["fuente"], periodo)
+    if not isinstance(datos, list):
+        return [(datos, base)]
+    return [(fila, _fila_en_ambito(fila, base, periodo)) for fila in datos]
+
+
+def _hecho_en_ambito(fuente, periodo):
+    filtros = fuente.get("filtros") or {}
+    if filtros.get("periodo") is not None:
+        return filtros["periodo"] == periodo
+    tabla = fuente.get("tabla")
+    return not (tabla in TABLAS_DE_TODO_EL_PARTIDO or tabla == TABLAS_DEL_RESUMEN)
+
+
+def _fila_en_ambito(fila, base, periodo):
+    if not isinstance(fila, dict):
+        return base
+    if isinstance(fila.get("tramo"), str):
+        return _parte_del_tramo(fila["tramo"]) == periodo
+    if "indice" in fila and isinstance(fila.get("periodo"), int):
+        return fila["periodo"] == periodo
+    return base
+
+
+def _parte_del_tramo(tramo):
+    """1 o 2 según el tramo («30-45+» es de la 1, «45-60» de la 2); `None` si cruza el
+    descanso o es de la prórroga."""
+    encontrado = TRAMO.match(tramo)
+    if not encontrado:
+        return None
+    inicio, fin = map(int, encontrado.groups())
+    if fin <= 45:
+        return 1
+    if 45 <= inicio < 90:
+        return 2
+    return None
 
 
 def selecciones_nombradas(texto):

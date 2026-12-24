@@ -7,7 +7,7 @@ Estado a 23/12/2026 sobre `pre-deploy`.
 - Pipeline Bronze → Silver → Gold con Airflow; xT entrenado con Wyscout y guardado en Gold (ADR 0006), con validación Pandera.
 - Observador, Analista y Crítico; chat con progreso y caché; fuentes ⓘ por tarjeta.
 - RAG del torneo con pgvector (ADR 0007) y Analista proactivo en el replay.
-- Evaluación de regresión de 87 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
+- Evaluación de regresión de 89 preguntas (dato, táctica, maliciosa y torneo), que se puede cortar y repetir por partes.
 - Hallazgos visuales medios cerrados y estilos migrados a tokens.
 - «Mi partido» (lote 13): subir un partido de StatsBomb con API en local, con equipos
   desconocidos bien tratados (escudo genérico, siglas, colores) y README y guion al día (T1303).
@@ -24,7 +24,10 @@ Estado a 23/12/2026 sobre `pre-deploy`.
 ## Fase 2 (21/01)
 - [ ] Momentos clave a mano de al menos dos partidos más (hoy solo la final) y medir el Observador con ellos.
 - [ ] Decidir el despliegue: respuestas precalculadas sin modelo en vivo (recomendado), con la API de Claude para preguntas libres, o sin despliegue.
-- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md`, si sobra tiempo.
+- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md` (lote 18).
+- [ ] Accesibilidad con axe, humo de la demo en el CI y el xT de otro partido (lote 19).
+- [ ] Compartir como imagen, mapa de calor, transiciones y dato del torneo (lote 20).
+- [ ] Resumen del Observador en todos los partidos, comprobación previa de «Mi partido» y `docs/api.md` (lote 21).
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).

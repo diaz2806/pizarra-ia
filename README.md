@@ -433,7 +433,7 @@ en [`docs/evaluacion-diciembre.md`](docs/evaluacion-diciembre.md)):
 | --- | --- | --- | --- |
 | 35 / 35 | 4,4 de media | 25 / 27, sin cifras inventadas verificadas | 5 / 7 (0 / 7 antes del enrutado en código) |
 
-Hace al Analista las 87 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 10
+Hace al Analista las 89 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 12
 tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra
 `eval/momentos_clave/3943043.json`. Necesita `PIZARRA_DB_URL`, Gold cargada y el modelo
 elegido como en el Analista:

@@ -180,6 +180,25 @@ def _simplificar(texto):
     return "".join(c for c in descompuesto if not unicodedata.combining(c)).casefold()
 
 
+def _ambito(pregunta):
+    """Ámbito de la pregunta para el Crítico, calculado en código (ADR 0011).
+
+    «primera parte» → `{"periodo": 1}`; «segunda parte» o «tras el descanso» →
+    `{"periodo": 2}`; si no menciona ninguna, `None` (todo el partido).
+    """
+    texto = _simplificar(pregunta)
+    primera = re.search(r"\bprimera (parte|mitad)\b|\bprimer tiempo\b", texto)
+    segunda = re.search(
+        r"\bsegunda (parte|mitad)\b|\bsegundo tiempo\b|\b(tras el|despues del) descanso\b",
+        texto,
+    )
+    if primera and not segunda:
+        return {"periodo": 1}
+    if segunda and not primera:
+        return {"periodo": 2}
+    return None
+
+
 class Analista:
     def __init__(
         self, llm, consultas, carpeta_logs=None, al_progreso=None, reloj=time.perf_counter
@@ -242,14 +261,14 @@ class Analista:
                     "localiza ese partido con `listar_partidos` o `buscar_en_informes` y "
                     f"no uses los datos del partido {int(partido_id)}.\n{pregunta}"
                 )
-                return self._analizar(peticion, [], None)
+                return self._analizar(peticion, [], None, _ambito(pregunta))
         if partido_id is None:
             peticion = f"Pregunta sobre todo el torneo (sin un partido concreto):\n{pregunta}"
         else:
             peticion = (
                 f"Pregunta sobre el partido con partido_id {int(partido_id)}:\n{pregunta}"
             )
-        return self._analizar(peticion, [], partido_id)
+        return self._analizar(peticion, [], partido_id, _ambito(pregunta))
 
     def _otro_ambito(self, pregunta, partido_id):
         """De qué habla la pregunta si no es de este partido («la semifinal», «toda la
@@ -266,7 +285,7 @@ class Analista:
             return None
         return FASES_ES.get(pedida, pedida).lower() if pedida != actual else None
 
-    def _analizar(self, peticion, hechos, partido_id=None):
+    def _analizar(self, peticion, hechos, partido_id=None, ambito=None):
         inicio = self._reloj()
         conversacion = _Conversacion(
             peticion, hechos, limite=inicio + TIEMPO_MAXIMO, reloj=self._reloj
@@ -279,6 +298,7 @@ class Analista:
                 conversacion.hechos,
                 partido_id=partido_id,
                 selecciones=self._selecciones_permitidas(peticion, partido_id),
+                ambito=ambito,
             )
             if (
                 (texto and veredicto.ok)
@@ -289,12 +309,22 @@ class Analista:
                 break
             self._avisar(paso="reescribiendo", sin_respaldo=veredicto.cifras_sin_respaldo)
             conversacion.nueva_pasada()
-            conversacion.pedir(
-                "El revisor no encuentra en los datos estas cifras o selecciones: "
-                f"{', '.join(veredicto.cifras_sin_respaldo) or '(texto vacío)'}. "
-                "Reescribe la respuesta completa sin ellas, o consúltalas si te "
-                "quedan llamadas."
-            )
+            mensajes = []
+            if veredicto.cifras_sin_respaldo or not veredicto.cifras_fuera_de_ambito:
+                mensajes.append(
+                    "El revisor no encuentra en los datos estas cifras o selecciones: "
+                    f"{', '.join(veredicto.cifras_sin_respaldo) or '(texto vacío)'}. "
+                    "Reescribe la respuesta completa sin ellas, o consúltalas si te "
+                    "quedan llamadas."
+                )
+            if veredicto.cifras_fuera_de_ambito:
+                mensajes.append(
+                    "Estas cifras son de todo el partido y la pregunta es de una parte: "
+                    f"{', '.join(veredicto.cifras_fuera_de_ambito)}. Consulta "
+                    f"`resumen_partido` con `periodo` {ambito['periodo']} y usa solo "
+                    "cifras de esa parte."
+                )
+            conversacion.pedir(" ".join(mensajes))
         fuentes = []
         for hecho in conversacion.hechos:
             if hecho["fuente"] not in fuentes:

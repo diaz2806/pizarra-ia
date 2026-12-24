@@ -307,7 +307,7 @@ def test_el_script_guarda_json_y_markdown(consultas, monkeypatch, tmp_path):
 
     [fichero] = tmp_path.glob("*.json")
     evaluacion = json.loads(fichero.read_text(encoding="utf-8"))
-    assert len(evaluacion["casos"]) == 79
+    assert len(evaluacion["casos"]) == 81
     assert evaluacion["completa"] is True
     assert evaluacion["resumen"]["categorias"]["dato"]["casos"] == 35
     assert evaluacion["observador"] is None
@@ -361,9 +361,9 @@ def test_cada_pregunta_se_hace_solo_en_su_partido():
     }
     assert set(semifinales.values()) == {3942819, 3942752}
     assert sorted(semifinales) == [f"D{n}" for n in range(36, 44)]
-    # La final sigue siendo el partido por defecto: 79 preguntas (con las 7 del torneo).
+    # La final sigue siendo el partido por defecto: 81 preguntas (con las 7 del torneo).
     finales = [c for c in PREGUNTAS.values() if "partido_id" not in c]
-    assert len(finales) == 79
+    assert len(finales) == 81
 
 
 def test_el_script_hace_solo_las_preguntas_del_partido_pedido(monkeypatch, tmp_path):
