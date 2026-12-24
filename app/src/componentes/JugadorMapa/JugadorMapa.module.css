@@ -77,6 +77,25 @@
   color: var(--cal);
 }
 
+/* Móvil y tableta: la fila de chips se desplaza en horizontal en vez de partirse en dos filas
+   (dejaba «Faltas cometidas» solo). Misma sombra de desplazamiento que `.desplazable` de Torneo. */
+@media (max-width: 1024px) {
+  .filtros {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    border-radius: var(--radio-dato);
+    background:
+      linear-gradient(to left, var(--grada) 40%, transparent) right center / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.5), transparent) right center / 16px 100%
+        no-repeat scroll;
+  }
+
+  .filtros button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 768px) {
   .cabecera h1,
   .cabecera h2 {

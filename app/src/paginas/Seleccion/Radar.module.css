@@ -1,14 +1,17 @@
 .radar {
   display: grid;
-  grid-template-columns: minmax(240px, 340px) 1fr;
-  gap: var(--espacio-lg) var(--espacio-xl);
+  /* El radar va encima de las tarjetas, a todo el ancho: al lado quedaba pequeño. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-lg);
   align-items: center;
   margin: 0 0 var(--espacio-lg);
 }
 
 .svg {
   width: 100%;
+  max-width: 560px;
   height: auto;
+  margin: 0 auto;
 }
 
 .anillo {
@@ -98,10 +101,6 @@
 }
 
 @media (max-width: 768px) {
-  .radar {
-    grid-template-columns: 1fr;
-  }
-
   .svg {
     max-width: 340px;
     margin: 0 auto;
