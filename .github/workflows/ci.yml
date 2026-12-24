@@ -49,3 +49,22 @@ jobs:
         run: npm --prefix app run test
       - name: Build
         run: npm --prefix app run build
+      # Prueba de humo de la demo estática: sin red externa ni base de datos. La exportación
+      # de la final sale del fixture (SQLite en memoria), así que hace falta Python.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Instalar dependencias de Python (exportación de la demo)
+        run: pip install -r requirements.txt
+      - name: Build de la demo estática
+        run: npm --prefix app run build
+        env:
+          VITE_MODO: estatico
+          VITE_BASE: /pizarra-ia/
+      - name: Instalar Chromium
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+      - name: Prueba de humo de la demo estática
+        run: npm --prefix app run demo-test
