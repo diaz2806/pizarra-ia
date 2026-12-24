@@ -206,11 +206,17 @@ function Destacados({ partido, jugadores }: { partido: InformeDatos['partido']['
                       <Link
                         to={`/partido/${partido.id}/jugador/${fila.jugador_id}`}
                         className={estilos.jugador}
-                        aria-label={`${apellido(fila)}, ${fila.dorsal !== null ? `dorsal ${fila.dorsal}, ` : ''}xT ${decimal(fila.xt)}. Ver su página`}
                       >
+                        <span className="solo-lectores">
+                          {`${apellido(fila)}, ${fila.dorsal !== null ? `dorsal ${fila.dorsal}, ` : ''}xT ${decimal(fila.xt)}. Ver su página`}
+                        </span>
                         <CamisetaJugador dorsal={fila.dorsal} color={colores[lado]!} />
-                        <span className={estilos.apellido}>{apellido(fila)}</span>
-                        <span className={estilos.cifra}>{decimal(fila.xt)}</span>
+                        <span className={estilos.apellido} aria-hidden="true">
+                          {apellido(fila)}
+                        </span>
+                        <span className={estilos.cifra} aria-hidden="true">
+                          {decimal(fila.xt)}
+                        </span>
                       </Link>
                     </li>
                   ))}

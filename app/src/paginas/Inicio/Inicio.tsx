@@ -67,14 +67,15 @@ function CruceCuadro({
       onMouseLeave={() => alResaltar(null)}
       onFocus={() => alResaltar(partido.id)}
       onBlur={() => alResaltar(null)}
-      aria-label={
-        descripcion(partido) +
-        (porPenaltis ? `, pasa ${nombreSeleccion(porPenaltis)} en los penaltis` : '')
-      }
     >
+      <span className="solo-lectores">
+        {descripcion(partido) +
+          (porPenaltis ? `, pasa ${nombreSeleccion(porPenaltis)} en los penaltis` : '')}
+      </span>
       {lineas.map(([seleccion, goles]) => (
         <span
           key={seleccion}
+          aria-hidden="true"
           className={seleccion === ganadora ? estilos.ganadora : estilos.eliminada}
         >
           <Punto seleccion={seleccion} />
@@ -85,7 +86,7 @@ function CruceCuadro({
           )}
         </span>
       ))}
-      <small>
+      <small aria-hidden="true">
         {fechaCorta(partido.fecha)}
         {porPenaltis && `, pasa ${sigla(porPenaltis)} en los penaltis`}
       </small>
@@ -99,17 +100,19 @@ function FilaGrupo({ partido }: { partido: Partido }) {
       <Link
         to={`/partido/${partido.id}`}
         className={estilos.fila}
-        aria-label={descripcion(partido)}
       >
-        <span className={estilos.fecha}>{fechaCorta(partido.fecha)}</span>
-        <span className={estilos.local}>
+        <span className="solo-lectores">{descripcion(partido)}</span>
+        <span className={estilos.fecha} aria-hidden="true">
+          {fechaCorta(partido.fecha)}
+        </span>
+        <span className={estilos.local} aria-hidden="true">
           {sigla(partido.local)}
           <Punto seleccion={partido.local} />
         </span>
-        <span className={estilos.marcador}>
+        <span className={estilos.marcador} aria-hidden="true">
           {partido.goles_local}–{partido.goles_visitante}
         </span>
-        <span className={estilos.visitante}>
+        <span className={estilos.visitante} aria-hidden="true">
           <Punto seleccion={partido.visitante} />
           {sigla(partido.visitante)}
         </span>

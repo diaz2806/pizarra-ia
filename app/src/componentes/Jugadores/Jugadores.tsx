@@ -77,11 +77,17 @@ export default function Jugadores({ partido }: { partido: Partido }) {
                       <Link
                         to={`/partido/${id}/jugador/${fila.jugador_id}`}
                         className={estilos.fila}
-                        aria-label={`${apellido(fila)}, ${fila.dorsal !== null ? `dorsal ${fila.dorsal}, ` : ''}xT ${decimal(fila.xt)}. Ver su página`}
                       >
+                        <span className="solo-lectores">
+                          {`${apellido(fila)}, ${fila.dorsal !== null ? `dorsal ${fila.dorsal}, ` : ''}xT ${decimal(fila.xt)}. Ver su página`}
+                        </span>
                         <CamisetaJugador dorsal={fila.dorsal} color={color} />
-                        <span className={estilos.nombre}>{apellido(fila)}</span>
-                        <span className={estilos.cifra}>{decimal(fila.xt)}</span>
+                        <span className={estilos.nombre} aria-hidden="true">
+                          {apellido(fila)}
+                        </span>
+                        <span className={estilos.cifra} aria-hidden="true">
+                          {decimal(fila.xt)}
+                        </span>
                         <span className={estilos.barra} aria-hidden="true">
                           <span
                             className={estilos.relleno}
