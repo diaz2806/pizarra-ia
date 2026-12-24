@@ -625,6 +625,79 @@ def evaluar_observador(eventos, momentos, margen_min=2):
     }
 
 
+def es_borrador(fichero):
+    """`True` si la `nota` del fichero de momentos clave sigue diciendo «BORRADOR»."""
+    return "BORRADOR" in str(fichero.get("nota", ""))
+
+
+def evaluar_observador_todos(carpeta, leer_eventos, margen_min=2):
+    """Evalúa al Observador en cada `*.json` de `carpeta` (momentos clave).
+
+    `leer_eventos(partido_id)` devuelve los eventos o lanza `FileNotFoundError`.
+    Los borradores (`es_borrador`) y los partidos sin eventos no se miden: van a
+    `sin_completar` y `sin_eventos`. Reutiliza `evaluar_observador`.
+    """
+    partidos, sin_completar, sin_eventos = [], [], []
+    for ruta in sorted(carpeta.glob("*.json")):
+        fichero = json.loads(ruta.read_text(encoding="utf-8"))
+        partido_id = fichero.get("partido_id", ruta.stem)
+        if es_borrador(fichero):
+            sin_completar.append(partido_id)
+            continue
+        try:
+            eventos = leer_eventos(partido_id)
+        except FileNotFoundError:
+            sin_eventos.append(partido_id)
+            continue
+        resultado = evaluar_observador(eventos, fichero["momentos"], margen_min)
+        partidos.append({"partido_id": partido_id, **resultado})
+    return {
+        "partidos": partidos,
+        "sin_completar": sin_completar,
+        "sin_eventos": sin_eventos,
+    }
+
+
+def observador_todos_markdown(resumen, fecha=None):
+    """Tabla Markdown de `evaluar_observador_todos`, con una fila de total.
+
+    La precisión y la cobertura del total son las medias de los partidos medidos.
+    """
+
+    def porcentaje(valor):
+        return "—" if valor is None else _porcentaje(valor)
+
+    def media(clave, partidos):
+        valores = [p[clave] for p in partidos if p[clave] is not None]
+        return sum(valores) / len(valores) if valores else None
+
+    partidos = resumen["partidos"]
+    titulo = "# Observador en todos los partidos"
+    lineas = [f"{titulo} ({fecha})" if fecha else titulo, ""]
+    lineas += [
+        "| Partido | Momentos | Alertas | Precisión | Cobertura |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
+    for p in partidos:
+        lineas.append(
+            f"| {p['partido_id']} | {p['momentos']} | {p['alertas']} | "
+            f"{porcentaje(p['precision'])} | {porcentaje(p['cobertura'])} |"
+        )
+    lineas.append(
+        f"| **Total** | {sum(p['momentos'] for p in partidos)} | "
+        f"{sum(p['alertas'] for p in partidos)} | "
+        f"{porcentaje(media('precision', partidos))} | "
+        f"{porcentaje(media('cobertura', partidos))} |"
+    )
+    for titulo, clave in (
+        ("Sin completar (borrador)", "sin_completar"),
+        ("Sin eventos de Silver", "sin_eventos"),
+    ):
+        if resumen[clave]:
+            lineas += ["", f"**{titulo}:** " + ", ".join(map(str, resumen[clave]))]
+    return "\n".join(lineas) + "\n"
+
+
 def informe_markdown(evaluacion):
     """Markdown de una evaluación, con lo principal de lo que se guarda en JSON."""
     resumen = evaluacion["resumen"]
