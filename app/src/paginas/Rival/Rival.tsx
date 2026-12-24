@@ -1,10 +1,11 @@
 import Markdown from 'react-markdown'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 
 import { api, type EstiloJuego } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Volver from '../../componentes/Volver/Volver'
 import { nombreSeleccion, SELECCIONES } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import informe from '../Informe/Informe.module.css'
@@ -181,9 +182,7 @@ export default function Rival() {
 
   return (
     <main className={estilos.pagina}>
-      <Link to="/" className={estilos.volver}>
-        Volver al inicio
-      </Link>
+      <Volver a="/">Volver al inicio</Volver>
       <h1 className={estilos.titulo}>Preparar rival</h1>
       <p className="sub">Elige tu selección y la que vas a enfrentar.</p>
 

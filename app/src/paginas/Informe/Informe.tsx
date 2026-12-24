@@ -10,6 +10,7 @@ import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { apellido } from '../../componentes/Jugadores/Jugadores'
 import Momentum from '../../componentes/Momentum/Momentum'
+import Volver from '../../componentes/Volver/Volver'
 import { tituloAlerta } from '../../componentes/Vestuario/titulo'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { FASES, fechaLarga } from '../../fechas'
@@ -56,7 +57,7 @@ export default function Informe() {
           texto={`No se ha podido cargar el informe. ${error}.`}
           alReintentar={reintentar}
         >
-          <Link to={`/partido/${id}`}>Volver al partido</Link>
+          <Volver a={`/partido/${id}`}>Volver al partido</Volver>
         </Hueco>
       </main>
     )
@@ -72,7 +73,7 @@ export default function Informe() {
       <main>
         <h1 className="solo-lectores">Informe</h1>
         <Hueco estado="vacio" texto="Este partido todavía no tiene informe.">
-          <Link to={`/partido/${id}`}>Volver al partido</Link>
+          <Volver a={`/partido/${id}`}>Volver al partido</Volver>
         </Hueco>
       </main>
     )
@@ -113,9 +114,7 @@ function Tarjetas({ id, datos }: { id: number; datos: InformeDatos }) {
   return (
     <main className={estilos.informe}>
       <div className={estilos.acciones}>
-        <Link to={`/partido/${id}`} className={estilos.boton}>
-          Volver al partido
-        </Link>
+        <Volver a={`/partido/${id}`}>Volver al partido</Volver>
         <button
           type="button"
           className={estilos.boton}

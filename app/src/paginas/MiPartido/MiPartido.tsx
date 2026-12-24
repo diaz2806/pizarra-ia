@@ -12,6 +12,7 @@ import {
   comprobarPartidoWyscout,
   MAX_BYTES,
 } from './comprobar'
+import Volver from '../../componentes/Volver/Volver'
 import estilos from './MiPartido.module.css'
 import Subidos from './Subidos'
 import ZonaFichero from './ZonaFichero'
@@ -331,9 +332,7 @@ export default function MiPartido() {
 
   return (
     <main className={estilos.pagina}>
-      <Link to="/" className={estilos.volver}>
-        Volver al inicio
-      </Link>
+      <Volver a="/">Volver al inicio</Volver>
       <h1 className={estilos.titulo}>Mi partido</h1>
       <p className="sub">
         Analiza cualquier partido con datos de eventos de StatsBomb o Wyscout con las mismas pantallas, agentes y
