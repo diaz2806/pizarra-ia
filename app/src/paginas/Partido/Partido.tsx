@@ -123,7 +123,6 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
   return (
     <>
       <Marcador partido={partido} replay={replay} />
-      <Controles replay={replay} alPantallaCompleta={tele.entrar} />
       {partido.datos.origen === 'subido' && (
         <p className={estilos.subido} data-subido>
           Partido subido por ti
@@ -131,6 +130,10 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
       )}
 
       <main className={estilos.rejilla}>
+        {/* T1804: los controles comparten columna y ancho con el campo. */}
+        <div className={estilos.controles}>
+          <Controles replay={replay} alPantallaCompleta={tele.entrar} />
+        </div>
         <section className={zona(estilos.campo!, 'Directo')} {...panelDe('campo', 'Directo')}>
           <Campo partido={partido.datos} replay={replay} />
         </section>

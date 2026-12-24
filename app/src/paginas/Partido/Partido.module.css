@@ -3,6 +3,7 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
+    'ctrl ctrl ctrl ctrl ctrl ctrl ctrl vest vest vest vest vest'
     'campo campo campo campo campo campo campo vest vest vest vest vest'
     'momentum momentum momentum momentum momentum momentum momentum vest vest vest vest vest'
     'cara cara cara cara cara cara cara pregunta pregunta pregunta pregunta pregunta'
@@ -13,6 +14,15 @@
 
 .tiros {
   grid-area: tiros;
+}
+
+.controles {
+  grid-area: ctrl;
+}
+
+/* Sin el margen propio de los controles: el hueco lo da la rejilla. */
+.controles > * {
+  margin: 0 !important;
 }
 
 .jugadores {
@@ -114,6 +124,7 @@
   .rejilla {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
+      'ctrl ctrl'
       'campo campo'
       'momentum momentum'
       'vest cara'
