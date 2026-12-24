@@ -549,6 +549,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
     assert cliente.get("/docs").status_code == 200
     assert set(cliente.get("/openapi.json").json()["paths"]) == {
         "/api/mi-partido",
+        "/api/mi-partido/comprobar",
         "/api/mi-partido/{partido_id}",
         "/api/salud",
         "/api/partidos",

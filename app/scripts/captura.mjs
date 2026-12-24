@@ -507,9 +507,13 @@ async function miPartido(pagina, fallos, capturar) {
     await pagina.locator('[data-entrada="Jugadores"]').setInputFiles(fichero([{ wyId: 1 }]))
     await pagina.getByLabel('Local').fill('Spain')
     await pagina.getByLabel('Visitante').fill('England')
-    await pagina.waitForTimeout(200)
+    // T2102: el servidor comprueba los ficheros y la lista de ✓ y ✗ sale antes del botón.
+    await pagina.getByText('Esto es lo que se podrá analizar').waitFor({ timeout: 5000 })
+    if (!(await pagina.getByText('(sin xG)').count())) fallos.push(`${donde}: la comprobación no dice «sin xG»`)
+    if ((await pagina.locator('[data-calculable="true"]').count()) < 1) fallos.push(`${donde}: la comprobación no marca ninguna métrica ✓`)
     if (await subir.isDisabled()) fallos.push(`${donde}: con los ficheros de Wyscout no deja subir`)
     await capturar('wyscout-ficheros')
+    await capturar('comprobacion')
     await pagina.getByLabel('StatsBomb').check()
     if ((await pagina.locator('[data-entrada="Alineaciones"]').count()) !== 1) fallos.push(`${donde}: StatsBomb no pide alineaciones`)
     if (!(await subir.isDisabled())) fallos.push(`${donde}: al cambiar de formato siguen los ficheros anteriores`)
@@ -521,11 +525,12 @@ async function miPartido(pagina, fallos, capturar) {
     if (await subir.isDisabled()) fallos.push(`${donde}: con ficheros y nombres no deja subir`)
     await capturar('ficheros')
 
-    // Un fichero que no es de StatsBomb avisa, sin impedir la subida.
+    // Un fichero que no es de StatsBomb avisa y no deja subir (T2102).
     await pagina
       .locator('[data-entrada="Eventos"]')
       .setInputFiles({ name: 'malo.json', mimeType: 'application/json', buffer: Buffer.from('[{"x":1}]') })
     await pagina.getByText('le falta el campo «id»').waitFor({ timeout: 5000 })
+    if (!(await subir.isDisabled())) fallos.push(`${donde}: con un fichero inválido deja subir`)
     await capturar('aviso')
     await rellenar()
 

@@ -285,6 +285,34 @@
   overflow-wrap: anywhere;
 }
 
+/* Comprobación previa a la subida (T2102). */
+.comprobacion {
+  margin: 0 0 var(--espacio-md);
+  padding: var(--espacio-md) var(--espacio-lg);
+  border-left: 3px solid var(--cal-tenue);
+  background: var(--estadio);
+}
+
+.comprobacion h3 {
+  margin: 0 0 var(--espacio-sm);
+}
+
+.comprobacion p {
+  margin: 0 0 var(--espacio-sm);
+}
+
+.metricas {
+  display: grid;
+  gap: var(--espacio-xs, 4px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.metricas li[data-calculable='false'] {
+  color: var(--roja-texto);
+}
+
 /* Partidos subidos. */
 .listaSubidos {
   display: grid;

@@ -50,7 +50,6 @@ from pizarra.consultas import Consultas
 from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan
 from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta import subida
-from pizarra.ingesta.adaptadores.wyscout import adaptar_partido
 from pizarra.ingesta.pipeline import leer_eventos_silver
 from pizarra.metricas.calcular import rejilla_gold
 from pizarra.replay.fuente import ReplaySource
@@ -349,6 +348,44 @@ def crear_app(
         alertas_de.cache_clear()
         return {"partido_id": partido_id}
 
+    @app.post("/api/mi-partido/comprobar")
+    def comprobar_partido(
+        eventos: UploadFile,
+        peticion: Request,
+        alineaciones: UploadFile | None = None,
+        partido: UploadFile | None = None,
+        jugadores: UploadFile | None = None,
+    ):
+        """Comprueba los ficheros de un partido propio sin guardar nada (T2102).
+
+        Detecta el formato (StatsBomb o Wyscout) y devuelve `{formato, equipos, eventos,
+        metricas}`, con cada métrica `calculable` o no y su `motivo`. No escribe en Gold
+        ni en disco; un fichero que no vale es un 422."""
+        subidos = (
+            ("eventos", eventos),
+            ("alineaciones", alineaciones),
+            ("partido", partido),
+            ("jugadores", jugadores),
+        )
+        largo = peticion.headers.get("content-length", "")
+        if largo.isdecimal() and int(largo) > 4 * subida.MAX_BYTES + 1024 * 1024:
+            raise HTTPException(422, "Los ficheros son demasiado grandes.")
+        contenidos = {}
+        for nombre, fichero in subidos:
+            if fichero is None:
+                continue
+            contenido = fichero.file.read(subida.MAX_BYTES + 1)  # con tope
+            if len(contenido) > subida.MAX_BYTES:
+                raise HTTPException(
+                    422,
+                    f"El fichero de {nombre} ocupa más de {subida.MAX_BYTES // (1024 * 1024)} MB.",
+                )
+            contenidos[nombre] = contenido
+        try:
+            return subida.comprobar_subido(**contenidos)
+        except subida.ErrorSubida as error:
+            raise HTTPException(422, str(error)) from None
+
     @app.get("/api/mi-partido")
     def listar_subidos():
         """Los partidos que ha subido el usuario."""
@@ -602,26 +639,7 @@ def _de_wyscout(eventos, partido, jugadores):
     `partido` es la entrada de `matches` del partido (o una lista con esa sola entrada).
     Lanza `ErrorSubida` con un motivo en español si algo no es lo que se espera.
     """
-    eventos = subida._cargar_json(eventos, "eventos")
-    partido = subida._cargar_json(partido, "partido")
-    jugadores = subida._cargar_json(jugadores, "jugadores")
-    if isinstance(partido, list) and len(partido) == 1:
-        partido = partido[0]
-    if not isinstance(eventos, list) or not isinstance(jugadores, list):
-        raise subida.ErrorSubida(
-            "Los eventos y los jugadores de Wyscout deben ser una lista de objetos."
-        )
-    if not isinstance(partido, dict):
-        raise subida.ErrorSubida(
-            "El fichero del partido debe ser la entrada de `matches` de ese partido."
-        )
-    try:
-        eventos_statsbomb, alineaciones, _ = adaptar_partido(eventos, partido, jugadores)
-    except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise subida.ErrorSubida(
-            f"Los ficheros no parecen de Wyscout (v2): {error}. Mira docs/formato-mi-partido.md."
-        ) from None
-    return eventos_statsbomb, alineaciones
+    return subida.de_wyscout(eventos, partido, jugadores)
 
 
 @contextmanager

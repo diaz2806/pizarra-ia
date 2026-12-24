@@ -21,6 +21,9 @@ Formato de lo exportado (lo lee el cliente estático de la app):
 - ``manifiesto.json``: fecha, partidos, ficheros con su tamaño, tamaño total, fuente y
   lo omitido.
 
+Los endpoints POST de «Mi partido» (`/api/mi-partido` y `/api/mi-partido/comprobar`) no se
+exportan: el estático no procesa ficheros. Su cliente lo dice con un aviso (`AVISO_SIN_SUBIDA`).
+
 El exportador nunca llama al modelo: un informe que no esté ya generado en ``informes/``
 se omite y queda anotado en el manifiesto.
 """

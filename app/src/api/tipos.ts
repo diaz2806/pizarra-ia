@@ -48,6 +48,24 @@ export interface SubidaPartido {
   competicion: string
 }
 
+/** Una métrica y si se podrá calcular con el fichero; si no, el motivo («sin xG»). */
+export interface MetricaCalculable {
+  metrica: string
+  calculable: boolean
+  motivo: string | null
+}
+
+/** Lo que devuelve `POST /api/mi-partido/comprobar`: se calcula sin guardar nada. */
+export interface ComprobacionPartido {
+  formato: FormatoSubida
+  equipos: string[]
+  eventos: number
+  metricas: MetricaCalculable[]
+}
+
+/** Los ficheros que se comprueban; el formato lo detecta el servidor. */
+export type FicherosComprobar = Pick<SubidaPartido, 'eventos' | 'alineaciones' | 'partido' | 'jugadores'>
+
 export interface MetricaPartido {
   partido_id: number
   seleccion_id: number
@@ -440,6 +458,8 @@ export interface ClienteApi {
    * lleva su motivo. En la demo estática no hay servidor y rechaza siempre.
    */
   subirPartido(subida: SubidaPartido): Promise<number>
+  /** Comprueba los ficheros antes de subirlos; rechaza con el motivo si no valen. */
+  comprobarPartido(ficheros: FicherosComprobar): Promise<ComprobacionPartido>
   /** Los partidos que ha subido el usuario; en la demo estática, ninguno. */
   listarSubidos(): Promise<Consulta<Partido[]>>
   /** Borra un partido subido. */

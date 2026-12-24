@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, modoDemo } from '../../api'
-import type { FormatoSubida } from '../../api/tipos'
+import type { ComprobacionPartido, FormatoSubida } from '../../api/tipos'
 import Camiseta, { type Agente, type Estado } from '../../componentes/Camiseta/Camiseta'
 import {
   comprobarAlineaciones,
@@ -33,6 +33,52 @@ const PASOS: { texto: string; agente: Agente }[] = [
 ]
 
 type Fase = 'reposo' | 'procesando' | 'listo' | 'error'
+
+type EstadoComprobacion =
+  | { estado: 'nada' }
+  | { estado: 'comprobando' }
+  | { estado: 'hecha'; resultado: ComprobacionPartido }
+  | { estado: 'error'; motivo: string }
+
+/** La lista de ✓ y ✗ con lo que se podrá calcular del fichero, antes del botón de subir. */
+function Comprobacion({ estado }: { estado: EstadoComprobacion }) {
+  if (estado.estado === 'nada') return null
+  if (estado.estado === 'comprobando')
+    return (
+      <p className={estilos.ayuda} role="status">
+        Comprobando los ficheros…
+      </p>
+    )
+  if (estado.estado === 'error')
+    return (
+      <div className={estilos.error} role="alert">
+        <p>
+          <strong>El fichero no es válido.</strong> {estado.motivo}
+        </p>
+        <p>No se puede subir. Los campos que se piden están en <code>docs/formato-mi-partido.md</code>.</p>
+      </div>
+    )
+  const { formato, equipos, eventos, metricas } = estado.resultado
+  return (
+    <section className={estilos.comprobacion} aria-labelledby="comprobacion-titulo">
+      <h3 id="comprobacion-titulo">Esto es lo que se podrá analizar</h3>
+      <p>
+        Formato {formato === 'wyscout' ? 'Wyscout' : 'StatsBomb'} · {equipos.join(' - ')} ·{' '}
+        {eventos.toLocaleString('es-ES')} eventos
+      </p>
+      <ul className={estilos.metricas}>
+        {metricas.map(({ metrica, calculable, motivo }) => (
+          <li key={metrica} data-calculable={calculable}>
+            <span aria-hidden="true">{calculable ? '✓' : '✗'}</span>{' '}
+            <span className="solo-lectores">{calculable ? 'Se calcula: ' : 'No se calcula: '}</span>
+            {metrica}
+            {!calculable && motivo ? ` (${motivo})` : ''}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 interface Elegido {
   archivo: File
@@ -135,6 +181,7 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
   const [paso, setPaso] = useState(0)
   const [partidoId, setPartidoId] = useState<number | null>(null)
   const [motivo, setMotivo] = useState('')
+  const [comprobacion, setComprobacion] = useState<EstadoComprobacion>({ estado: 'nada' })
 
   const procesando = fase === 'procesando'
 
@@ -147,7 +194,39 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
 
   const formatoActual = FORMATOS[formato]
   const completos = formatoActual.zonas.every(({ clave }) => ficheros[clave])
-  const listo = completos && local.trim() && visitante.trim()
+  const sinAvisos = formatoActual.zonas.every(({ clave }) => !ficheros[clave]?.aviso)
+
+  // Al tener todos los ficheros, el servidor los comprueba sin guardar nada (T2102).
+  useEffect(() => {
+    if (!completos || !sinAvisos) {
+      setComprobacion({ estado: 'nada' })
+      return
+    }
+    let vigente = true
+    setComprobacion({ estado: 'comprobando' })
+    api
+      .comprobarPartido({
+        eventos: ficheros.eventos!.archivo,
+        alineaciones: ficheros.alineaciones?.archivo,
+        partido: ficheros.partido?.archivo,
+        jugadores: ficheros.jugadores?.archivo,
+      })
+      .then((resultado) => vigente && setComprobacion({ estado: 'hecha', resultado }))
+      .catch(
+        (error) =>
+          vigente &&
+          setComprobacion({
+            estado: 'error',
+            motivo: error instanceof Error ? error.message : 'No se ha podido comprobar el fichero.',
+          }),
+      )
+    return () => {
+      vigente = false
+    }
+  }, [ficheros, completos, sinAvisos])
+
+  const valido = comprobacion.estado === 'hecha'
+  const listo = completos && valido && local.trim() && visitante.trim()
 
   /** Cambiar de formato cambia los ficheros que hacen falta: los elegidos se descartan. */
   function elegirFormato(nuevo: FormatoSubida) {
@@ -237,6 +316,8 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
           />
         ))}
       </div>
+
+      <Comprobacion estado={comprobacion} />
 
       <fieldset className={estilos.datos} disabled={procesando}>
         <legend>Datos del partido</legend>

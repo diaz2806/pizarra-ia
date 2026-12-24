@@ -153,6 +153,26 @@ const clienteBase: ClienteApi = {
     return ID_SUBIDO
   },
 
+  async comprobarPartido({ alineaciones, partido }) {
+    // Con las marcas de `captura.mjs` se puede ver un fichero rechazado; si no, uno válido de StatsBomb.
+    if (sessionStorage.getItem(FALLA_UNA_VEZ) === 'comprobar')
+      throw new Error('El fichero no es de ningún formato conocido: se esperaban los eventos de StatsBomb o de Wyscout (v2).')
+    const wyscout = !alineaciones && !!partido
+    return {
+      formato: wyscout ? 'wyscout' : 'statsbomb',
+      equipos: ['España', 'Inglaterra'],
+      eventos: 3412,
+      metricas: [
+        { metrica: 'PPDA', calculable: true, motivo: null },
+        { metrica: 'Field tilt', calculable: true, motivo: null },
+        { metrica: 'xT', calculable: true, motivo: null },
+        { metrica: 'xG', calculable: !wyscout, motivo: wyscout ? 'sin xG' : null },
+        { metrica: 'Red de pases', calculable: true, motivo: null },
+        { metrica: 'Altura de recuperación', calculable: true, motivo: null },
+      ],
+    }
+  },
+
   async listarSubidos() {
     await marcasDePrueba('subidos')
     return subidos
