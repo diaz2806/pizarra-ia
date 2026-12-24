@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from pizarra.gold import metricas as tablas_metricas
 from pizarra.gold import modelo
+from pizarra.ingesta.adaptadores.wyscout import adaptar_partido
 from pizarra.ingesta.esquemas import ESQUEMA_PARTIDO
 from pizarra.ingesta.gold import cargar_partido
 from pizarra.ingesta.pipeline import (
@@ -320,6 +321,129 @@ def _renombrar_eventos(partido_id, eventos, alineacion, cambios):
     if "evento_id" in cambios:
         cambios = cambios.assign(evento_id=cambios["evento_id"].map(nuevo))
     return eventos, alineacion, cambios
+
+
+def de_wyscout(eventos, partido, jugadores):
+    """Los tres ficheros de Wyscout como `(eventos, alineaciones)` de StatsBomb.
+
+    `partido` es la entrada de `matches` del partido (o una lista con esa sola entrada).
+    Lanza `ErrorSubida` con un motivo en español si algo no es lo que se espera.
+    """
+    eventos = _cargar_json(eventos, "eventos")
+    partido = _cargar_json(partido, "partido")
+    jugadores = _cargar_json(jugadores, "jugadores")
+    if isinstance(partido, list) and len(partido) == 1:
+        partido = partido[0]
+    if not isinstance(eventos, list) or not isinstance(jugadores, list):
+        raise ErrorSubida("Los eventos y los jugadores de Wyscout deben ser una lista de objetos.")
+    if not isinstance(partido, dict):
+        raise ErrorSubida("El fichero del partido debe ser la entrada de `matches` de ese partido.")
+    try:
+        eventos_statsbomb, alineaciones, _ = adaptar_partido(eventos, partido, jugadores)
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        raise ErrorSubida(
+            f"Los ficheros no parecen de Wyscout (v2): {error}. Mira docs/formato-mi-partido.md."
+        ) from None
+    return eventos_statsbomb, alineaciones
+
+
+def _detectar_formato(eventos):
+    """`statsbomb` o `wyscout` según la forma del primer evento; `None` si no es de ninguno."""
+    if not isinstance(eventos, list) or not eventos or not isinstance(eventos[0], dict):
+        return None
+    primero = eventos[0]
+    if "eventName" in primero and "matchPeriod" in primero:
+        return "wyscout"
+    if isinstance(primero.get("type"), dict) and "period" in primero:
+        return "statsbomb"
+    return None
+
+
+def _tiene(evento, *ruta):
+    dato = evento
+    for clave in ruta:
+        if not isinstance(dato, dict) or dato.get(clave) is None:
+            return False
+        dato = dato[clave]
+    return True
+
+
+def _metricas_calculables(eventos):
+    """`[{metrica, calculable, motivo}]` según los requisitos de `docs/formato-mi-partido.md`."""
+    def nombre(evento):
+        return evento["type"]["name"]
+
+    pases = [e for e in eventos if nombre(e) == "Pass"]
+    pases_pos = [e for e in pases if _tiene(e, "location")]
+    pases_ok = [e for e in pases_pos if not _tiene(e, "pass", "outcome")]
+    conducciones = [e for e in eventos if nombre(e) == "Carry"]
+    con_fin = [e for e in pases_pos if _tiene(e, "pass", "end_location")] + [
+        e for e in conducciones if _tiene(e, "location") and _tiene(e, "carry", "end_location")
+    ]
+    defensivas = [
+        e
+        for e in eventos
+        if _tiene(e, "location")
+        and (
+            nombre(e) in ("Interception", "Foul Committed", "Ball Recovery")
+            or (nombre(e) == "Duel" and (e.get("duel") or {}).get("type", {}).get("name") == "Tackle")
+        )
+    ]
+    recuperaciones = [e for e in eventos if nombre(e) == "Ball Recovery" and _tiene(e, "location")]
+    receptores = [e for e in pases if _tiene(e, "pass", "recipient")]
+    tiros = [e for e in eventos if nombre(e) == "Shot"]
+    tiros_xg = [e for e in tiros if _tiene(e, "shot", "statsbomb_xg")]
+
+    def fila(metrica, calculable, motivo):
+        return {"metrica": metrica, "calculable": calculable, "motivo": None if calculable else motivo}
+
+    return [
+        fila("PPDA", bool(pases_pos and defensivas), "sin pases o sin acciones defensivas con posición"),
+        fila("Field tilt", bool(pases_ok), "sin pases completados con posición"),
+        fila("xT", bool(con_fin), "sin pases ni conducciones con posición final"),
+        fila("xG", bool(tiros_xg), "sin xG" if tiros else "sin tiros"),
+        fila("Red de pases", bool(receptores), "sin receptor del pase"),
+        fila("Altura de recuperación", bool(recuperaciones), "sin recuperaciones con posición"),
+    ]
+
+
+def comprobar_subido(eventos, alineaciones=None, partido=None, jugadores=None):
+    """Lee los ficheros de un partido SIN guardar nada y dice qué se podrá analizar.
+
+    Detecta el formato por los eventos (StatsBomb o Wyscout), lo pasa por el mismo
+    adaptador y validador que la subida y devuelve `{formato, equipos, eventos, metricas}`.
+    No toca Gold ni el disco. Lanza `ErrorSubida` si algo no vale.
+    """
+    eventos = _cargar_json(eventos, "eventos")
+    formato = _detectar_formato(eventos)
+    if formato is None:
+        raise ErrorSubida(
+            "El fichero no es de ningún formato conocido: se esperaban los eventos de StatsBomb "
+            f"o de Wyscout (v2). Mira {DOCUMENTO_FORMATO}."
+        )
+    if formato == "wyscout":
+        faltan = [n for n, f in (("partido", partido), ("jugadores", jugadores)) if f is None]
+        if faltan:
+            raise ErrorSubida(f"Es un fichero de Wyscout y falta el fichero de {', '.join(faltan)}.")
+        eventos, alineaciones = de_wyscout(eventos, partido, jugadores)
+    elif alineaciones is None:
+        raise ErrorSubida("Es un fichero de StatsBomb y falta el fichero de alineaciones.")
+    else:
+        alineaciones = _cargar_json(alineaciones, "alineaciones")
+    _comprobar_eventos(eventos)
+    _comprobar_alineaciones(alineaciones)
+    silver, alineacion, _ = _silver(eventos)
+    equipos = [
+        nombre for nombre in dict.fromkeys(alineacion["seleccion"]) if isinstance(nombre, str)
+    ]
+    if len(equipos) != 2:
+        raise ErrorSubida(f"Hacen falta dos onces iniciales (`Starting XI`) y hay {len(equipos)}.")
+    return {
+        "formato": formato,
+        "equipos": equipos,
+        "eventos": len(eventos),
+        "metricas": _metricas_calculables(eventos),
+    }
 
 
 def ingerir_subido(engine, eventos_json, alineaciones_json, metadatos, base=None):
