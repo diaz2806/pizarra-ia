@@ -229,6 +229,18 @@ async function paginaJugador(pagina, capturar) {
   if ((await marcas.count()) !== todas) throw new Error('El filtro de pases no vuelve a mostrarlos')
   await mapa.scrollIntoViewIfNeeded()
   await capturar('mapa', true)
+
+  // Interruptor «Acciones | Calor» (T2002): el calor dibuja celdas y quita los símbolos.
+  await pagina.getByRole('button', { name: 'Calor', exact: true }).click()
+  if ((await mapa.locator('[data-celda]').count()) < 1) throw new Error('El modo Calor no dibuja celdas')
+  if ((await marcas.count()) !== 0) throw new Error('El modo Calor sigue enseñando las acciones')
+  await pagina.getByText('menos acciones').waitFor({ timeout: 5000 })
+  await pases.click()
+  if ((await mapa.locator('[data-celda]').count()) < 1) throw new Error('El filtro de tipo vacía el calor')
+  await pases.click()
+  await mapa.scrollIntoViewIfNeeded()
+  await capturar('mapa-calor', true)
+  await pagina.getByRole('button', { name: 'Acciones', exact: true }).click()
 }
 
 // El selector «Comparar con…» de la página de jugador (T1004): abre un diálogo con los

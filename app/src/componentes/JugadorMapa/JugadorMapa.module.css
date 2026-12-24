@@ -49,6 +49,44 @@
   margin: 0;
 }
 
+.vista {
+  display: inline-flex;
+  margin-top: var(--espacio-md);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+  overflow: hidden;
+}
+
+.vista button {
+  min-height: 44px;
+  min-width: 96px;
+  padding: var(--espacio-xs) var(--espacio-md);
+  background: var(--estadio);
+  border: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  cursor: pointer;
+}
+
+.vista button[aria-pressed='true'] {
+  background: var(--grada-alta);
+  color: var(--cal);
+}
+
+.escalaCalor {
+  align-items: center;
+}
+
+/* De transparente a amarilla, como las celdas del mapa. */
+.escala {
+  display: inline-block;
+  width: 120px;
+  height: 10px;
+  border: 1px solid var(--linea);
+  border-radius: 2px;
+  background: linear-gradient(to right, transparent, var(--amarilla));
+}
+
 .filtros {
   display: flex;
   flex-wrap: wrap;

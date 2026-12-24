@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { AccionDeJugador, Fuente, JugadorEnPartido, TipoAccion } from '../../api'
@@ -11,6 +11,7 @@ import campo from '../Campo/Campo.module.css'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Hueco from '../Hueco/Hueco'
 import estilos from './JugadorMapa.module.css'
+import { ALTO_CAMPO, ANCHO_CAMPO, densidad } from './densidad'
 import { nombreVisible } from '../../estilos/nombres'
 
 /** Nombre en la leyenda y forma en el mapa: la forma distingue sin depender del color. */
@@ -158,7 +159,12 @@ export function Mapa({
       if (!ahora.delete(tipo)) ahora.add(tipo)
       return ahora
     })
-  const visibles = acciones.filter((accion) => !ocultos.has(accion.tipo))
+  const [calor, setCalor] = useState(false)
+  const visibles = useMemo(
+    () => acciones.filter((accion) => !ocultos.has(accion.tipo)),
+    [acciones, ocultos],
+  )
+  const celdas = useMemo(() => densidad(visibles), [visibles])
   const nombres = Object.fromEntries(TIPOS.map(({ tipo, nombre }) => [tipo, nombre]))
   const resumen =
     `Mapa de acciones de ${jugador.jugador}: ` +
@@ -182,16 +188,46 @@ export function Mapa({
               <text className={campo.sentido} x={117} y={77} textAnchor="end">
                 Ataca →
               </text>
-              {visibles.map((accion, i) => {
-                const radio = accion.tipo === 'tiro' ? radioTiro(accion.xg) : 1.3
-                return (
-                  <g key={i} transform={`translate(${accion.x} ${accion.y})`}>
-                    <title>{descripcion(accion, nombres[accion.tipo]!)}</title>
-                    <Simbolo tipo={accion.tipo} r={radio} color={color} accion={accion} />
-                  </g>
-                )
-              })}
+              {calor
+                ? celdas.valores.map((valor, i) => {
+                    if (valor <= 0 || celdas.maximo <= 0) return null
+                    const ancho = ANCHO_CAMPO / celdas.columnas
+                    const alto = ALTO_CAMPO / celdas.filas
+                    return (
+                      <rect
+                        key={i}
+                        data-celda
+                        x={(i % celdas.columnas) * ancho}
+                        y={Math.floor(i / celdas.columnas) * alto}
+                        width={ancho}
+                        height={alto}
+                        fill="var(--amarilla)"
+                        fillOpacity={valor / celdas.maximo}
+                      />
+                    )
+                  })
+                : visibles.map((accion, i) => {
+                    const radio = accion.tipo === 'tiro' ? radioTiro(accion.xg) : 1.3
+                    return (
+                      <g key={i} transform={`translate(${accion.x} ${accion.y})`}>
+                        <title>{descripcion(accion, nombres[accion.tipo]!)}</title>
+                        <Simbolo tipo={accion.tipo} r={radio} color={color} accion={accion} />
+                      </g>
+                    )
+                  })}
             </svg>
+          </div>
+          <div className={estilos.vista} role="group" aria-label="Vista del mapa">
+            {(['Acciones', 'Calor'] as const).map((nombre) => (
+              <button
+                key={nombre}
+                type="button"
+                aria-pressed={calor === (nombre === 'Calor')}
+                onClick={() => setCalor(nombre === 'Calor')}
+              >
+                {nombre}
+              </button>
+            ))}
           </div>
           <div className={estilos.filtros} role="group" aria-label="Tipos de acción">
             {hay.map(({ tipo, nombre }) => (
@@ -208,14 +244,22 @@ export function Mapa({
               </button>
             ))}
           </div>
-          <div className={campo.leyenda}>
-            <span>Pase fallado = círculo hueco</span>
-            <span>
-              <i className={campo.punto} style={{ background: 'var(--amarilla)' }} />
-              Gol
-            </span>
-            <span>Tamaño del tiro = xG</span>
-          </div>
+          {calor ? (
+            <div className={`${campo.leyenda} ${estilos.escalaCalor}`}>
+              <span>menos acciones</span>
+              <i className={estilos.escala} aria-hidden="true" />
+              <span>más acciones</span>
+            </div>
+          ) : (
+            <div className={campo.leyenda}>
+              <span>Pase fallado = círculo hueco</span>
+              <span>
+                <i className={campo.punto} style={{ background: 'var(--amarilla)' }} />
+                Gol
+              </span>
+              <span>Tamaño del tiro = xG</span>
+            </div>
+          )}
         </>
       )}
     </section>
