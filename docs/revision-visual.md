@@ -61,7 +61,7 @@ Revisadas las capturas de mapa de tiros, página de jugador y pregunta del torne
 
 | Estado | Hallazgo | Tamaño | Cómo se ve |
 | --- | --- | --- | --- |
-| Abierto (baja) | Mapa de tiros: los círculos son pequeños y se amontonan junto a la portería de Inglaterra; en móvil cuesta distinguir los tiros sin gol | móvil | `partido-mapa-tiros-movil` |
+| Cerrado (T1802) | Mapa de tiros: los círculos eran pequeños y se amontonaban junto a la portería. En ≤ 480 px se dibuja solo la mitad que ataca cada selección (una encima de otra), con radio mínimo mayor y borde más marcado en los tiros sin gol | móvil | `partido-mapa-tiros-movil` |
 | Cerrado (T1801) | Página de jugador: «Volver al partido» era un enlace subrayado, distinto del botón secundario del informe. Ahora todas las páginas usan el componente `Volver` | todos | `jugador-movil`, `jugador-escritorio` |
 | Resuelto (T1203) | Pregunta del torneo en Inicio: el texto vacío decía «datos de el torneo». Ahora dice «del torneo» (y «del partido» en la pantalla de partido); `Pregunta.tsx` | todos | `inicio-escritorio-completa` |
 
@@ -88,7 +88,7 @@ Revisadas las capturas de `npm run captura` en las tres medidas (escritorio 1440
 | Cerrado (T1801) | Jugador y Comparar (2:50) | «Volver al partido» era un enlace subrayado; Torneo, Selección, Rival y Mi partido usaban el mismo patrón. El componente `Volver` (botón secundario, icono `ArrowLeft`, 44 px) sustituye a todos a la vez, y el Informe lo usa también | todos | baja | `jugador-escritorio-completa`, `comparar-escritorio-completa` |
 | Abierto | Comparar (2:50) | En móvil y tableta el chip «Faltas cometidas» queda solo en una segunda fila | móvil, tableta | baja | `comparar-movil-completa` |
 | Abierto | La Euro en datos (1:00) | Los goleadores usan el nombre completo («Nicholas Williams Arthuer»); T1202 no los incluyó entre los sitios con nombre corto | todos | media | `torneo-escritorio-completa` |
-| Abierto | Partido, mapa de tiros | Los círculos se amontonan junto a la portería de Inglaterra (ver arriba) | móvil | baja | `partido-mapa-tiros-movil` |
+| Cerrado (T1802) | Partido, mapa de tiros | Los círculos se amontonaban junto a la portería de Inglaterra (ver arriba); resuelto con medio campo por selección en móvil | móvil | baja | `partido-mapa-tiros-movil` |
 
 Sin hallazgos en: Inicio (cuadro y grupos), informe, tele a 1920 × 1080 y a 1440 × 900 (controles
 en su franja, «ESP ataca» a la vista), Amenaza y Cara a cara.
