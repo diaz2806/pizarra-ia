@@ -7,7 +7,7 @@ Generado el 2026-12-24 por `npm --prefix app run accesibilidad` (T1901), con axe
 | Gravedad | Reglas incumplidas | Elementos |
 | --- | ---: | ---: |
 | critical | 0 | 0 |
-| serious | 5 | 81 |
+| serious | 0 | 0 |
 | moderate | 1 | 1 |
 | minor | 0 | 0 |
 
@@ -17,9 +17,7 @@ Las reglas se cuentan una vez por página; los elementos, todos los que las incu
 
 Ruta: `/`
 
-| Regla | Gravedad | Elementos |
-| --- | --- | ---: |
-| `label-content-name-mismatch` (Elements must have their visible text as part of their accessible name) | serious | 51 |
+Sin fallos.
 
 ## Partido
 
@@ -27,7 +25,6 @@ Ruta: `/partido/3943043`
 
 | Regla | Gravedad | Elementos |
 | --- | --- | ---: |
-| `label-content-name-mismatch` (Elements must have their visible text as part of their accessible name) | serious | 10 |
 | `region` (All page content should be contained by landmarks) | moderate | 1 |
 
 ## Jugador
@@ -52,25 +49,19 @@ Sin fallos.
 
 Ruta: `/seleccion/Spain`
 
-| Regla | Gravedad | Elementos |
-| --- | --- | ---: |
-| `label-content-name-mismatch` (Elements must have their visible text as part of their accessible name) | serious | 7 |
+Sin fallos.
 
 ## Rival
 
 Ruta: `/seleccion/Spain/rival`
 
-| Regla | Gravedad | Elementos |
-| --- | --- | ---: |
-| `label-content-name-mismatch` (Elements must have their visible text as part of their accessible name) | serious | 7 |
+Sin fallos.
 
 ## Informe
 
 Ruta: `/partido/3943043/informe`
 
-| Regla | Gravedad | Elementos |
-| --- | --- | ---: |
-| `label-content-name-mismatch` (Elements must have their visible text as part of their accessible name) | serious | 6 |
+Sin fallos.
 
 ## Mi partido
 

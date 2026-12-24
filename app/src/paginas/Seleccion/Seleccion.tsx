@@ -111,15 +111,17 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
             <Link
               to={`/partido/${p.id}`}
               className={estilos.hito}
-              aria-label={`${FASES[p.fase] ?? p.fase}: ${nombreSeleccion(seleccion)} ${propios}, ${nombreSeleccion(rival)} ${ajenos}. ${resultado}. ${fechaCorta(p.fecha)}`}
             >
-              <small>{FASES[p.fase] ?? p.fase}</small>
+              <span className="solo-lectores">
+                {`${FASES[p.fase] ?? p.fase}: ${nombreSeleccion(seleccion)} ${propios}, ${nombreSeleccion(rival)} ${ajenos}. ${resultado}. ${fechaCorta(p.fecha)}`}
+              </span>
+              <small aria-hidden="true">{FASES[p.fase] ?? p.fase}</small>
               <Bandera seleccion={rival} />
-              <span>{sigla(rival)}</span>
-              <strong>
+              <span aria-hidden="true">{sigla(rival)}</span>
+              <strong aria-hidden="true">
                 {propios}–{ajenos}
               </strong>
-              <small>{fechaCorta(p.fecha)}</small>
+              <small aria-hidden="true">{fechaCorta(p.fecha)}</small>
             </Link>
           </li>
         )
