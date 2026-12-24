@@ -15,6 +15,7 @@ Variables de entorno:
 
 Uso: python scripts/evaluar.py --partido 3943043
      python scripts/evaluar.py --partido 3942819 --borrador   (momentos clave)
+     python scripts/evaluar.py --observador-todos   (resumen del Observador)
 """
 
 import argparse
@@ -36,9 +37,11 @@ from pizarra.evaluacion import (  # noqa: E402
     esperadas_de_gold,
     evaluar_caso,
     evaluar_observador,
+    evaluar_observador_todos,
     informe_markdown,
     juzgar_caso,
     momentos_borrador,
+    observador_todos_markdown,
     resumir,
 )
 from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan  # noqa: E402
@@ -64,7 +67,13 @@ def main(argumentos=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--partido", type=int, required=True, help="id del partido")
+    parser.add_argument("--partido", type=int, help="id del partido")
+    parser.add_argument(
+        "--observador-todos",
+        action="store_true",
+        help="no usa el Analista: mide al Observador en todos los partidos con "
+        "momentos clave completados y escribe observador-<fecha>.md",
+    )
     parser.add_argument(
         "--salida",
         type=Path,
@@ -83,6 +92,11 @@ def main(argumentos=None):
         "Silver (PIZARRA_DATOS) para completarlo a mano",
     )
     opciones = parser.parse_args(argumentos)
+    if opciones.observador_todos:
+        _observador_todos(opciones.salida)
+        return
+    if opciones.partido is None:
+        parser.error("hace falta --partido o --observador-todos")
     partido_id = opciones.partido
     if opciones.borrador:
         _escribir_borrador(partido_id)
@@ -179,6 +193,23 @@ def main(argumentos=None):
 
 def _datos():
     return os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
+
+
+def _observador_todos(salida, momentos=None):
+    """Escribe `observador-<fecha>.md` con todos los momentos clave completados."""
+    datos = _datos()
+    resumen = evaluar_observador_todos(
+        momentos or MOMENTOS, lambda partido_id: leer_eventos_silver(datos, partido_id)
+    )
+    fecha = f"{datetime.now():%Y-%m-%d}"
+    salida.mkdir(parents=True, exist_ok=True)
+    destino = salida / f"observador-{fecha}.md"
+    destino.write_text(observador_todos_markdown(resumen, fecha), encoding="utf-8")
+    print(
+        f"Observador: {len(resumen['partidos'])} partidos medidos, "
+        f"{len(resumen['sin_completar'])} sin completar. Resultados en {destino}"
+    )
+    return destino
 
 
 def _escribir_borrador(partido_id):
