@@ -337,6 +337,10 @@ const abrirPestana = async (pagina, nombre) => {
 // El momentum pinta los 6 tramos y, al pulsar una marca de alerta, el replay salta a ese minuto.
 async function momentum(pagina, capturar) {
   await abrirPestana(pagina, 'Directo')
+  // El paso anterior deja elegida la capa Amenaza (de Inglaterra): se vuelve a la capa por
+  // defecto para que esta captura y la de la pregunta salgan como las ve quien abre el partido.
+  const jugadas = pagina.getByRole('button', { name: 'Jugadas', exact: true })
+  if (await jugadas.isVisible()) await jugadas.click()
   const grafico = pagina.getByRole('group', { name: 'Dominio territorial por tramo' })
   const tramos = grafico.locator('text', { hasText: /^\d+-\d+\+?'$/ })
   if ((await tramos.count()) !== 6) throw new Error('El momentum no pinta los 6 tramos')

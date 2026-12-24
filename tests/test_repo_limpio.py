@@ -5,7 +5,14 @@ import subprocess
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-SOSPECHOSO = re.compile(r"(^|/)(tmp[-_]|scratch|_v\.py$|.*_tmp\.py$|.*\.bak$)")
+SOSPECHOSO = re.compile(r"(^|/)(tmp[-_]|scratch|_v\.py$|[^/]*[-_]tmp\.|.*\.bak$)")
+
+
+def test_el_patron_detecta_los_temporales_en_cualquier_extension():
+    for nombre in ["app/scripts/depurar-tmp.mjs", "x/a_tmp.py", "a-tmp.json", "tmp-a.js", "tmp_a.js"]:
+        assert SOSPECHOSO.search(nombre), nombre
+    for nombre in ["app/scripts/captura.mjs", "docs/tmpl.md", "pizarra/atmp.py"]:
+        assert not SOSPECHOSO.search(nombre), nombre
 
 
 def test_no_hay_ficheros_de_depuracion_en_el_repo():
