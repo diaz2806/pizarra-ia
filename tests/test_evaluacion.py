@@ -16,6 +16,8 @@ from pizarra.agentes.llm import LLMFalso
 from pizarra.agentes.observador import Alerta
 from pizarra.evaluacion import (
     evaluar_caso,
+    evaluar_observador,
+    evaluar_observador_todos,
     momentos_borrador,
     precision_cobertura,
     resumir,
@@ -393,3 +395,64 @@ def test_una_seleccion_que_ya_nombra_la_pregunta_no_cuenta_como_acierto():
     # Si la pregunta no la nombra, basta con que salga una vez.
     assert _aparece_en_la_respuesta("France", "Jugó contra Francia.", "¿Contra quién jugó?")
     assert _aparece_en_la_respuesta(16, "España hizo 16 tiros.", "¿Cuántos tiros?")
+
+
+# --- Resumen del Observador en todos los partidos (T2101) ---
+
+
+def _momentos_en(carpeta, json_eventos):
+    """Final completada (a partir del borrador generado) y un borrador falso."""
+    carpeta.mkdir()
+    momentos = momentos_borrador(eventos_silver(json_eventos))
+    final = {"partido_id": FINAL, "nota": "Completado a mano.", "momentos": momentos}
+    falso = {"partido_id": 1, "nota": "BORRADOR pendiente de completar.", "momentos": []}
+    (carpeta / f"{FINAL}.json").write_text(json.dumps(final), encoding="utf-8")
+    (carpeta / "1.json").write_text(json.dumps(falso), encoding="utf-8")
+    return momentos
+
+
+def test_observador_todos_mide_la_final_y_salta_el_borrador(json_eventos, tmp_path):
+    momentos = _momentos_en(tmp_path / "momentos", json_eventos)
+    eventos = eventos_silver(json_eventos)
+
+    resumen = evaluar_observador_todos(tmp_path / "momentos", lambda _: eventos)
+
+    assert resumen["sin_completar"] == [1]
+    assert resumen["sin_eventos"] == []
+    assert [p["partido_id"] for p in resumen["partidos"]] == [FINAL]
+    # Mismo cálculo que `evaluar_observador`, sin duplicarlo.
+    assert resumen["partidos"][0] == {
+        "partido_id": FINAL,
+        **evaluar_observador(eventos, momentos),
+    }
+
+
+def test_observador_todos_lista_los_partidos_sin_eventos(json_eventos, tmp_path):
+    _momentos_en(tmp_path / "momentos", json_eventos)
+
+    def sin_silver(partido_id):
+        raise FileNotFoundError(partido_id)
+
+    resumen = evaluar_observador_todos(tmp_path / "momentos", sin_silver)
+
+    assert resumen["partidos"] == []
+    assert resumen["sin_eventos"] == [FINAL]
+
+
+def test_el_script_escribe_la_tabla_del_observador(json_eventos, tmp_path, monkeypatch):
+    from tests.test_evaluar import cargar_script
+
+    _momentos_en(tmp_path / "momentos", json_eventos)
+    eventos = eventos_silver(json_eventos)
+    script = cargar_script()
+    monkeypatch.setattr(script, "leer_eventos_silver", lambda datos, partido: eventos)
+
+    destino = script._observador_todos(tmp_path / "salida", tmp_path / "momentos")
+
+    assert destino.name == f"observador-{date.today():%Y-%m-%d}.md"
+    texto = destino.read_text(encoding="utf-8")
+    print(texto)
+    assert "| Partido | Momentos | Alertas | Precisión | Cobertura |" in texto
+    assert f"| {FINAL} |" in texto
+    assert "| **Total** |" in texto
+    assert "**Sin completar (borrador):** 1" in texto
