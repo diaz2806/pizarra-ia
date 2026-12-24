@@ -111,6 +111,19 @@ export function clienteHttp(base: string): ClienteApi {
       if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
       return ((await respuesta.json()) as { partido_id: number }).partido_id
     },
+    async comprobarPartido({ eventos, alineaciones, partido, jugadores }) {
+      const formulario = new FormData()
+      formulario.append('eventos', eventos)
+      if (alineaciones) formulario.append('alineaciones', alineaciones)
+      if (partido) formulario.append('partido', partido)
+      if (jugadores) formulario.append('jugadores', jugadores)
+      const respuesta = await fetch(`${raiz}/api/mi-partido/comprobar`, {
+        method: 'POST',
+        body: formulario,
+      })
+      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
+      return respuesta.json()
+    },
     async listarSubidos() {
       const respuesta = await fetch(`${raiz}/api/mi-partido`)
       if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)

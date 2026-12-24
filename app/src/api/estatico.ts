@@ -210,6 +210,7 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
 
     // Sin servidor no se procesa nada: la página lo explica antes de llegar aquí.
     subirPartido: () => Promise.reject(new Error(AVISO_SIN_SUBIDA)),
+    comprobarPartido: () => Promise.reject(new Error(AVISO_SIN_SUBIDA)),
     listarSubidos: async () => ({
       datos: [],
       fuente: { tabla: 'gold.partido', filtros: { origen: 'subido' } },

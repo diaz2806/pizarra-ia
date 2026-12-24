@@ -116,3 +116,65 @@ def test_wyscout_con_el_partido_en_una_lista_de_uno_tambien_vale(cliente):
     partido = json.loads((WYSCOUT / "partido.json").read_text(encoding="utf-8"))
     respuesta = _subir(cliente, _ficheros(partido=json.dumps([partido]).encode()))
     assert respuesta.status_code == 200, respuesta.text
+
+
+# --- POST /api/mi-partido/comprobar (T2102) ---
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _comprobar(cliente, ficheros):
+    return cliente.post("/api/mi-partido/comprobar", files=ficheros)
+
+
+def _por_metrica(cuerpo):
+    return {m["metrica"]: m for m in cuerpo["metricas"]}
+
+
+def test_comprobar_wyscout_dice_formato_equipos_eventos_y_sin_xg(cliente):
+    respuesta = _comprobar(cliente, _ficheros())
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["formato"] == "wyscout"
+    assert len(cuerpo["equipos"]) == 2
+    assert cuerpo["eventos"] > 0
+    xg = _por_metrica(cuerpo)["xG"]
+    assert xg["calculable"] is False
+    assert xg["motivo"] == "sin xG"
+
+
+def test_comprobar_statsbomb_con_la_fixture_calcula_xg(cliente):
+    ficheros = {
+        "eventos": ("e.json", (FIXTURES / "eventos_3943043.json").read_bytes()),
+        "alineaciones": ("a.json", (FIXTURES / "alineaciones_3943043.json").read_bytes()),
+    }
+    respuesta = _comprobar(cliente, ficheros)
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["formato"] == "statsbomb"
+    assert len(cuerpo["equipos"]) == 2
+    assert _por_metrica(cuerpo)["xG"]["calculable"] is True
+
+
+def test_comprobar_no_guarda_nada(cliente, tmp_path):
+    assert _comprobar(cliente, _ficheros()).status_code == 200
+    assert cliente.get("/api/mi-partido").json()["datos"] == []
+    assert not (tmp_path / "datos").exists() or not any((tmp_path / "datos").rglob("*.pkl"))
+
+
+def test_comprobar_un_json_invalido_da_un_422_claro(cliente):
+    respuesta = _comprobar(cliente, {"eventos": ("e.json", b"esto no es json")})
+    assert respuesta.status_code == 422
+    assert "JSON" in respuesta.json()["detail"]
+
+
+def test_comprobar_un_json_que_no_es_de_ningun_formato_da_un_422(cliente):
+    respuesta = _comprobar(cliente, {"eventos": ("e.json", json.dumps([{"hola": 1}]).encode())})
+    assert respuesta.status_code == 422
+    assert "ningún formato" in respuesta.json()["detail"]
+
+
+def test_comprobar_wyscout_sin_el_fichero_de_jugadores_dice_cual_falta(cliente):
+    respuesta = _comprobar(cliente, _ficheros(jugadores=None))
+    assert respuesta.status_code == 422
+    assert "jugadores" in respuesta.json()["detail"]
