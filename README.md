@@ -322,7 +322,9 @@ Con `PIZARRA_DB_URL` definida, Gold cargada y el modelo elegido como en el Anali
 uvicorn pizarra.api.app:app --reload
 ```
 
-Los endpoints están documentados en http://localhost:8000/docs. El replay lee los eventos de
+Los endpoints están documentados en http://localhost:8000/docs y, sin levantar nada, en
+[`docs/api.md`](docs/api.md) (generado con `python scripts/generar_doc_api.py`; un test avisa
+si está desactualizado). El replay lee los eventos de
 Silver de `PIZARRA_DATOS` (por defecto, `data/`). No tiene autenticación: es solo para local.
 
 | Endpoint | Qué devuelve |
