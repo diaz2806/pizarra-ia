@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { modoDemo, usaMocks } from './api'
@@ -7,6 +8,7 @@ import FranjaDemo from './componentes/FranjaDemo/FranjaDemo'
 import FuentesVista, { ProveedorFuentes } from './componentes/FuentesVista/FuentesVista'
 import Hueco from './componentes/Hueco/Hueco'
 import Splash from './componentes/Splash/Splash'
+import { hayMovimiento } from './movimiento'
 import Inicio from './paginas/Inicio/Inicio'
 
 // Inicio es la ruta de entrada: va en el bundle inicial. El resto se carga al navegar.
@@ -22,8 +24,23 @@ const Seleccion = lazy(() => import('./paginas/Seleccion/Seleccion'))
 const Torneo = lazy(() => import('./paginas/Torneo/Torneo'))
 
 export default function App() {
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+
+  // Fundido entre páginas (T2003): las rutas se pintan con la ubicación «mostrada», que cambia
+  // dentro de la transición. Sin View Transitions o sin movimiento, cambia al instante.
+  const [mostrada, setMostrada] = useState(location)
+  useEffect(() => {
+    if (mostrada.key === location.key) return
+    const cambiar = () => setMostrada(location)
+    const doc = document as Document & { startViewTransition?: (alCambiar: () => void) => unknown }
+    if (hayMovimiento() && typeof doc.startViewTransition === 'function') {
+      doc.startViewTransition(() => flushSync(cambiar))
+    } else {
+      cambiar()
+    }
+  }, [location, mostrada.key])
 
   return (
     <div className="app">
@@ -33,7 +50,7 @@ export default function App() {
       <ProveedorFuentes>
         {/* TODO(T904): sustituir este «Cargando» por un esqueleto con la forma de la página. */}
         <Suspense fallback={<Hueco texto="Cargando…" />}>
-        <Routes>
+        <Routes location={mostrada}>
           <Route path="/" element={<Inicio />} />
           <Route path="/partido/:id" element={<Partido />} />
           <Route path="/partido/:id/informe" element={<Informe />} />

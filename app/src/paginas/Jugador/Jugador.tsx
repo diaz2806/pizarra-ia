@@ -1,12 +1,15 @@
+import type { CSSProperties } from 'react'
 import { useParams } from 'react-router-dom'
 
 import { api, type Consulta, type Fuente, type JugadorEnPartido } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import ComparaCon from '../../componentes/ComparaCon/ComparaCon'
+import Contador from '../../componentes/Contador/Contador'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
 import Volver from '../../componentes/Volver/Volver'
 import { coloresPartido } from '../../estilos/selecciones'
+import { hayMovimiento } from '../../movimiento'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Jugador.module.css'
 
@@ -66,23 +69,29 @@ export default function Jugador() {
 }
 
 function Tarjeta({
+  indice,
   nombre,
   valor,
   nota,
   fuente,
 }: {
+  /** Posición en la fila: escalona la entrada (40 ms entre tarjetas). */
+  indice: number
   nombre: string
   valor: string
   nota?: string
   fuente: Fuente
 }) {
   return (
-    <li className={estilos.tarjeta}>
+    <li
+      className={hayMovimiento() ? `${estilos.tarjeta} entra` : estilos.tarjeta}
+      style={{ '--i': indice } as CSSProperties}
+    >
       <div className="con-fuente">
         <h3>{nombre}</h3>
         <ChipFuente fuente={fuente} />
       </div>
-      <p className={estilos.valor}>{valor}</p>
+      <Contador className={estilos.valor} texto={valor} />
       {nota && <p className={estilos.nota}>{nota}</p>}
     </li>
   )
@@ -102,38 +111,44 @@ function Cifras({ jugador }: { jugador: Consulta<JugadorEnPartido> }) {
       </h2>
       <ul className={estilos.tarjetas}>
         <Tarjeta
+          indice={0}
           nombre="Minutos"
           valor={`${minutos}'`}
           nota={titular ? 'Salió en el once' : 'Entró desde el banquillo'}
           fuente={{ tabla: 'gold.alineacion, gold.evento', filtros }}
         />
         <Tarjeta
+          indice={1}
           nombre="Pases"
           valor={`${e.pases_completados} de ${e.pases}`}
           nota={`${e.pases_ultimo_tercio} en el último tercio`}
           fuente={evento}
         />
         <Tarjeta
+          indice={2}
           nombre="Tiros"
           valor={String(e.tiros)}
           nota={`${plural(e.goles, 'gol', 'goles')}, ${e.tiros_a_puerta} a puerta`}
           fuente={evento}
         />
-        <Tarjeta nombre="xG" valor={coma(e.xg)} fuente={evento} />
+        <Tarjeta indice={3} nombre="xG" valor={coma(e.xg)} fuente={evento} />
         <Tarjeta
+          indice={4}
           nombre="xT"
           valor={xt ? coma(xt.xt) : '—'}
           nota={xt ? plural(xt.acciones, 'acción', 'acciones') : 'Sin acciones con xT'}
           fuente={{ tabla: 'gold.xt_jugador', filtros }}
         />
         <Tarjeta
+          indice={5}
           nombre="Recuperaciones"
           valor={String(e.recuperaciones)}
           nota={plural(e.intercepciones, 'intercepción', 'intercepciones')}
           fuente={evento}
         />
-        <Tarjeta nombre="Presiones" valor={String(e.presiones)} fuente={evento} />
+        <Tarjeta indice={6} nombre="Presiones" valor={String(e.presiones)} fuente={evento} />
         <Tarjeta
+          indice={7}
           nombre="Faltas"
           valor={String(e.faltas_cometidas)}
           nota={`${e.faltas_recibidas} recibidas`}

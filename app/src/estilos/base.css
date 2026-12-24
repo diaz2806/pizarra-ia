@@ -165,7 +165,34 @@ h2 > .sub {
   }
 }
 
+/* Entrada escalonada de las tarjetas (T2003): opacidad y 8 px, 40 ms entre una y otra. El retraso
+   se limita a 150 ms y la animación dura 150 ms: todo acaba antes de 300 ms. La clase solo se
+   pone si hay movimiento (ver `movimiento.ts`). */
+.entra {
+  animation: entra 150ms ease-out both;
+  animation-delay: min(calc(var(--i, 0) * 40ms), 150ms);
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Fundido corto entre páginas (View Transitions API; sin ella, sin transición). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {
