@@ -1349,6 +1349,21 @@ try {
         const cara = await pagina.locator('li', { hasText: /^xG/ }).first().textContent()
         if (/\b0,00\b/.test(cara ?? '')) fallos.push(`${donde}: la tarjeta de xG pone 0 en vez de «sin xG»`)
       }
+      if (nombre === 'inicio') {
+        // T2004: la franja «Dato del torneo» (pausada, para que la captura sea siempre la misma).
+        const donde = `${nombre} ${pantalla}`
+        const franja = pagina.locator('[data-dato-torneo]')
+        try {
+          await franja.waitFor({ timeout: 5000 })
+          await franja.getByRole('button', { name: 'Pausar los datos del torneo' }).click()
+          await franja.getByRole('button', { name: 'Máximo goleador' }).click()
+          await pagina.waitForTimeout(400)
+          await franja.screenshot({ path: `${destino}inicio-dato-torneo-${pantalla}.png` })
+          if ((await franja.getByRole('link').count()) !== 1) fallos.push(`${donde}: el dato no tiene un enlace`)
+        } catch (error) {
+          fallos.push(`${donde}: la franja «Dato del torneo» no sale (${error.message})`)
+        }
+      }
       if (nombre === 'mi-partido') {
         await miPartido(pagina, fallos, async (momento) => {
           await pagina.waitForTimeout(200)

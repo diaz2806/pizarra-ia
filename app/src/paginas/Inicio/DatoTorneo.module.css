@@ -1,0 +1,109 @@
+.franja {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-block: var(--separacion);
+}
+
+.cuerpo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.titulo {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cal-tenue);
+}
+
+.dato {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  animation: entra 250ms ease-out;
+}
+
+.dato:hover .quien {
+  text-decoration: underline;
+}
+
+.quien {
+  font-size: 1.25rem;
+}
+
+.cifra {
+  color: var(--amarilla);
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mandos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.puntos {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* El área de pulsación es de 44 px; el punto, de 10. */
+.puntos button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.puntos button::after {
+  content: '';
+  position: absolute;
+  inset: 17px;
+  border-radius: 50%;
+  background: var(--cal-tenue);
+}
+
+.puntos button.activo::after {
+  background: var(--amarilla);
+}
+
+.pausa {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--cal-tenue);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dato {
+    animation: none;
+  }
+}
