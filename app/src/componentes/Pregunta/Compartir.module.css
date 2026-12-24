@@ -1,0 +1,110 @@
+.compartir {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  margin-top: var(--espacio-sm);
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: none;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  color: var(--cal);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.boton:hover {
+  background: var(--grada-alta);
+}
+
+.boton[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+@media (max-width: 768px) {
+  .boton {
+    min-height: 44px;
+  }
+}
+
+/* La imagen se dibuja fuera de la pantalla, a su tamaño real, solo mientras se genera. */
+.fuera {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  pointer-events: none;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: 80px;
+  background: var(--estadio);
+  color: var(--cal);
+  font-family: var(--texto);
+}
+
+.marca {
+  margin: 0;
+  color: var(--zorro);
+  font-family: var(--cond);
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.partido {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  color: var(--cal-tenue);
+  font-family: var(--cond);
+  font-size: 44px;
+}
+
+.partido svg {
+  width: 60px;
+  height: 40px;
+}
+
+.pregunta {
+  margin: 0;
+  font-family: var(--cond);
+  font-size: 56px;
+  line-height: 1.1;
+}
+
+.respuesta {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 38px;
+  line-height: 1.4;
+}
+
+.sello {
+  align-self: flex-start;
+  margin: 0;
+  padding: 12px 24px;
+  background: rgb(46 125 79 / 20%);
+  border: 2px solid var(--cesped);
+  border-radius: 8px;
+  color: #7dd3a0;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.fuente {
+  margin: 0;
+  color: var(--cal-tenue);
+  font-size: 28px;
+}

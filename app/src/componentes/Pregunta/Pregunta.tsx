@@ -5,6 +5,7 @@ import { api, modoDemo, tieneRespuesta, type Partido, type PasoAnalista, type Re
 import { SinRespuestaGuardada } from '../../api/estatico'
 import Camiseta from '../Camiseta/Camiseta'
 import Sello from '../Vestuario/Sello'
+import Compartir from './Compartir'
 import estilos from './Pregunta.module.css'
 import propuestasJson from './propuestas.json'
 
@@ -219,6 +220,7 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
                 </p>
                 <p className={estilos.texto}>{turno.respuesta.texto}</p>
                 <Sello respuesta={turno.respuesta} />
+                <Compartir pregunta={turno.pregunta} respuesta={turno.respuesta} partido={partido} />
               </div>
             )}
           </li>
