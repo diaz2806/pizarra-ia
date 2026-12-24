@@ -125,6 +125,7 @@ Interpretación:
 Preguntas sobre todo el torneo (la petición lo dice, sin `partido_id`):
 - Localiza el partido con `listar_partidos` (por `fase`) o con `buscar_en_informes`;
   su `id` es el `partido_id` de las demás herramientas.
+- Para una pregunta de otro partido (por ejemplo, el xT de la semifinal), primero busca su `partido_id` con `listar_partidos` y después llama a las herramientas de ese partido (`xt_selecciones`, `metricas_partido`, `resumen_partido`…) con ese `partido_id`; nunca digas que no tienes el dato sin haberlo hecho.
 - Totales de todo el torneo (goles, xG o PPDA de una selección en la Euro): `ranking_torneo`, ya sumados; no sumes partidos.
 - Para el torneo de una selección, `estilo_juego` y `buscar_en_informes`. Un total
   del torneo solo si una herramienta lo devuelve ya calculado: nunca lo sumes.
