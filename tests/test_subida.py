@@ -2,7 +2,9 @@
 
 import json
 import shutil
+from datetime import date
 
+import pandas as pd
 import pytest
 from sqlalchemy import create_engine, func, select, text
 
@@ -373,3 +375,398 @@ def test_un_partido_subido_nunca_ocupa_los_ids_de_evento_originales(vacia, base,
         )
 
     assert subidos and not subidos & originales
+
+
+# --- Validaciones, formatos y fallos (cobertura de `pizarra/ingesta/subida.py`) ---
+
+WYSCOUT = FIXTURES / "wyscout_partido"
+
+
+def _wyscout(nombre):
+    return json.loads((WYSCOUT / nombre).read_text(encoding="utf-8"))
+
+
+def test_cargar_json_acepta_texto_bytes_y_lo_ya_cargado():
+    assert subida._cargar_json('{"a": 1}', "x") == {"a": 1}
+    assert subida._cargar_json(b"[1, 2]", "x") == [1, 2]
+    assert subida._cargar_json(bytearray(b"[3]"), "x") == [3]
+    lista = [1]
+    assert subida._cargar_json(lista, "x") is lista
+    with pytest.raises(subida.ErrorSubida, match="El fichero de eventos no es un JSON\\."):
+        subida._cargar_json(12, "eventos")
+    with pytest.raises(subida.ErrorSubida, match="alineaciones no es un JSON válido"):
+        subida._cargar_json(b"[" * 200_000, "alineaciones")  # RecursionError también es un 422
+
+
+def test_un_json_anidado_de_mas_no_es_de_statsbomb():
+    dato = []
+    for _ in range(25):
+        dato = [dato]
+
+    with pytest.raises(subida.ErrorSubida, match="anidamiento"):
+        subida._comprobar_nombres(dato, "Eventos")
+
+
+def test_solo_cuentan_los_nombres_y_no_otros_textos_largos():
+    largo = "x" * 81
+
+    subida._comprobar_nombres([{"descripcion": largo, "name": "corto"}], "Eventos")
+    for clave in ("name", "player_name", "team_name", "player_nickname"):
+        with pytest.raises(subida.ErrorSubida, match="Eventos: hay un nombre de más de 80"):
+            subida._comprobar_nombres({"a": [{"b": {clave: largo}}]}, "Eventos")
+
+
+def test_un_evento_con_los_campos_pero_sin_el_formato_se_rechaza(vacia):
+    for cambio in ({"id": 5}, {"type": {"id": 1}}, {"team": {"id": "1", "name": "A"}}, {"team": 3}):
+        eventos = json.loads(EVENTOS)
+        eventos[0].update(cambio)
+
+        with pytest.raises(subida.ErrorSubida, match="El evento 1 no tiene el formato de StatsBomb"):
+            subir(vacia, eventos)
+
+
+def test_si_faltan_campos_de_varias_filas_las_cita_todas_sin_repetir(vacia):
+    eventos = json.loads(EVENTOS)
+    for campo in ("id", "minute", "type"):
+        del eventos[0][campo]
+
+    with pytest.raises(subida.ErrorSubida) as error:
+        subir(vacia, eventos)
+
+    mensaje = str(error.value)
+    assert "le faltan id, minute, type" in mensaje
+    assert "las filas «Identificador, orden, parte, minuto y segundo», «Tipo de acción»" in mensaje
+    assert mensaje.count("«Identificador, orden, parte, minuto y segundo»") == 1
+
+
+@pytest.mark.parametrize(
+    "alineaciones",
+    [b'["no soy un equipo"]', b'[{"team_id": "1", "team_name": "A", "lineup": []}]'],
+)
+def test_una_alineacion_que_no_es_un_equipo_de_statsbomb_se_rechaza(vacia, alineaciones):
+    with pytest.raises(subida.ErrorSubida, match="cada equipo necesita"):
+        subir(vacia, EVENTOS, alineaciones)
+
+
+def test_los_metadatos_se_comprueban_y_se_limpian():
+    hoy = subida._metadatos(None)
+    assert hoy["local"] == hoy["visitante"] == "" and hoy["competicion"] == "Partido subido"
+    assert subida._metadatos({"fecha": date(2024, 7, 14)})["fecha"] == "2024-07-14"
+    assert subida._metadatos({"fecha": " 2024-07-14 ", "local": "  Spain "})["local"] == "Spain"
+    assert subida._metadatos({"competicion": "   "})["competicion"] == "Partido subido"
+    with pytest.raises(subida.ErrorSubida, match="`local` debe ser un texto"):
+        subida._metadatos({"local": 5})
+    with pytest.raises(subida.ErrorSubida, match="AAAA-MM-DD"):
+        subida._metadatos({"fecha": 20240714})  # no es un texto
+
+
+def test_un_fallo_de_silver_fuera_de_pandera_se_explica_en_espanol(vacia, monkeypatch):
+    def rompe(eventos):
+        raise KeyError("period")
+
+    monkeypatch.setattr(subida, "silver_de_eventos", rompe)
+
+    with pytest.raises(subida.ErrorSubida, match=r"estructura de StatsBomb \(KeyError: 'period'\)"):
+        subir(vacia)
+    assert contar(vacia, modelo.partido) == 0
+
+
+def _alineacion_de(*equipos):
+    return pd.DataFrame(
+        [{"seleccion_id": i, "seleccion": n} for i, n in equipos for _ in range(2)]
+    )
+
+
+def test_los_equipos_salen_de_los_onces_y_se_comprueban():
+    alineacion = _alineacion_de((1, "Spain"), (2, "England"))
+    eventos = pd.DataFrame({"team_id": [1, 2, None]})
+    alineaciones = [{"team_id": 1}, {"team_id": 2}]
+    metadatos = {"local": "", "visitante": ""}
+
+    assert subida._equipos(eventos, alineacion, alineaciones, metadatos) == [
+        (1, "Spain"),
+        (2, "England"),
+    ]
+    al_reves = {"local": "ENGLAND", "visitante": "spain"}
+    assert subida._equipos(eventos, alineacion, alineaciones, al_reves)[0] == (2, "England")
+
+    with pytest.raises(subida.ErrorSubida, match="y hay 1"):
+        subida._equipos(eventos, _alineacion_de((1, "Spain")), alineaciones, metadatos)
+    with pytest.raises(subida.ErrorSubida, match="y hay 3"):
+        subida._equipos(
+            eventos, _alineacion_de((1, "A"), (2, "B"), (3, "C")), alineaciones, metadatos
+        )
+    with pytest.raises(subida.ErrorSubida, match="equipo que no tiene once inicial"):
+        subida._equipos(pd.DataFrame({"team_id": [1, 9]}), alineacion, alineaciones, metadatos)
+    with pytest.raises(subida.ErrorSubida, match="no son del mismo partido"):
+        subida._equipos(eventos, alineacion, [{"team_id": 1}, {"team_id": 3}], metadatos)
+
+
+def test_el_marcador_cuenta_goles_y_propias_puertas_pero_no_la_tanda():
+    eventos = pd.DataFrame(
+        {
+            "period": [1, 2, 2, 3, 5, 5],
+            "team_id": [1, 1, 2, 2, 1, 1],
+            "tipo": ["Shot", "Shot", "Own Goal For", "Shot", "Shot", "Own Goal For"],
+            "shot_outcome": ["Goal", "Saved", None, "Goal", "Goal", None],
+        }
+    )
+
+    assert subida._marcador(eventos, 1) == 1  # un gol de juego; la tanda no cuenta
+    assert subida._marcador(eventos, 2) == 2  # su gol y la propia puerta del rival
+
+
+def test_el_marcador_sin_columna_de_resultado_solo_cuenta_propias_puertas():
+    eventos = pd.DataFrame(
+        {"period": [1, 1], "team_id": [1, 2], "tipo": ["Pass", "Own Goal For"]}
+    )
+
+    assert subida._marcador(eventos, 1) == 0
+    assert subida._marcador(eventos, 2) == 1
+
+
+def test_sin_ids_libres_no_se_puede_subir(vacia, monkeypatch):
+    monkeypatch.setattr(subida, "ID_MAXIMO", subida.ID_INICIAL - 1)
+
+    with modelo.preparar_engine(vacia).begin() as conexion:
+        with pytest.raises(subida.ErrorSubida, match="No quedan identificadores libres"):
+            subida._siguiente_id(conexion)
+    with pytest.raises(subida.ErrorSubida, match="No quedan identificadores libres"):
+        subir(vacia)
+    assert contar(vacia, modelo.partido) == 0
+
+
+def test_los_ids_de_evento_se_renombran_igual_en_eventos_alineacion_y_cambios():
+    eventos = pd.DataFrame({"id": ["a", "b"]})
+    alineacion = pd.DataFrame({"evento_id": ["a", "a"], "x": [1, 2]})
+    cambios = pd.DataFrame({"evento_id": ["b"]})
+
+    ev, al, ca = subida._renombrar_eventos(7, eventos, alineacion, cambios)
+    otra, _, _ = subida._renombrar_eventos(8, eventos, alineacion, cambios)
+
+    assert set(ev["id"]).isdisjoint({"a", "b"}) and ev["id"].nunique() == 2
+    assert list(al["evento_id"]) == [ev["id"][0]] * 2
+    assert list(ca["evento_id"]) == [ev["id"][1]]
+    assert list(ev["id"]) == list(subida._renombrar_eventos(7, eventos, alineacion, cambios)[0]["id"])
+    assert set(ev["id"]).isdisjoint(otra["id"])  # cada partido, ids propios
+    assert list(eventos["id"]) == ["a", "b"]  # no toca lo recibido
+
+
+def test_renombrar_sin_columna_evento_id_deja_las_tablas_como_estan():
+    eventos = pd.DataFrame({"id": ["a"]})
+    alineacion = pd.DataFrame({"x": [1]})
+    cambios = pd.DataFrame({"y": [2]})
+
+    _, al, ca = subida._renombrar_eventos(7, eventos, alineacion, cambios)
+
+    assert al.equals(alineacion) and ca.equals(cambios)
+
+
+def test_de_wyscout_devuelve_eventos_y_alineaciones_de_statsbomb():
+    eventos, alineaciones = subida.de_wyscout(
+        _wyscout("eventos.json"), _wyscout("partido.json"), _wyscout("jugadores.json")
+    )
+    como_lista, _ = subida.de_wyscout(
+        json.dumps(_wyscout("eventos.json")),
+        [_wyscout("partido.json")],
+        json.dumps(_wyscout("jugadores.json")).encode(),
+    )
+
+    assert eventos and all("type" in e and "period" in e for e in eventos)
+    assert len(alineaciones) == 2 and all(a["lineup"] for a in alineaciones)
+    assert como_lista == eventos
+
+
+@pytest.mark.parametrize(
+    ("eventos", "partido", "jugadores", "motivo"),
+    [
+        ({"no": "lista"}, {}, [], "deben ser una lista"),
+        ([], {}, "{}", "deben ser una lista"),
+        ([], [{}, {}], [], "entrada de `matches`"),
+        ([], b'"texto"', [], "entrada de `matches`"),
+        ([], 5, [], "partido no es un JSON"),
+        ([{"x": 1}], {}, [], "no parecen de Wyscout"),
+    ],
+)
+def test_de_wyscout_rechaza_ficheros_que_no_lo_son(eventos, partido, jugadores, motivo):
+    with pytest.raises(subida.ErrorSubida, match=motivo):
+        subida.de_wyscout(eventos, partido, jugadores)
+
+
+@pytest.mark.parametrize(
+    ("eventos", "formato"),
+    [
+        ([{"eventName": "Pass", "matchPeriod": "1H"}], "wyscout"),
+        ([{"type": {"name": "Pass"}, "period": 1}], "statsbomb"),
+        ([{"type": "Pass", "period": 1}], None),
+        ([{"eventName": "Pass"}], None),
+        (["texto"], None),
+        ([], None),
+        ({"eventName": "Pass", "matchPeriod": "1H"}, None),
+    ],
+)
+def test_detectar_formato_por_el_primer_evento(eventos, formato):
+    assert subida._detectar_formato(eventos) == formato
+
+
+def test_valor_y_tiene_recorren_diccionarios_sin_romperse():
+    evento = {"duel": {"type": {"name": "Tackle"}}, "pass": None, "texto": "x"}
+
+    assert subida._valor(evento, "duel", "type", "name") == "Tackle"
+    assert subida._valor(evento, "pass", "outcome") is None
+    assert subida._valor(evento, "texto", "name") is None  # un texto no es un diccionario
+    assert subida._valor(evento, "falta") is None
+    assert subida._valor(5, "a") is None
+    assert subida._tiene(evento, "duel") and not subida._tiene(evento, "pass")
+
+
+def _por_nombre(metricas):
+    return {m["metrica"]: m for m in metricas}
+
+
+def test_sin_eventos_ninguna_metrica_es_calculable_y_dice_por_que():
+    metricas = subida._metricas_calculables([])
+
+    assert [m["metrica"] for m in metricas] == [
+        "PPDA",
+        "Field tilt",
+        "xT",
+        "xG",
+        "Red de pases",
+        "Altura de recuperación",
+    ]
+    assert not any(m["calculable"] for m in metricas)
+    assert [m["motivo"] for m in metricas] == [
+        "sin pases o sin acciones defensivas con posición",
+        "sin pases completados con posición",
+        "sin pases ni conducciones con posición final",
+        "sin tiros",
+        "sin receptor del pase",
+        "sin recuperaciones con posición",
+    ]
+
+
+def test_con_todo_lo_necesario_todas_las_metricas_son_calculables():
+    eventos = [
+        {
+            "type": {"name": "Pass"},
+            "location": [10, 10],
+            "pass": {"end_location": [20, 20], "recipient": {"name": "X"}},
+        },
+        {"type": {"name": "Carry"}, "location": [20, 20], "carry": {"end_location": [30, 30]}},
+        {"type": {"name": "Interception"}, "location": [60, 40]},
+        {"type": {"name": "Ball Recovery"}, "location": [50, 40]},
+        {"type": {"name": "Shot"}, "shot": {"statsbomb_xg": 0.1}},
+    ]
+
+    metricas = subida._metricas_calculables(eventos)
+
+    assert all(m["calculable"] and m["motivo"] is None for m in metricas)
+
+
+def test_cada_metrica_depende_de_sus_propios_datos():
+    pase_fallado = {
+        "type": {"name": "Pass"},
+        "location": [10, 10],
+        "pass": {"outcome": {"name": "Incomplete"}},
+    }
+    placaje = {
+        "type": {"name": "Duel"},
+        "location": [60, 40],
+        "duel": {"type": {"name": "Tackle"}},
+    }
+    otro_duelo = {"type": {"name": "Duel"}, "location": [60, 40], "duel": {"type": {"name": "Aerial"}}}
+    tiro_sin_xg = {"type": {"name": "Shot"}, "shot": {}}
+
+    por = _por_nombre(subida._metricas_calculables([pase_fallado, placaje, tiro_sin_xg]))
+    assert por["PPDA"]["calculable"]  # un pase con posición y un placaje
+    assert not por["Field tilt"]["calculable"]  # el único pase falló
+    assert not por["xT"]["calculable"]  # sin posición final
+    assert por["xG"] == {"metrica": "xG", "calculable": False, "motivo": "sin xG"}
+    assert not por["Red de pases"]["calculable"]
+    assert not por["Altura de recuperación"]["calculable"]
+
+    sin_defensa = _por_nombre(subida._metricas_calculables([pase_fallado, otro_duelo]))
+    assert not sin_defensa["PPDA"]["calculable"]  # un duelo aéreo no es una acción defensiva
+
+
+def test_comprobar_un_partido_de_statsbomb_no_guarda_nada(vacia):
+    resultado = subida.comprobar_subido(EVENTOS, ALINEACIONES)
+
+    assert resultado["formato"] == "statsbomb"
+    assert sorted(resultado["equipos"]) == ["England", "Spain"]
+    assert resultado["eventos"] == 3304
+    por = _por_nombre(resultado["metricas"])
+    assert len(por) == 6 and por["xG"]["calculable"] and por["PPDA"]["motivo"] is None
+    assert contar(vacia, modelo.partido) == 0
+
+
+def test_comprobar_un_partido_de_wyscout_no_trae_xg():
+    resultado = subida.comprobar_subido(
+        _wyscout("eventos.json"),
+        partido=_wyscout("partido.json"),
+        jugadores=_wyscout("jugadores.json"),
+    )
+
+    assert resultado["formato"] == "wyscout"
+    assert len(resultado["equipos"]) == 2
+    assert not _por_nombre(resultado["metricas"])["xG"]["calculable"]
+
+
+@pytest.mark.parametrize(
+    ("argumentos", "motivo"),
+    [
+        ({"eventos": b'[{"a": 1}]'}, "ningún formato conocido"),
+        ({"eventos": b"[]"}, "ningún formato conocido"),
+        ({"eventos": EVENTOS}, "falta el fichero de alineaciones"),
+        (
+            {"eventos": json.dumps([{"eventName": "Pass", "matchPeriod": "1H"}])},
+            "falta el fichero de partido, jugadores",
+        ),
+        (
+            {
+                "eventos": json.dumps([{"eventName": "Pass", "matchPeriod": "1H"}]),
+                "partido": {},
+            },
+            "falta el fichero de jugadores",
+        ),
+    ],
+)
+def test_comprobar_dice_que_falta(argumentos, motivo):
+    with pytest.raises(subida.ErrorSubida, match=motivo):
+        subida.comprobar_subido(**argumentos)
+
+
+def test_comprobar_exige_dos_onces_iniciales(monkeypatch):
+    una = pd.DataFrame({"seleccion": ["Spain", "Spain", None]})
+    monkeypatch.setattr(subida, "_silver", lambda eventos: (None, una, None))
+
+    with pytest.raises(subida.ErrorSubida, match="y hay 1"):
+        subida.comprobar_subido(EVENTOS, ALINEACIONES)
+
+
+def test_si_no_se_puede_escribir_el_silver_se_deshace_la_subida(engine, monkeypatch, tmp_path):
+    antes = filas(engine)
+
+    def sin_disco(self, *args, **kwargs):
+        raise OSError("disco lleno")
+
+    monkeypatch.setattr(pd.DataFrame, "to_pickle", sin_disco)
+
+    with pytest.raises(subida.ErrorSubida, match="guardar el partido en el disco"):
+        subir(engine, base=tmp_path)
+
+    assert filas(engine) == antes
+    assert not list(tmp_path.rglob("*.pkl"))
+
+
+def test_si_la_base_no_deja_borrar_el_error_lo_dice(engine, monkeypatch):
+    def rompe(engine, partido_id):
+        raise subida.SQLAlchemyError("solo lectura")
+
+    monkeypatch.setattr(subida, "_borrar_de_gold", rompe)
+
+    with pytest.raises(subida.ErrorSubida, match="PIZARRA_DB_URL_ESCRITURA") as error:
+        subida.borrar_subido(engine, subida.ID_INICIAL)
+
+    assert isinstance(error.value.__cause__, subida.SQLAlchemyError)
