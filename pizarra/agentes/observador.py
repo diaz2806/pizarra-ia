@@ -48,6 +48,8 @@ class Alerta:
     seleccion: str
     descripcion: str
     datos: dict
+    # La parte (1-4): sin ella, el 46' de la primera y el de la segunda no se distinguen.
+    periodo: int | None = None
 
 
 class Observador:
@@ -384,5 +386,6 @@ def tarjeta_de_expulsion(evento):
 def _alerta(evento, tipo, seleccion, descripcion, datos):
     """Alerta fechada en el minuto y segundo del evento que la dispara."""
     return Alerta(
-        evento["minute"], evento["second"], tipo, seleccion, descripcion, datos
+        evento["minute"], evento["second"], tipo, seleccion, descripcion, datos,
+        evento.get("period")
     )
