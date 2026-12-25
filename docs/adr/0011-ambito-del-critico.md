@@ -1,6 +1,6 @@
 # ADR 0011: Ámbito de las cifras en el Crítico
 
-Estado: Propuesto (2026-12-24). Amplía el Crítico (ver [ADR 0004](0004-llm-local-con-ollama.md)) sin modificar su ADR: lo que ya comprobaba sigue igual y solo se añade una comprobación opcional.
+Estado: Aceptado (2026-12-25; propuesto el 2026-12-24). Amplía el Crítico (ver [ADR 0004](0004-llm-local-con-ollama.md)) sin modificar su ADR: lo que ya comprobaba sigue igual y solo se añade una comprobación opcional.
 
 ## Contexto
 El Crítico comprueba que cada cifra del texto **existe** en lo consultado, no que **sirva para lo que se pregunta**. En la prueba T32 («¿quién generó más peligro en la segunda parte?») el Analista dio el xT de todo el partido y el Crítico lo dio por verificado: la cifra estaba en `xt_selecciones`, pero esa tabla es de los 90 minutos, no de la segunda parte.

@@ -30,7 +30,7 @@ El xT (amenaza esperada) necesita una rejilla de probabilidades de transición. 
 
 ## «Mi partido»
 
-La página `/mi-partido` analiza un partido que no es de la Euro 2024: se suben los eventos y las alineaciones en formato StatsBomb y tiene replay, alertas, métricas e informe como los demás (ADR 0010, estado «Propuesto»). Los datos pasan por Pandera y entran en las mismas tablas con `gold.partido.origen = 'subido'`; no cuentan en las cifras del torneo. Límites de la subida según el README: 20 MB por fichero, 6000 eventos por partido y 20 partidos a la vez. Los campos que hacen falta y para qué sirve cada uno están en [`docs/formato-mi-partido.md`](formato-mi-partido.md).
+La página `/mi-partido` analiza un partido que no es de la Euro 2024: se suben los eventos y las alineaciones en formato StatsBomb y tiene replay, alertas, métricas e informe como los demás (ADR 0010). Los datos pasan por Pandera y entran en las mismas tablas con `gold.partido.origen = 'subido'`; no cuentan en las cifras del torneo. Límites de la subida según el README: 20 MB por fichero, 6000 eventos por partido y 20 partidos a la vez. Los campos que hacen falta y para qué sirve cada uno están en [`docs/formato-mi-partido.md`](formato-mi-partido.md).
 
 - **Wyscout:** el adaptador de Wyscout a eventos de StatsBomb existe (`pizarra/ingesta/adaptadores/wyscout.py`), pero «Mi partido» **todavía no lo acepta**: `POST /api/mi-partido` solo recibe el formato de StatsBomb (T1402, pendiente). Con Wyscout los tiros salen sin xG y el receptor del pase se deduce.
 - **Licencia:** los datos de un proveedor comercial no se publican en la demo.
@@ -59,9 +59,10 @@ Detalle completo en [`docs/evaluacion-diciembre.md`](evaluacion-diciembre.md) (2
 
 - **ADR 0001 a 0008 (aceptados).** StatsBomb Open Data; modelo Gold con identificadores de StatsBomb; reglas del Observador con umbrales elegidos a mano y no calibrados; LLM local con Ollama; API FastAPI con SSE y React; xT con Wyscout; RAG con pgvector; `amenaza_sostenida`.
 - **ADR 0009 (aceptado).** Demo estática.
-- **ADR 0010 (propuesto).** Partidos subidos («Mi partido»).
-- **ADR 0011 (propuesto, 24/12/2026).** Ámbito de las cifras en el Crítico.
-- **ADR 0012 (propuesto, 25/12/2026).** Unidad de las cifras en el Crítico.
+- **ADR 0010 (aceptado, 25/12/2026).** Partidos subidos («Mi partido»).
+- **ADR 0011 (aceptado, 25/12/2026).** Ámbito de las cifras en el Crítico.
+- **ADR 0012 (aceptado, 25/12/2026).** Unidad de las cifras en el Crítico.
+- **ADR 0013 (aceptado, 25/12/2026).** 300 s por llamada al LLM, dentro del tope de 600 s por respuesta; sustituye ese punto del ADR 0004.
 - **Seguridad.** El texto que viene de los datos es contenido, nunca instrucciones. Un usuario de solo lectura accede a Gold.
 - **Proceso.** Cada tarea sale de `pre-deploy` y vuelve a ella con su PR; `main` solo recibe lo que Alberto ha probado.
 
@@ -76,7 +77,7 @@ Detalle completo en [`docs/evaluacion-diciembre.md`](evaluacion-diciembre.md) (2
 | 8 | Fase 2: xT, estilos, Preparar rival, RAG, Langfuse, «Mi partido», demo estática | Fusionado; Pages se activa a mano |
 | 9 | README, vídeo y entrega | README al día; falta el vídeo |
 
-`python -m pytest -q` sobre `pre-deploy` el 24/12/2026: 796 tests pasados y 1 omitido, sin red ni base de datos real. «Fusionado» significa que está en `pre-deploy`.
+`python -m pytest -q` sobre `pre-deploy` el 24/12/2026: 796 tests pasados y 1 omitido, sin red ni base de datos real. «Fusionado» significa que está en `pre-deploy`. La cobertura se mide en el CI con umbral (90 % global y 100 % en `pizarra/metricas/`); el detalle y el porqué están en [`docs/cobertura.md`](cobertura.md).
 
 ## Límites conocidos
 

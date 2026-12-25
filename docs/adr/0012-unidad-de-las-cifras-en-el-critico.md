@@ -1,6 +1,6 @@
 # ADR 0012: Unidad de las cifras en el Crítico
 
-Estado: Propuesto (2026-12-25). Amplía el Crítico ([ADR 0004](0004-llm-local-con-ollama.md) y [ADR 0011](0011-ambito-del-critico.md)) sin cambiar lo que ya comprobaba.
+Estado: Aceptado (2026-12-25). Amplía el Crítico ([ADR 0004](0004-llm-local-con-ollama.md) y [ADR 0011](0011-ambito-del-critico.md)) sin cambiar lo que ya comprobaba.
 
 ## Contexto
 En la repetición del torneo del 23/12 (TR06, `docs/evaluacion-diciembre.md`), a «¿cuántos goles marcó España en toda la Euro?» el Analista respondió «0». El Crítico lo dio por verificado porque había un 0 en lo consultado (`gold.partido` de la fase de grupos), sin mirar de qué era. El Crítico comprobaba que la cifra **existe**, no que sea **de la magnitud que dice el texto**.

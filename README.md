@@ -17,7 +17,7 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 > Capstone Project del curso «Desarrollador 10x con IA» (IIA). En construcción.
 
 Más a fondo: [arquitectura](docs/arquitectura.md), [API](docs/api.md),
-[accesibilidad](docs/accesibilidad.md), [evaluación de diciembre](docs/evaluacion-diciembre.md)
+[accesibilidad](docs/accesibilidad.md), [cobertura de tests](docs/cobertura.md), [evaluación de diciembre](docs/evaluacion-diciembre.md)
 y [formato de «Mi partido»](docs/formato-mi-partido.md).
 
 ## Pruébalo en 2 minutos

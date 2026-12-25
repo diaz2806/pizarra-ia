@@ -254,9 +254,18 @@
 - id: D28
   categoria: dato
   pregunta: ¿Cuántos cambios de sistema hubo en el partido?
-  respuesta_esperada: 3
+  # Hasta el 25/12 esperaba 3 (todos los `Tactical Shift`). Un cambio de sistema es el
+  # que cambia el dibujo (ADR 0003): solo el de England en el 89' (4-2-3-1 a 4-1-2-1-2).
+  respuesta_esperada: 1
   consulta_gold: >
-    SELECT COUNT(DISTINCT evento_id) FROM cambio_tactico WHERE partido_id = 3943043
+    SELECT COUNT(*) FROM (
+      SELECT c.formacion, LAG(c.formacion, 1, (
+        SELECT MIN(a.formacion) FROM alineacion a
+        WHERE a.partido_id = c.partido_id AND a.seleccion_id = c.seleccion_id
+      )) OVER (PARTITION BY c.seleccion_id ORDER BY c.periodo, c.minuto, c.segundo) AS anterior
+      FROM (SELECT DISTINCT evento_id, partido_id, seleccion_id, periodo, minuto, segundo, formacion
+            FROM cambio_tactico WHERE partido_id = 3943043) c
+    ) t WHERE formacion <> anterior
 
 - id: D29
   categoria: dato

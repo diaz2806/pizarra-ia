@@ -28,8 +28,11 @@ jobs:
         run: pip install -r requirements.txt
       - name: Ruff (errores de sintaxis y nombres sin definir)
         run: ruff check pizarra scripts tests dags --select F,E9 --ignore F401,F811
-      - name: Tests
-        run: python -m pytest -q
+      # Umbrales explicados en docs/cobertura.md: 90 % global y 100 % en pizarra/metricas/.
+      - name: Tests con cobertura (mínimo 90 % global)
+        run: python -m pytest -q --cov=pizarra --cov-report=term --cov-fail-under=90
+      - name: Cobertura de pizarra/metricas/ (mínimo 100 %)
+        run: python -m coverage report --include="pizarra/metricas/*" --fail-under=100
 
   app:
     name: App (lint, test y build)

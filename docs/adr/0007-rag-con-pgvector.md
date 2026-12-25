@@ -1,6 +1,6 @@
 # ADR 0007: RAG sobre los partidos con pgvector y embeddings de Ollama
 
-Estado: Propuesto (2026-12-15).
+Estado: Aceptado (2026-12-25; propuesto el 2026-12-15).
 
 ## Contexto
 El Analista solo sabía responder sobre el partido que se mira y con las herramientas de cifras.
