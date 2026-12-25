@@ -48,7 +48,16 @@ TIPOS = {
     "Interception": 10,
     "Clearance": 9,
     "Foul Committed": 22,
+    "Own Goal Against": 20,
+    "Own Goal For": 25,
 }
+
+TAG_PROPIA_PUERTA = 102
+
+# Los ids de equipo y de jugador de Wyscout se desplazan a un rango propio: sin esto un
+# `wyId` que coincide con un id de StatsBomb heredaría el nombre y la selección de la
+# Euro al cargar en Gold (`ON CONFLICT DO NOTHING`). Cabe en un entero de 32 bits.
+DESPLAZAMIENTO_IDS = 1_000_000_000
 
 # `subEventName` de un `Free Kick` de Wyscout -> (id, nombre) del tipo de jugada.
 JUGADAS_PASE = {
@@ -359,6 +368,12 @@ def adaptar_partido(eventos, partido, jugadores, equipos=None):
     # (periodo, segundo dentro del periodo, 0 cambio / 1 evento, orden) -> evento.
     salida = []
     for orden, evento in enumerate(ordenados):
+        if TAG_PROPIA_PUERTA in _etiquetas(evento):
+            for adaptado in _propia_puerta(evento, nombre_de, nombres):
+                adaptado["id"] = f"wyscout-{evento.get('id', orden)}-{adaptado['type']['id']}"
+                periodo = PERIODOS[evento["matchPeriod"]][0]
+                salida.append(((periodo, _segundos(evento), 1, orden), adaptado))
+            continue
         clase = _clasificar(evento, _etiquetas(evento))
         if clase is None:
             descartados[f"{evento.get('eventName')} / {evento.get('subEventName')}"] += 1
@@ -396,4 +411,52 @@ def adaptar_partido(eventos, partido, jugadores, equipos=None):
         if descartados
         else "",
     )
-    return resultado, _alineaciones(lista, nombres), descartados
+    alineaciones = _alineaciones(lista, nombres)
+    _desplazar_ids(resultado, alineaciones)
+    return resultado, alineaciones, descartados
+
+
+def _propia_puerta(evento, equipos, nombres):
+    """Un gol en propia puerta de Wyscout (etiqueta 102) como el par de StatsBomb:
+    `Own Goal Against` del equipo que lo mete y `Own Goal For` del rival."""
+    periodo, minuto, segundo = _tiempo(evento)
+    posiciones = evento.get("positions") or []
+    lugar = _punto(posiciones[0]) if posiciones and _en_campo(posiciones[0]) else (6.0, 40.0)
+    propio = int(evento["teamId"])
+    rival = next(id_ for id_ in equipos if id_ != propio)
+    comun = {"period": periodo, "minute": minuto, "second": segundo}
+    contra = {
+        **comun,
+        "type": {"id": TIPOS["Own Goal Against"], "name": "Own Goal Against"},
+        "team": {"id": propio, "name": equipos[propio]},
+        "location": [round(c, 2) for c in lugar],
+    }
+    if evento.get("playerId"):
+        contra["player"] = _jugador(evento["playerId"], nombres)
+    a_favor = {
+        **comun,
+        "type": {"id": TIPOS["Own Goal For"], "name": "Own Goal For"},
+        "team": {"id": rival, "name": equipos[rival]},
+        "location": [round(120 - lugar[0], 2), round(80 - lugar[1], 2)],
+    }
+    return [contra, a_favor]
+
+
+def _desplazar_ids(eventos, alineaciones):
+    """Suma `DESPLAZAMIENTO_IDS` a los ids de equipo y de jugador (ver la constante)."""
+
+    def mover(objeto):
+        if isinstance(objeto, dict) and isinstance(objeto.get("id"), int):
+            objeto["id"] += DESPLAZAMIENTO_IDS
+
+    for evento in eventos:
+        mover(evento.get("team"))
+        mover(evento.get("player"))
+        mover((evento.get("pass") or {}).get("recipient"))
+        mover((evento.get("substitution") or {}).get("replacement"))
+        for jugador in (evento.get("tactics") or {}).get("lineup") or []:
+            mover(jugador.get("player"))
+    for equipo in alineaciones:
+        equipo["team_id"] += DESPLAZAMIENTO_IDS
+        for jugador in equipo["lineup"]:
+            jugador["player_id"] += DESPLAZAMIENTO_IDS

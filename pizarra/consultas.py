@@ -671,7 +671,16 @@ class Consultas:
                 break
             for fila in self._filas(
                 select(tabla.c.jugador_id, func.max(tabla.c.dorsal).label("dorsal"))
-                .where(tabla.c.jugador_id.in_(ids), tabla.c.dorsal.is_not(None))
+                .where(
+                    tabla.c.jugador_id.in_(ids),
+                    tabla.c.dorsal.is_not(None),
+                    # Solo la Euro: un partido subido no cambia el dorsal del torneo.
+                    tabla.c.partido_id.in_(
+                        select(modelo.partido.c.id).where(
+                            modelo.partido.c.origen == modelo.ORIGEN_EURO
+                        )
+                    ),
+                )
                 .group_by(tabla.c.jugador_id)
             ):
                 dorsales[fila["jugador_id"]] = fila["dorsal"]
@@ -1106,8 +1115,9 @@ class Consultas:
     ):
         """xT de cada jugador en un partido, de más a menos.
 
-        La rejilla del xT se ajusta con los eventos de cada partido: solo se compara
-        dentro del mismo partido. Con `dorsales`, cada fila lleva además su `apodo` y
+        La rejilla del xT es la de `gold.xt_rejilla`, entrenada con Wyscout (ADR 0006), así
+        que se compara entre partidos; solo sin ella se ajusta con el propio partido. Con
+        `dorsales`, cada fila lleva además su `apodo` y
         su `dorsal` (`None` si no fue titular), de `gold.alineacion`: lo pide la app
         para el ranking; los agentes no, para que el Crítico no lo tome por una cifra.
         """

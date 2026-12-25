@@ -9,6 +9,8 @@ Una cifra está respaldada si algún valor de `datos`, redondeado a sus decimale
 la da (5,675 respalda 5,7 y 6). Las formaciones (`4-2-3-1`) se comparan enteras.
 «1.000» se lee como mil (o como decimal, si el valor de los datos los tiene), el
 descuento «90+3'» pide un `minuto` 93 y el año de «Euro 2024» no es una cifra.
+Una `fecha` o un `tramo` solo respaldan su texto entero («14 de julio de 2024»,
+«75-90+»), nunca sus números sueltos; la `fase` no respalda nada.
 
 No respaldan nada las listas de eventos incompletas (`fuente.truncado` o
 `fuente.recortado`): un recuento hecho sobre ellas sería falso aunque cada número esté
@@ -95,6 +97,9 @@ SELECCIONES = {
 }
 
 # Claves cuyo texto contiene cifras. El resto del texto de los datos no respalda nada.
+# `fecha` y `fase` no respaldan números sueltos: las 51 fechas del torneo cubrirían casi
+# cualquier cifra de 1 a 31, y la `fase` de un partido subido es texto libre. Un tramo
+# solo respalda su nombre entero escrito en el texto («45-60», «75-90+»).
 TEXTOS_CON_CIFRAS = {"tramo", "fecha", "fase"}
 
 # Claves cuyo valor no es de una selección, aunque esté en una fila suya.
@@ -104,14 +109,6 @@ DE_LAS_DOS = TEXTOS_CON_CIFRAS | {"periodo", "cambios_de_sistema_partido"}
 # red de pases) que respaldarían casi cualquier cifra inventada.
 COORDENADAS = {"x", "y", "fin_x", "fin_y", "fin_z"}
 
-# Tablas de Gold que resumen todo el partido, y el par de tablas de `resumen_partido`
-# (que sin filtro `periodo` también es de todo el partido).
-TABLAS_DE_TODO_EL_PARTIDO = {
-    "gold.metrica_partido",
-    "gold.xt_seleccion",
-    "gold.xt_jugador",
-}
-TABLAS_DEL_RESUMEN = "gold.evento, gold.cambio_tactico"
 # Claves que nunca se ven afectadas por el ámbito.
 CLAVES_SIN_AMBITO = {"minuto", "tramo"}
 
@@ -179,6 +176,7 @@ def verificar(texto, hechos, partido_id=None, selecciones=None, ambito=None):
     hechos = [h for h in hechos if not _eventos_incompletos(h)]
     nombres = _nombres_de_selecciones(hechos)
     numeros, formaciones = [], []  # de `Dato`
+    tramos, fechas = {}, {}  # nombre de tramo o fecha ISO -> fuente
     for hecho in hechos:
         fuente = hecho["fuente"]
         pedida = nombres.get(fuente["filtros"].get("seleccion_id"))
@@ -200,19 +198,25 @@ def verificar(texto, hechos, partido_id=None, selecciones=None, ambito=None):
                     numeros.append(Dato(decimal, fuente, seleccion, clave, en))
             elif clave in ("formacion_inicial", "formacion"):
                 formaciones.append(Dato(valor, fuente, seleccion, clave))
-            elif clave in TEXTOS_CON_CIFRAS:
-                numeros.extend(
-                    Dato(Decimal(n), fuente, None, clave, en)
-                    for n in re.findall(r"\d+", valor)
-                )
+            elif clave == "tramo" and isinstance(valor, str):
+                tramos.setdefault(valor, fuente)
+            elif clave == "fecha" and isinstance(valor, str):
+                fechas.setdefault(valor, fuente)
 
     torneos = [m.span() for m in TORNEO.finditer(texto)]
+    nombres_de_tramo = _tramos_en_el_texto(texto, tramos) + _fechas_en_el_texto(
+        texto, fechas
+    )
     marcadores = [m.span() for m in MARCADOR.finditer(texto)]
     sin_respaldo, respaldadas, fuera_de_ambito = [], [], []
     for encontrada in CIFRA.finditer(texto):
         if _dentro(encontrada, torneos):
             continue
         cifra = encontrada.group()
+        tramo = _dentro_de_tramo(encontrada, nombres_de_tramo)
+        if tramo is not None:
+            respaldadas.append({"cifra": cifra, "fuente": tramo})
+            continue
         if partido_id is not None and encontrada["numero"] == str(partido_id):
             continue
         de_las_dos = False
@@ -269,11 +273,11 @@ def _por_ambito(hecho, ambito):
 
 
 def _hecho_en_ambito(fuente, periodo):
+    """Lista blanca: solo un hecho consultado con ese `periodo` vale entero. El resto
+    (métricas, estadísticas de jugadores, xT…) es de todo el partido salvo que sus filas
+    digan de qué parte son (tramo, `periodo` o minuto)."""
     filtros = fuente.get("filtros") or {}
-    if filtros.get("periodo") is not None:
-        return filtros["periodo"] == periodo
-    tabla = fuente.get("tabla")
-    return not (tabla in TABLAS_DE_TODO_EL_PARTIDO or tabla == TABLAS_DEL_RESUMEN)
+    return filtros.get("periodo") == periodo
 
 
 def _fila_en_ambito(fila, base, periodo):
@@ -281,8 +285,13 @@ def _fila_en_ambito(fila, base, periodo):
         return base
     if isinstance(fila.get("tramo"), str):
         return _parte_del_tramo(fila["tramo"]) == periodo
-    if "indice" in fila and isinstance(fila.get("periodo"), int):
+    if isinstance(fila.get("periodo"), int) and not isinstance(fila.get("periodo"), bool):
         return fila["periodo"] == periodo
+    if "tipo" in fila and isinstance(fila.get("minuto"), int):
+        # Una alerta no trae la parte: antes del 45 es de la primera y del 50 al 89 de
+        # la segunda. El 45-49 (descuento o arranque) y desde el 90 no se saben.
+        minuto = fila["minuto"]
+        return (minuto < 45 and periodo == 1) or (50 <= minuto < 90 and periodo == 2)
     return base
 
 
@@ -395,6 +404,54 @@ def _valores(datos, nombres, seleccion, clave=None):
             yield from _valores(elemento, nombres, seleccion, clave)
     elif datos is not None and not isinstance(datos, bool):
         yield clave, datos, seleccion
+
+
+def _tramos_en_el_texto(texto, tramos):
+    """Pares (span, fuente) de cada nombre de tramo de los datos escrito entero."""
+    encontrados = []
+    for nombre, fuente in tramos.items():
+        partes = [re.escape(p) for p in re.split(GUION, nombre)]
+        patron = (
+            r"(?<![\d.,])" + rf"\s?{GUION}\s?".join(partes).replace(r"\+", rf"\+?{APOSTROFO}?")
+            + rf"{APOSTROFO}?(?![\d.,]\d)"
+        )
+        encontrados += [(m.span(), fuente) for m in re.finditer(patron, texto)]
+    return encontrados
+
+
+MESES = ("enero febrero marzo abril mayo junio julio agosto septiembre octubre "
+         "noviembre diciembre").split()
+
+
+def _fechas_en_el_texto(texto, fechas):
+    """Pares (span, fuente) de cada fecha de los datos escrita entera: «2024-07-14»,
+    «14 de julio (de 2024)» o «14/07(/2024)». Sus números sueltos no respaldan nada."""
+    encontrados = []
+    for valor, fuente in fechas.items():
+        partes = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", valor)
+        if partes is None:
+            continue
+        anio, mes, dia = partes.groups()
+        d, m = str(int(dia)), str(int(mes))
+        patrones = [
+            re.escape(valor),
+            rf"\b0?{d}\s+de\s+{MESES[int(mes) - 1]}(?:\s+(?:de|del)\s+{anio})?\b",
+            rf"\b0?{d}/0?{m}(?:/{anio})?\b",
+        ]
+        for patron in patrones:
+            encontrados += [
+                (x.span(), fuente) for x in re.finditer(patron, texto, re.IGNORECASE)
+            ]
+    return encontrados
+
+
+def _dentro_de_tramo(encontrada, nombres_de_tramo):
+    """La fuente del tramo en cuyo nombre está la cifra, o `None`."""
+    inicio, fin = encontrada.span()
+    for (desde, hasta), fuente in nombres_de_tramo:
+        if desde <= inicio and fin <= hasta:
+            return fuente
+    return None
 
 
 def _por_unidad(texto, encontrada, candidatos):

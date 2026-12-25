@@ -278,7 +278,8 @@ HERRAMIENTAS = [
         "xt_jugadores",
         "xT (amenaza esperada) de cada jugador en un partido, de más a menos: `jugador`, "
         "`seleccion`, `xt` (suma del valor que sus pases y conducciones añaden al "
-        "ataque) y `acciones`. Solo se compara dentro del mismo partido. Máximo "
+        "ataque) y `acciones`. La rejilla es la misma para todos los partidos (entrenada "
+        "con Wyscout), así que se puede comparar entre partidos. Máximo "
         f"{MAX_JUGADORES} filas; si `fuente.truncado`, faltan.",
         ["partido_id"],
         partido_id=_PARTIDO_ID,

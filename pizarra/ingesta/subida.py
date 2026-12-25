@@ -294,23 +294,10 @@ def _siguiente_id(conexion):
     return siguiente
 
 
-def _ids_ocupados(conexion, ids, partido_id):
-    """Ids de evento de `ids` que ya usa otro partido."""
-    tabla = modelo.evento.c
-    ocupados = set()
-    for inicio in range(0, len(ids), 500):
-        lote = ids[inicio : inicio + 500]
-        ocupados.update(
-            conexion.execute(
-                select(tabla.id).where(tabla.id.in_(lote), tabla.partido_id != partido_id)
-            ).scalars()
-        )
-    return ocupados
-
-
 def _renombrar_eventos(partido_id, eventos, alineacion, cambios):
-    """Ids de evento nuevos y deterministas (`evento.id` es único en toda Gold), para
-    cuando el partido subido es uno que ya está en Gold, por ejemplo uno de la Euro."""
+    """Ids de evento nuevos y deterministas (`evento.id` es único en toda Gold). Se
+    renombran siempre, para que un partido subido nunca ocupe los ids de uno de la Euro
+    que el DAG cargue después."""
     nuevo = {
         antiguo: str(uuid.uuid5(uuid.NAMESPACE_URL, f"pizarra/subido/{partido_id}/{antiguo}"))
         for antiguo in eventos["id"]
@@ -359,19 +346,25 @@ def _detectar_formato(eventos):
     return None
 
 
-def _tiene(evento, *ruta):
+def _valor(evento, *ruta):
+    """El valor en `ruta` («duel», «type», «name»), o `None` si falta o no es un dict:
+    un fichero mal formado no debe romper la comprobación."""
     dato = evento
     for clave in ruta:
         if not isinstance(dato, dict) or dato.get(clave) is None:
-            return False
+            return None
         dato = dato[clave]
-    return True
+    return dato
+
+
+def _tiene(evento, *ruta):
+    return _valor(evento, *ruta) is not None
 
 
 def _metricas_calculables(eventos):
     """`[{metrica, calculable, motivo}]` según los requisitos de `docs/formato-mi-partido.md`."""
     def nombre(evento):
-        return evento["type"]["name"]
+        return _valor(evento, "type", "name")
 
     pases = [e for e in eventos if nombre(e) == "Pass"]
     pases_pos = [e for e in pases if _tiene(e, "location")]
@@ -386,7 +379,7 @@ def _metricas_calculables(eventos):
         if _tiene(e, "location")
         and (
             nombre(e) in ("Interception", "Foul Committed", "Ball Recovery")
-            or (nombre(e) == "Duel" and (e.get("duel") or {}).get("type", {}).get("name") == "Tackle")
+            or (nombre(e) == "Duel" and _valor(e, "duel", "type", "name") == "Tackle")
         )
     ]
     recuperaciones = [e for e in eventos if nombre(e) == "Ball Recovery" and _tiene(e, "location")]
@@ -474,10 +467,11 @@ def ingerir_subido(engine, eventos_json, alineaciones_json, metadatos, base=None
     try:
         with modelo.preparar_engine(engine).begin() as conexion:
             partido_id = _siguiente_id(conexion)
-            if _ids_ocupados(conexion, list(eventos["id"]), partido_id):
-                eventos, alineacion, cambios = _renombrar_eventos(
-                    partido_id, eventos, alineacion, cambios
-                )
+            # Siempre: si se sube un partido de la Euro antes de que el DAG lo cargue, sus
+            # ids originales romperían luego la carga de la Euro (`evento.id` es único).
+            eventos, alineacion, cambios = _renombrar_eventos(
+                partido_id, eventos, alineacion, cambios
+            )
             partido = _partido_df(partido_id, equipos, eventos, metadatos)
             cargar_partido(
                 conexion, partido, eventos, alineacion, cambios, origen=modelo.ORIGEN_SUBIDO
@@ -517,6 +511,20 @@ def borrar_subido(engine, partido_id, base=None):
     Los de la Euro no se pueden borrar. Los equipos y jugadores se quedan: pueden ser
     de otros partidos. Con `base`, borra también el Silver que dejó la subida.
     """
+    try:
+        _borrar_de_gold(engine, partido_id)
+    except SQLAlchemyError as error:
+        registro.exception("No se pudo borrar el partido subido %s", partido_id)
+        raise ErrorSubida(
+            "No se ha podido borrar el partido: la base de datos no acepta escrituras "
+            "(revisa PIZARRA_DB_URL_ESCRITURA)."
+        ) from error
+    if base is not None:
+        for tipo in TABLAS_SILVER:
+            _ruta_silver(base, tipo, partido_id).unlink(missing_ok=True)
+
+
+def _borrar_de_gold(engine, partido_id):
     partido = modelo.partido.c
     with modelo.preparar_engine(engine).begin() as conexion:
         origen = conexion.execute(
@@ -540,6 +548,3 @@ def borrar_subido(engine, partido_id, base=None):
         ):
             conexion.execute(delete(tabla).where(tabla.c.partido_id == partido_id))
         conexion.execute(delete(modelo.partido).where(partido.id == partido_id))
-    if base is not None:
-        for tipo in TABLAS_SILVER:
-            _ruta_silver(base, tipo, partido_id).unlink(missing_ok=True)

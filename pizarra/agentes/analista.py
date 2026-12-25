@@ -46,7 +46,7 @@ from pizarra.metricas.xt import (
     xt_por_jugador,
     xt_por_zonas,
 )
-from pizarra.selecciones import FASES_ES
+from pizarra.selecciones import FASES_ES, nombre_es
 
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
 MAX_REESCRITURAS = 2
@@ -273,18 +273,27 @@ class Analista:
 
     def _otro_ambito(self, pregunta, partido_id):
         """De qué habla la pregunta si no es de este partido («la semifinal», «toda la
-        Euro»); `None` si es de este partido o no se puede saber."""
+        Euro», una selección que no juega este partido); `None` si es de este partido o
+        no se puede saber."""
         texto = _simplificar(pregunta)
         if re.search(r"\b(toda la euro|todo el torneo|en el torneo|en la euro entera)\b", texto):
             return "todo el torneo"
         pedida = next((fase for patron, fase in _FASES_PREGUNTA if re.search(patron, texto)), None)
-        if pedida is None:
+        nombradas = critico.selecciones_nombradas(pregunta)
+        if pedida is None and not nombradas:
             return None
         try:
-            actual = self._consultas.partido(partido_id)["datos"]["fase"]
+            datos = self._consultas.partido(partido_id)["datos"]
         except Exception:  # sin partido en Gold: que lo resuelva el modelo
             return None
-        return FASES_ES.get(pedida, pedida).lower() if pedida != actual else None
+        if pedida is not None and pedida != datos["fase"]:
+            return FASES_ES.get(pedida, pedida).lower()
+        # «¿Cuántos tiros hizo España contra Italia?» desde la final: Italia no juega
+        # este partido, así que la pregunta es de otro.
+        ajenas = sorted(nombradas - {datos["local"], datos["visitante"]})
+        if ajenas:
+            return "un partido de " + " y ".join(nombre_es(n) for n in ajenas)
+        return None
 
     def _analizar(self, peticion, hechos, partido_id=None, ambito=None):
         inicio = self._reloj()

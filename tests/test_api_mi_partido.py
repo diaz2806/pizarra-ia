@@ -178,3 +178,16 @@ def test_comprobar_wyscout_sin_el_fichero_de_jugadores_dice_cual_falta(cliente):
     respuesta = _comprobar(cliente, _ficheros(jugadores=None))
     assert respuesta.status_code == 422
     assert "jugadores" in respuesta.json()["detail"]
+
+
+def test_comprobar_un_duelo_mal_formado_no_da_un_500(cliente):
+    # Revisión del 25/12: `duel.type: null` rompía con un AttributeError.
+    eventos = json.loads((FIXTURES / "eventos_3943043.json").read_text(encoding="utf-8"))
+    duelo = next(e for e in eventos if e["type"]["name"] == "Duel")
+    duelo["duel"] = {"type": None}
+    ficheros = {
+        "eventos": ("e.json", json.dumps(eventos).encode()),
+        "alineaciones": ("a.json", (FIXTURES / "alineaciones_3943043.json").read_bytes()),
+    }
+
+    assert _comprobar(cliente, ficheros).status_code == 200

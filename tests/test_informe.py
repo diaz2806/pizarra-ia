@@ -158,7 +158,7 @@ def test_partido_que_no_esta_en_gold(consultas):
 
 
 def test_datos_informe_por_secciones(consultas):
-    alertas = [Alerta(46, 0, "gol", "Spain", "Gol de Spain", {"jugador": "Nico Williams"})]
+    alertas = [Alerta(46, 0, "gol", "Spain", "Gol de Spain", {"jugador": "Nico Williams"}, 2)]
 
     datos = datos_informe(FINAL, consultas, alertas, "# Texto\n")
 
@@ -173,6 +173,7 @@ def test_datos_informe_por_secciones(consultas):
             "seleccion": "Spain",
             "descripcion": "Gol de Spain",
             "datos": {"jugador": "Nico Williams"},
+            "periodo": 2,
         }
     ]
     assert datos["texto"]["datos"] == "# Texto\n"

@@ -397,8 +397,9 @@ def crear_app(
         try:
             subida.borrar_subido(motor_escritura(), partido_id, base=carpeta_datos())
         except subida.ErrorSubida as error:
-            existe = "No existe" in str(error)
-            raise HTTPException(404 if existe else 403, str(error)) from None
+            texto = str(error)
+            codigo = 404 if "No existe" in texto else 503 if "escrituras" in texto else 403
+            raise HTTPException(codigo, texto) from None
         alertas_de.cache_clear()
         guardadas.olvidar(partido_id)
         explicadas.olvidar(partido_id)
