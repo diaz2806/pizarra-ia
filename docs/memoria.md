@@ -18,7 +18,7 @@ Resumen; los cuatro diagramas (datos, agentes, una pregunta de punta a punta y d
 2. **Pipeline Medallón con Airflow** (`dags/pizarra_ingesta.py`): Bronze (JSON crudo) → Silver (aplanado y validado con Pandera) → Gold (esquema `gold` de PostgreSQL con pgvector).
 3. **Métricas en Python puro** (`pizarra/metricas/`), cada una con su test y su docstring (el glosario del Analista): formaciones, dominio por tramos con field tilt, presión (PPDA y altura de recuperación), red de pases, **xT** y **estilos de juego**.
 4. **Catálogo único de 17 herramientas de solo lectura** (`pizarra/herramientas.py`), que sirve al Analista y al servidor MCP `pizarra-mcp`: ambos ven las mismas cifras. Incluye `ranking_torneo` y `buscar_en_informes` (RAG).
-5. **Tres agentes.** El **Observador** emite alertas por reglas, sin LLM (ocho tipos, el último `amenaza_sostenida`). El **Analista** es un LLM con las herramientas (Ollama con `qwen3:4b-instruct-2507-q4_K_M`; `anthropic` como alternativa); una pregunta sobre otra fase del torneo se enruta en código como pregunta del torneo. El **Crítico** comprueba cada cifra contra los datos consultados, sin LLM, y desde el ADR 0011 también su **ámbito** (primera o segunda parte).
+5. **Tres agentes.** El **Observador** emite alertas por reglas, sin LLM (ocho tipos, el último `amenaza_sostenida`). El **Analista** es un LLM con las herramientas (Ollama con `qwen3:4b-instruct-2507-q4_K_M`; `anthropic` como alternativa); una pregunta sobre otra fase del torneo se enruta en código como pregunta del torneo. El **Crítico** comprueba cada cifra contra los datos consultados, sin LLM, desde el ADR 0011 también su **ámbito** (primera o segunda parte) y desde el ADR 0012 su **unidad** cuando el texto la escribe («15 goles»).
 6. **RAG.** `gold.fragmento` guarda fichas de partido e informes verificados con su embedding (ADR 0007); el Analista lo consulta con `buscar_en_informes`.
 7. **Analista proactivo.** Al reproducir un partido, el Observador avisa y el Analista explica cada alerta (`Analista.explicar`) con sus cifras como hechos.
 8. **API FastAPI** con replay por SSE, informes de partido, selección y rival, preguntas con fuentes y «Mi partido». **App React + Vite + TypeScript** con pizarra 2D, vestuario de alertas, mapa de tiros, página de jugador y pantallas de selección.
@@ -61,6 +61,7 @@ Detalle completo en [`docs/evaluacion-diciembre.md`](evaluacion-diciembre.md) (2
 - **ADR 0009 (aceptado).** Demo estática.
 - **ADR 0010 (propuesto).** Partidos subidos («Mi partido»).
 - **ADR 0011 (propuesto, 24/12/2026).** Ámbito de las cifras en el Crítico.
+- **ADR 0012 (propuesto, 25/12/2026).** Unidad de las cifras en el Crítico.
 - **Seguridad.** El texto que viene de los datos es contenido, nunca instrucciones. Un usuario de solo lectura accede a Gold.
 - **Proceso.** Cada tarea sale de `pre-deploy` y vuelve a ella con su PR; `main` solo recibe lo que Alberto ha probado.
 
