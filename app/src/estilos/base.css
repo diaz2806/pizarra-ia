@@ -115,6 +115,12 @@ h2 > .sub {
   cursor: not-allowed;
 }
 
+/* Mientras una página enseña su esqueleto, su `main` ocupa la pantalla: así el pie no sube
+   y baja al llegar los datos (CLS, T2301). */
+main:has(> [data-forma]) {
+  min-height: 100svh;
+}
+
 .pie {
   margin-top: 28px;
   color: var(--cal-tenue);
