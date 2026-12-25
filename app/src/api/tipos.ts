@@ -26,6 +26,12 @@ export interface Partido {
   visitante: string
   /** `euro2024` o `subido` (ADR 0010). */
   origen?: 'euro2024' | 'subido'
+  /**
+   * Goles de la tanda de penaltis (`GET /api/partidos/{id}`); `null` si no hubo tanda y
+   * ausentes en el listado. No suman a `goles_local` ni a `goles_visitante`.
+   */
+  penaltis_local?: number | null
+  penaltis_visitante?: number | null
 }
 
 /** De dónde vienen los ficheros de «Mi partido». */

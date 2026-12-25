@@ -226,13 +226,33 @@ class Consultas:
         )
 
     def partido(self, partido_id):
-        """Fecha, fase, selecciones y marcador de un partido."""
+        """Fecha, fase, selecciones y marcador de un partido.
+
+        `penaltis_local` y `penaltis_visitante`: goles de la tanda de penaltis
+        (`periodo` 5, tiros con resultado `Goal`), contados aparte. Son nulos si no hubo
+        tanda. No suman a `goles_local` ni `goles_visitante`.
+        """
         self._comprobar_partido(partido_id)
         [fila] = self._filas(
             _consulta_partidos().where(modelo.partido.c.id == partido_id)
         )
         fila["fecha"] = fila["fecha"].isoformat()
-        return _respuesta(fila, modelo.partido, id=partido_id)
+        evento = modelo.evento.c
+        lanzamientos = self._filas(
+            select(evento.seleccion_id, evento.resultado).where(
+                evento.partido_id == partido_id,
+                evento.periodo == TANDA_DE_PENALTIS,
+                evento.tipo == "Shot",
+            )
+        )
+        goles = [f["seleccion_id"] for f in lanzamientos if f["resultado"] == "Goal"]
+        fila["penaltis_local"] = (
+            goles.count(fila["local_id"]) if lanzamientos else None
+        )
+        fila["penaltis_visitante"] = (
+            goles.count(fila["visitante_id"]) if lanzamientos else None
+        )
+        return _respuesta(fila, modelo.partido, modelo.evento, id=partido_id)
 
     def _metricas(self, tabla, partido_id, seleccion):
         self._comprobar_partido(partido_id)

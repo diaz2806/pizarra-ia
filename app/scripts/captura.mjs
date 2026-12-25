@@ -32,6 +32,8 @@ const RUTAS = {
   'informe-subido': '/partido/2000000002/informe',
   // T1402: un partido de Wyscout, sin xG: las tarjetas de xG dicen que falta, no ponen 0.
   'mi-partido-wyscout-sin-xg': '/partido/2000000003',
+  // T2601: un partido decidido en los penaltis: «(4–5 pen.)» bajo el resultado.
+  'partido-tanda': '/partido/2000000004',
   // T2303: una ruta desconocida (captura `no-encontrada`); `sin-conexion` va en `sinConexion()`.
   'no-encontrada': '/jugada/que-no-existe',
 }
@@ -1438,6 +1440,12 @@ try {
         for (const sigla of ['DA', 'RM']) {
           if ((await pagina.getByText(sigla, { exact: true }).count()) < 1) fallos.push(`${donde}: falta la sigla ${sigla}`)
         }
+      }
+      if (nombre === 'partido-tanda') {
+        const donde = `partido-tanda ${pantalla}`
+        await pagina.getByText('(4–5 pen.)').first().waitFor({ timeout: 5000 })
+        const lector = await pagina.locator('h1.solo-lectores').first().textContent()
+        if (!lector?.includes('Pasa Inglaterra en los penaltis, 4 a 5')) fallos.push(`${donde}: falta el texto para lectores de pantalla («${lector}»)`)
       }
       if (nombre === 'mi-partido-wyscout-sin-xg') {
         const donde = `${nombre} ${pantalla}`

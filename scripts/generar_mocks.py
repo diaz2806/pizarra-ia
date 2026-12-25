@@ -132,6 +132,34 @@ def subido_con_clubes(partidos):
     return {"datos": subido, "fuente": {"tabla": "gold.partido", "filtros": {"id": ID_SUBIDO_CLUB}}}
 
 
+ID_CON_TANDA = ID_SUBIDO + 3
+
+
+def partido_con_tanda(partidos):
+    """Un partido de ejemplo que se decide en los penaltis (T2601): la final, con otro id.
+
+    La fixture no trae ningún partido con tanda, así que se parte de la final con 1–1 en el
+    juego y una tanda de 4–5, la forma de `Consultas.partido` con penaltis. Se abre por su id
+    y enseña las pantallas de la final.
+    """
+    [final] = [fila for fila in partidos["datos"] if fila["id"] == FINAL]
+    return {
+        "datos": {
+            **final,
+            "id": ID_CON_TANDA,
+            "fase": "Quarter-finals",
+            "goles_local": 1,
+            "goles_visitante": 1,
+            "penaltis_local": 4,
+            "penaltis_visitante": 5,
+        },
+        "fuente": {
+            "tabla": "gold.partido, gold.evento",
+            "filtros": {"id": ID_CON_TANDA},
+        },
+    }
+
+
 ID_SUBIDO_WYSCOUT = ID_SUBIDO + 2
 
 
@@ -286,6 +314,7 @@ def main():
         guardar("partidos.json", partidos)
         guardar("subidos.json", lista_subidos(partidos))
         guardar("subido-clubes.json", subido_con_clubes(partidos))
+        guardar("partido-tanda.json", partido_con_tanda(partidos))
         metricas_final = {
             "partido": consultas.metricas_partido(FINAL),
             "tramos": consultas.metricas_tramos(FINAL),
