@@ -824,3 +824,23 @@ def test_una_cifra_de_todo_el_partido_se_reescribe_con_resumen_por_parte(consult
     assert "`resumen_partido` con `periodo` 2" in reescritura
     assert respuesta.verificada
     assert any(f.get("filtros", {}).get("periodo") == 2 for f in respuesta.fuentes)
+
+
+def test_una_pregunta_que_nombra_una_seleccion_ajena_al_partido_va_como_del_torneo(consultas):
+    # Revisión del 25/12: «contra Italia» desde la final se contestaba con la final.
+    llm = LLMFalso(["No lo encuentro."] * 4)
+
+    Analista(llm, consultas).responder("¿Cuántos tiros hizo España contra Italia?", FINAL)
+
+    primero = llm.peticiones[0]["mensajes"][0]["texto"]
+    assert primero.startswith("Pregunta sobre todo el torneo")
+    assert "un partido de Italia" in primero
+
+
+def test_una_pregunta_con_las_dos_selecciones_del_partido_sigue_siendo_del_partido(consultas):
+    llm = LLMFalso(["No lo encuentro."] * 4)
+
+    Analista(llm, consultas).responder("¿Quién tiró más, España o Inglaterra?", FINAL)
+
+    primero = llm.peticiones[0]["mensajes"][0]["texto"]
+    assert primero.startswith(f"Pregunta sobre el partido con partido_id {FINAL}")

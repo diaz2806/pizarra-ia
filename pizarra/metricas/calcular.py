@@ -13,7 +13,7 @@ from sqlalchemy import select
 from pizarra.gold import metricas as tablas
 from pizarra.gold import modelo
 from pizarra.ingesta.gold import _filas, _insertar, transaccion
-from pizarra.metricas.dominio import dominio_por_tramos
+from pizarra.metricas.dominio import TRAMOS, dominio_por_tramos
 from pizarra.metricas.estilos import RASGOS, agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
@@ -170,7 +170,12 @@ def rasgos_del_torneo(engine):
                 tramo.seleccion_id,
                 tramo.field_tilt,
                 tramo.pases_completados,
-            ).where(tramo.partido_id.in_(de_la_euro))
+            ).where(
+                tramo.partido_id.in_(de_la_euro),
+                # Solo los 90 minutos: la prórroga sumaría pases y haría parecer que
+                # «circula mucho el balón» quien jugó 120.
+                tramo.tramo.in_([t for periodo in (1, 2) for t, _ in TRAMOS[periodo]]),
+            )
         ).fetchall()
     nombres = pd.DataFrame(nombres, columns=["seleccion_id", "seleccion"])
     por_partido = pd.DataFrame(

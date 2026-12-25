@@ -558,3 +558,49 @@ def test_una_cifra_sin_unidad_sigue_igual_que_antes():
     veredicto = verificar("España acabó con 0 expulsados.", [_ranking_espana()])
 
     assert veredicto.ok
+
+
+# Revisión del 25/12: fecha, fase y tramo
+def _partido_final():
+    return {
+        "datos": {"id": 3943043, "fecha": "2024-07-14", "fase": "Final", "local": "Spain",
+                  "visitante": "England", "goles_local": 2, "goles_visitante": 1},
+        "fuente": {"tabla": "gold.partido", "filtros": {"id": 3943043}},
+    }
+
+
+@pytest.mark.parametrize(
+    "texto", ["Rodri hizo 14 recuperaciones en la final.", "Hubo 2024 presiones."]
+)
+def test_los_digitos_de_la_fecha_no_respaldan_cifras(texto):
+    assert not verificar(texto, [_partido_final()], partido_id=3943043).ok
+
+
+def test_la_fase_libre_de_un_partido_subido_no_respalda_cifras():
+    subido = _partido_final()
+    subido["datos"] = {**subido["datos"], "fase": "Amistoso jornada 88"}
+
+    assert not verificar("España tuvo 88 posesiones.", [subido]).ok
+
+
+def test_un_tramo_solo_respalda_su_nombre_entero():
+    tramos = hecho([{"tramo": "75-90+", "seleccion": "Spain", "tiros": 2}],
+                   tabla="gold.metrica_tramo")
+
+    assert verificar("En el 75-90+ España tiró 2 veces.", [tramos]).ok
+    assert not verificar("España hizo 90 centros.", [tramos]).ok
+
+
+def test_las_estadisticas_de_todo_el_partido_no_valen_para_una_parte():
+    # Revisión del 25/12: los 84 pases de todo el partido pasaban como de la segunda parte.
+    jugadores = hecho(
+        [{"jugador": "Robin Le Normand", "seleccion": "Spain", "pases": 84}],
+        tabla="gold.evento, gold.jugador",
+    )
+
+    veredicto = verificar(
+        "En la segunda parte, Le Normand dio 84 pases.", [jugadores], ambito={"periodo": 2}
+    )
+
+    assert not veredicto.ok
+    assert veredicto.cifras_fuera_de_ambito == ["84"]

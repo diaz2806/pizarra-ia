@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, func, select
 
 from pizarra.gold import metricas, modelo
 from pizarra.ingesta import silver, subida
-from pizarra.ingesta.adaptadores.wyscout import adaptar_partido
+from pizarra.ingesta.adaptadores.wyscout import DESPLAZAMIENTO_IDS as D, adaptar_partido
 
 CARPETA = Path(__file__).parent / "fixtures" / "wyscout_partido"
 
@@ -45,7 +45,8 @@ def test_el_pase_impreciso_sale_incompleto_y_el_preciso_no(por_id):
 
 def test_el_receptor_es_el_jugador_del_siguiente_evento_del_equipo(por_id):
     def receptor(id_):
-        return por_id[id_]["pass"].get("recipient", {}).get("id")
+        id_jugador = por_id[id_]["pass"].get("recipient", {}).get("id")
+        return id_jugador - D if id_jugador is not None else None
 
     assert receptor("wyscout-9001") == 109
     assert receptor("wyscout-9004") == 111  # a los 3 s, el tiro
@@ -122,12 +123,12 @@ def test_titulares_formacion_y_cambios(adaptado):
     assert [e["team"]["name"] for e in onces] == ["Alfa", "Beta"]  # el local primero
     assert [e["tactics"]["formation"] for e in onces] == [442, 433]
     assert all(len(e["tactics"]["lineup"]) == 11 for e in onces)
-    assert onces[0]["tactics"]["lineup"][0]["player"] == {"id": 101, "name": "Aitor Portero"}
+    assert onces[0]["tactics"]["lineup"][0]["player"] == {"id": D + 101, "name": "Aitor Portero"}
 
     cambios = [e for e in eventos if e["type"]["name"] == "Substitution"]
     assert [(c["team"]["name"], c["player"]["id"], c["substitution"]["replacement"]["id"]) for c in cambios] == [
-        ("Alfa", 111, 112),
-        ("Beta", 210, 212),
+        ("Alfa", D + 111, D + 112),
+        ("Beta", D + 210, D + 212),
     ]
     assert [(c["period"], c["minute"]) for c in cambios] == [(2, 60), (2, 70)]
     assert [a["team_name"] for a in alineaciones] == ["Alfa", "Beta"]
@@ -215,3 +216,27 @@ def test_de_punta_a_punta_pasa_por_ingerir_subido_y_salen_metricas(adaptado):
     assert all(fila.altura_recuperacion is None for fila in por_equipo.values())  # sin Ball Recovery
     assert tramos > 0 and aristas > 0
     assert tiros == 5 and con_xg == 0  # el pipeline tolera los tiros sin xG
+
+
+def test_los_ids_de_wyscout_van_a_un_rango_propio(adaptado):
+    eventos, alineaciones, _ = adaptado
+
+    equipos = {e["team"]["id"] for e in eventos}
+    assert equipos and all(id_ > D for id_ in equipos)
+    assert all(a["team_id"] > D for a in alineaciones)
+    assert all(j["player_id"] > D for a in alineaciones for j in a["lineup"])
+
+
+def test_un_gol_en_propia_puerta_cuenta_para_el_rival():
+    eventos_wy = _leer("eventos.json")
+    propia = {**eventos_wy[0], "id": 99999, "eventName": "Others on the ball",
+              "subEventName": "Touch", "tags": [{"id": 102}]}
+    eventos, _, _ = adaptar_partido(
+        [*eventos_wy, propia], _leer("partido.json"), _leer("jugadores.json")
+    )
+
+    contra = [e for e in eventos if e["type"]["name"] == "Own Goal Against"]
+    a_favor = [e for e in eventos if e["type"]["name"] == "Own Goal For"]
+    assert len(contra) == len(a_favor) == 1
+    assert contra[0]["team"]["id"] != a_favor[0]["team"]["id"]
+    assert contra[0]["team"]["id"] == propia["teamId"] + D

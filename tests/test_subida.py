@@ -105,9 +105,17 @@ def test_las_alertas_del_observador_salen_iguales(vacia, base, tmp_path):
         eventos = pipeline.leer_eventos_silver(carpeta, partido_id)
         return list(api._alertas(eventos.assign(resultado=resultado_eventos(eventos))))
 
+    def sin_ids_de_evento(lista):
+        # Los eventos de un partido subido se renombran siempre (ids propios).
+        return [
+            (a.minuto, a.segundo, a.tipo, a.seleccion, a.descripcion,
+             {k: v for k, v in a.datos.items() if k not in ("evento_id", "evento_ids")})
+            for a in lista
+        ]
+
     originales = alertas(base, FINAL)
     assert originales
-    assert alertas(tmp_path, nuevo) == originales
+    assert sin_ids_de_evento(alertas(tmp_path, nuevo)) == sin_ids_de_evento(originales)
 
 
 def test_el_marcador_sale_de_los_eventos(vacia):
@@ -350,3 +358,18 @@ def test_crear_tablas_anade_origen_a_una_base_antigua():
 
     with engine.connect() as conexion:
         assert conexion.execute(text("SELECT origen FROM partido")).scalars().all() == ["euro2024"]
+
+
+def test_un_partido_subido_nunca_ocupa_los_ids_de_evento_originales(vacia, base, tmp_path):
+    # Revisión del 25/12: subir la final antes de que el DAG la cargue rompía luego la
+    # carga de la Euro (UNIQUE en evento.id).
+    nuevo = subir(vacia, base=tmp_path)
+    originales = set(pipeline.leer_eventos_silver(base, FINAL)["id"])
+    with modelo.preparar_engine(vacia).connect() as conexion:
+        subidos = set(
+            conexion.execute(
+                select(modelo.evento.c.id).where(modelo.evento.c.partido_id == nuevo)
+            ).scalars()
+        )
+
+    assert subidos and not subidos & originales

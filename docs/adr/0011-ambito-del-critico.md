@@ -11,16 +11,15 @@ El Crítico comprueba que cada cifra del texto **existe** en lo consultado, no q
 Con ámbito, una cifra solo cuenta como respaldada por:
 - una consulta cuyo filtro `periodo` sea el mismo (por ejemplo `resumen_partido(periodo=2)`);
 - `metricas_tramos`, en los tramos de esa parte: primera parte, los que acaban en 45 o antes (`0-15`, `15-30`, `30-45+`); segunda, los que empiezan en 45 y antes del 90 (`45-60`, `60-75`, `75-90+`). Un tramo que cruce el descanso, o de la prórroga, no respalda ninguna de las dos;
-- un evento de esa parte (su `periodo`).
+- una fila que diga su parte: un evento o un tiro con su `periodo`, o una alerta con minuto anterior al 45 (primera) o del 50 al 89 (segunda).
 
-Las fuentes de todo el partido (`metricas_partido`, `xt_selecciones`, `xt_jugadores` y `resumen_partido` sin periodo) no respaldan cifras de una parte. Si una cifra solo está ahí, va al campo nuevo `Veredicto.cifras_fuera_de_ambito` y `ok` es `False`. Una cifra que no está en ninguna parte sigue yendo a `cifras_sin_respaldo`.
+Todo lo demás se trata como de todo el partido y no respalda cifras de una parte: `metricas_partido`, `resumen_partido` sin periodo, el xT, las estadísticas de jugadores… Es una **lista blanca** (revisión del 25/12): antes era una lista de tablas prohibidas y `estadisticas_jugadores` (84 pases de todo el partido) pasaba como dato de la segunda parte. Si una cifra solo está ahí, va al campo nuevo `Veredicto.cifras_fuera_de_ambito` y `ok` es `False`. Una cifra que no está en ninguna parte sigue yendo a `cifras_sin_respaldo`.
 
 Es **conservador**: ante la duda, no respalda. Los minutos («46'», «90+3'») y los nombres de tramo («45-60») no se ven afectados.
 
 ## Lo que no cubre
 - El **razonamiento**. Por ejemplo, «no reajustó… y cambió»: cada cifra puede estar respaldada y la frase seguir siendo falsa.
 - Otros ámbitos (una selección, un jugador, un tramo concreto, la prórroga): solo partes del partido.
-- Otras fuentes de todo el partido que no estén en la lista (como `xt_zonas`), que no se tratan como fuera de ámbito.
 - Saber **cuándo** hay ámbito: quien llama a `verificar` decide a partir de la pregunta.
 
 ## Consecuencias

@@ -67,8 +67,9 @@ def _conteos(eventos):
     destino = _zona(mov["fin_x"], mov["fin_y"])
     ok = mov["completado"].to_numpy()
 
-    tiros = eventos.reindex(columns=["tipo", "x", "y", "shot_outcome"])
-    tiros = tiros[(tiros["tipo"] == "Shot")].dropna(subset=["x", "y"])
+    tiros = eventos.reindex(columns=["tipo", "x", "y", "shot_outcome", "period"])
+    # La tanda de penaltis (periodo 5) no es juego: inflaría el xT del punto de penalti.
+    tiros = tiros[(tiros["tipo"] == "Shot") & (tiros["period"] != 5)].dropna(subset=["x", "y"])
     zona_tiro = _zona(tiros["x"], tiros["y"])
     es_gol = (tiros["shot_outcome"] == "Goal").to_numpy()
 
