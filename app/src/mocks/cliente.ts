@@ -21,6 +21,7 @@ import type {
 } from '../api/tipos'
 import { NoEncontrado, SinConexion } from '../api/errores'
 import comprobarJson from './datos/comprobar.json'
+import partidoTandaJson from './datos/partido-tanda.json'
 import partidosJson from './datos/partidos.json'
 import seleccionesJson from './datos/selecciones.json'
 import subidoClubesJson from './datos/subido-clubes.json'
@@ -444,4 +445,27 @@ function conWyscout(base: ClienteApi): ClienteApi {
   return envuelto as unknown as ClienteApi
 }
 
-export const clienteMock: ClienteApi = conWyscout(conClubes(clienteBase))
+/**
+ * Un partido que se decide en los penaltis (T2601): la fixture no trae ninguno, así que
+ * `partido-tanda.json` es la final con 1–1 y una tanda de 4–5. Se abre por su id y enseña el
+ * resto de pantallas de la final.
+ */
+const ID_CON_TANDA = 2_000_000_004
+const conTandaJson = partidoTandaJson as unknown as Consulta<Partido>
+
+function conTanda(base: ClienteApi): ClienteApi {
+  const envuelto: Record<string, Llamable> = {}
+  for (const [nombre, metodo] of Object.entries(base) as [string, Llamable][]) {
+    envuelto[nombre] = (...args) => {
+      if (args[0] !== ID_CON_TANDA) return metodo(...args)
+      if (nombre === 'partido') return Promise.resolve(conTandaJson)
+      const resultado = metodo(FINAL, ...args.slice(1))
+      return resultado instanceof Promise
+        ? resultado.then((r) => conPartidoId(r, ID_CON_TANDA))
+        : resultado
+    }
+  }
+  return envuelto as unknown as ClienteApi
+}
+
+export const clienteMock: ClienteApi = conTanda(conWyscout(conClubes(clienteBase)))
