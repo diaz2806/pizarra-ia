@@ -1,6 +1,6 @@
 # ADR 0002: Modelo de la capa Gold
 
-Estado: Propuesto (2026-12-10)
+Estado: Aceptado (2026-12-25; propuesto el 2026-12-10).
 
 ## Contexto
 Gold es la única fuente de las cifras que muestra el sistema: la leen el servidor MCP (con un

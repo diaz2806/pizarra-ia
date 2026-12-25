@@ -1,6 +1,6 @@
 # ADR 0006: Rejilla de xT entrenada con Wyscout 2017/18
 
-Estado: Propuesto (2026-12-15).
+Estado: Aceptado (2026-12-25; propuesto el 2026-12-15).
 
 ## Contexto
 El xT (`pizarra/metricas/xt.py`) valora cada zona del campo con la probabilidad de acabar en gol

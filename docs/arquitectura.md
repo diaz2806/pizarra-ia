@@ -9,10 +9,10 @@ Estado de lo que se cuenta (comprobado en `pre-deploy` el 24/12/2026):
 | Pieza | Estado |
 | --- | --- |
 | Pipeline Bronze → Silver → Gold, métricas, xT con Wyscout, RAG | Hecho |
-| Subir un partido en formato StatsBomb («Mi partido») | Hecho (ADR 0010, estado «Propuesto») |
+| Subir un partido en formato StatsBomb («Mi partido») | Hecho (ADR 0010) |
 | Adaptador de Wyscout a eventos de StatsBomb (`pizarra/ingesta/adaptadores/wyscout.py`) | Hecho, pero **«Mi partido» todavía no lo acepta**: la ruta `POST /api/mi-partido` solo recibe el formato de StatsBomb. Aceptar Wyscout está **previsto** (T1402) |
-| Ámbito (`periodo`) en el Crítico | Hecho: `verificar(..., ambito=)` y el Analista lo calcula y lo pasa (ADR 0011, estado «Propuesto») |
-| Unidad de la cifra en el Crítico | Hecho: «0 goles» solo se respalda con un dato de goles (ADR 0012, estado «Propuesto») |
+| Ámbito (`periodo`) en el Crítico | Hecho: `verificar(..., ambito=)` y el Analista lo calcula y lo pasa (ADR 0011) |
+| Unidad de la cifra en el Crítico | Hecho: «0 goles» solo se respalda con un dato de goles (ADR 0012) |
 | Demo estática en GitHub Pages | Hecho en el repo (exportador, `scripts/publicar_demo.ps1`); Pages se activa a mano |
 
 ---
@@ -80,7 +80,7 @@ Notas:
 
 ## 2. Agentes
 
-**ADR:** [0003](adr/0003-reglas-del-observador.md) y [0008](adr/0008-amenaza-sostenida-xt.md) (Observador), [0004](adr/0004-llm-local-con-ollama.md) (Analista y LLM), [0011](adr/0011-ambito-del-critico.md) (ámbito del Crítico), [0012](adr/0012-unidad-de-las-cifras-en-el-critico.md) (unidad de las cifras).
+**ADR:** [0003](adr/0003-reglas-del-observador.md) y [0008](adr/0008-amenaza-sostenida-xt.md) (Observador), [0004](adr/0004-llm-local-con-ollama.md) (Analista y LLM), [0011](adr/0011-ambito-del-critico.md) (ámbito del Crítico), [0012](adr/0012-unidad-de-las-cifras-en-el-critico.md) (unidad de las cifras), [0013](adr/0013-tiempo-de-espera-del-llm.md) (tiempo de espera del LLM).
 **Ficheros clave:** `pizarra/agentes/observador.py`, `pizarra/agentes/analista.py`, `pizarra/agentes/critico.py`, `pizarra/agentes/llm.py`, `pizarra/herramientas.py`, `pizarra/consultas.py`, `pizarra/mcp/servidor.py`, `pizarra/api/proactivo.py`.
 
 - **Observador (reglas, sin LLM):** sigue el partido evento a evento y emite `Alerta` con las cifras que la justifican. Ocho tipos: `gol` (también goles en propia puerta), `penalti`, `ocasion` (xG ≥ 0,3), `expulsion`, `cambio_sistema`, `racha_tiros`, `cambio_dominio` (field tilt) y `amenaza_sostenida` (xT).

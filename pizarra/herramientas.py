@@ -112,8 +112,9 @@ HERRAMIENTAS = [
         "`tiros_a_puerta` (gol o parada), `xg` (goles esperados), `pases`, "
         "`pases_completados`, `corners`, `faltas_cometidas`, `tarjetas_amarillas` y "
         "`tarjetas_rojas` (una doble amarilla cuenta en las dos), `fueras_de_juego`, "
-        "`sustituciones` y `cambios_de_sistema` (`cambios_de_sistema_partido` suma las "
-        "dos selecciones). Sin `periodo`, todo el partido menos la tanda de penaltis.",
+        "`sustituciones`, `cambios_de_sistema` (cambios tácticos que cambian el dibujo; "
+        "`cambios_de_sistema_partido` suma las dos selecciones) y `cambios_tacticos` "
+        "(todos, también los que solo mueven posiciones). Sin `periodo`, todo el partido menos la tanda de penaltis.",
         ["partido_id"],
         partido_id=_PARTIDO_ID,
         seleccion=_SELECCION,
