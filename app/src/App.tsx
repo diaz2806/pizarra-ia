@@ -97,8 +97,15 @@ export default function App() {
       {modoDemo && <FranjaDemo />}
       <Cabecera />
       <ProveedorFuentes>
-        {/* TODO(T904): sustituir este «Cargando» por un esqueleto con la forma de la página. */}
-        <Suspense fallback={<Hueco texto="Cargando…" />}>
+        {/* Mientras llega el trozo de la página: un esqueleto dentro de un `main`, que por
+            `main:has(> [data-forma])` (base.css) ocupa la pantalla y así el pie no salta. */}
+        <Suspense
+          fallback={
+            <main>
+              <Hueco forma="filas" texto="Cargando…" />
+            </main>
+          }
+        >
         <Routes location={ubicacion}>
           <Route path="/" element={<Inicio />} />
           <Route path="/partido/:id" element={<Partido />} />

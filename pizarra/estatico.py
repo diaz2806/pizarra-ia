@@ -24,6 +24,10 @@ Formato de lo exportado (lo lee el cliente estático de la app):
 Los endpoints POST de «Mi partido» (`/api/mi-partido` y `/api/mi-partido/comprobar`) no se
 exportan: el estático no procesa ficheros. Su cliente lo dice con un aviso (`AVISO_SIN_SUBIDA`).
 
+`/api/salud` tampoco se exporta (decisión de T261225-sdah): informa de si la base está al día,
+y una demo sin servidor ni base no tiene nada que vigilar; un `{"estado": "ok"}` guardado sería
+una afirmación falsa sobre un servicio que no existe. La app no la consulta.
+
 El exportador nunca llama al modelo: un informe que no esté ya generado en ``informes/``
 se omite y queda anotado en el manifiesto.
 """

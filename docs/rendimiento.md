@@ -12,6 +12,18 @@ Umbrales: LCP ≤ 2.5 s y CLS ≤ 0.1.
 | Partido | `/partido/3943043` | 1160 | 0.000 | 10 · 285.0 | 5 · 49.7 | sí |
 | Jugador | `/partido/3943043/jugador/6685` | 1056 | 0.034 | 7 · 408.7 | 5 · 42.1 | sí |
 
+## Balón en el replay
+
+Fotogramas por segundo del balón a ×30, medidos por `npm --prefix app run captura` (`captura.mjs`, que avisa si baja de 50). Última medición, el 25/12/2026 sobre `pre-deploy` (#247, ya anotada en `docs/revision-visual.md`):
+
+| Ancho | fps | Objetivo (≥ 50) |
+| ---: | ---: | :---: |
+| 1440 px | 60 | sí |
+| 1024 px | 60 | sí |
+| 390 px | 60 | sí |
+
+Las tres anchuras cumplen. Es la medición con el navegador de pruebas en un portátil, sin CPU ralentizada, así que no es un dato de un móvil real; si importa, el siguiente paso es medir en un dispositivo.
+
 <!-- antes -->
 ## Antes y después (arreglos de la T2301)
 

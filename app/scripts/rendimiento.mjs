@@ -132,6 +132,18 @@ const lineas = [
     (r) =>
       `| ${r.nombre} | \`${r.ruta}\` | ${Math.round(r.lcp)} | ${r.cls.toFixed(3)} | ${r.js.n} · ${kb(r.js.bytes)} | ${r.css.n} · ${kb(r.css.bytes)} | ${estado(r)} |`,
   ),
+  '',
+  '## Balón en el replay',
+  '',
+  'Fotogramas por segundo del balón a ×30, medidos por `npm --prefix app run captura` (`captura.mjs`, que avisa si baja de 50). Última medición, el 25/12/2026 sobre `pre-deploy` (#247, ya anotada en `docs/revision-visual.md`):',
+  '',
+  '| Ancho | fps | Objetivo (≥ 50) |',
+  '| ---: | ---: | :---: |',
+  '| 1440 px | 60 | sí |',
+  '| 1024 px | 60 | sí |',
+  '| 390 px | 60 | sí |',
+  '',
+  'Las tres anchuras cumplen. Es la medición con el navegador de pruebas en un portátil, sin CPU ralentizada, así que no es un dato de un móvil real; si importa, el siguiente paso es medir en un dispositivo.',
 ]
 if (antes) lineas.push('', antes)
 await mkdir(fileURLToPath(new URL('../../docs/', import.meta.url)), { recursive: true })

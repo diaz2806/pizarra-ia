@@ -218,6 +218,28 @@
   padding: 8px 36px;
 }
 
+/* Vertical en un móvil (390 px): el rótulo usa las medidas compactas de la página; sin esto,
+   los 36 px de relleno del centro y los 64 px de la cifra no caben junto a las dos siglas. */
+@media (max-width: 768px) {
+  .tele .equipo {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .tele .sigla {
+    font-size: 28px;
+  }
+
+  .tele .centro {
+    padding: 4px 8px;
+  }
+
+  .tele .resultado {
+    gap: 10px;
+    font-size: 40px;
+  }
+}
+
 /* Horizontal en un móvil (844 × 390): el campo necesita el alto, así que el rótulo se compacta. */
 @media (max-height: 500px) {
   .tele .equipo {
