@@ -45,6 +45,9 @@ jobs:
         run: npm --prefix app ci
       - name: Lint
         run: npm --prefix app run lint
+      - name: Instalar Chromium (tests con Playwright y prueba de humo)
+        working-directory: app
+        run: npx playwright install --with-deps chromium
       - name: Tests
         run: npm --prefix app run test
       - name: Build
@@ -63,8 +66,5 @@ jobs:
         env:
           VITE_MODO: estatico
           VITE_BASE: /pizarra-ia/
-      - name: Instalar Chromium
-        working-directory: app
-        run: npx playwright install --with-deps chromium
       - name: Prueba de humo de la demo estática
         run: npm --prefix app run demo-test
