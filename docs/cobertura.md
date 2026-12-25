@@ -6,6 +6,13 @@ Medida el 25/12/2026 sobre `pre-deploy` con `pytest-cov`, sin red ni base de dat
 python -m pytest -q --cov=pizarra --cov-report=term-missing
 ```
 
+> **Pendiente de remedir.** Tras esta medida se añadieron tests para los cuatro módulos por
+> debajo del 95 % (`tests/test_observabilidad.py`, `tests/test_proactivo.py` —nuevo—,
+> `tests/test_rag.py` y `tests/test_subida.py`), pero el agente que los escribió no pudo
+> ejecutar `pytest-cov` (no está instalado en su entorno y `coverage` no tiene permiso). Las
+> cifras de abajo son las del 25/12 anteriores a esos tests y **no** reflejan #244 y #245 ni los
+> tests nuevos. Para actualizarlas: `python -m pytest -q --cov=pizarra --cov-report=term-missing`.
+
 **Total de `pizarra/`: 96%** (4288 líneas, 162 sin cubrir).
 
 **`pizarra/metricas/`: 100 %.** La regla del proyecto pide que cada métrica tenga su test, y todas sus líneas pasan por alguno. Las últimas en cubrirse fueron, en `estilos.py`, el error por columnas que faltan y la etiqueta «cercano a la media», y en `lectura.py`, un valor que no es número y una selección sin field tilt.
