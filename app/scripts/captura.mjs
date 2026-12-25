@@ -416,6 +416,18 @@ async function pregunta(pagina, capturar) {
   await chat.getByText('Revisado: verificado').waitFor()
   if ((await chat.locator('details').count()) < 1) throw new Error('La respuesta no trae sus fuentes')
   await capturar('pregunta', true)
+
+  // T2001: «Compartir» genera la imagen vertical de 1080 × 1350 (en el navegador de pruebas no hay
+  // `navigator.share` con ficheros: se descarga). Se guarda como `compartir-respuesta`.
+  const compartir = chat.getByRole('button', { name: 'Compartir' })
+  if ((await compartir.count()) !== 1) throw new Error('Una respuesta verificada debe ofrecer «Compartir»')
+  const [descarga] = await Promise.all([pagina.waitForEvent('download', { timeout: 15_000 }), compartir.click()])
+  const ancho = pagina.viewportSize().width
+  const ruta = `${destino}compartir-respuesta-${ancho}.png`
+  await descarga.saveAs(ruta)
+  const cabecera = await readFile(ruta)
+  const [w, h] = [cabecera.readUInt32BE(16), cabecera.readUInt32BE(20)]
+  if (w !== 1080 || h !== 1350) throw new Error(`La imagen para compartir mide ${w} × ${h}, no 1080 × 1350`)
 }
 
 // «Cómo funciona» (T1101): lo que debe verse cuando las animaciones han terminado: 4 diagramas con
