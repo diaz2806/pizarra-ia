@@ -151,6 +151,9 @@ def crear_app(
             recursos["consultas"] = Consultas(url)
         return recursos["consultas"]
 
+    # El exportador estático lee de aquí las alineaciones, que no tienen endpoint propio.
+    app.state.gold = gold
+
     def motor_escritura():
         """El engine para subir y borrar partidos subidos (los únicos que escribe la API)."""
         url = os.environ.get("PIZARRA_DB_URL_ESCRITURA")

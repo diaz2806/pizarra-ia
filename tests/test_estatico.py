@@ -207,3 +207,51 @@ def test_json_compacto(exportado):
 def test_partido_inexistente(app, informes, tmp_path):
     with pytest.raises(ValueError):
         estatico.exportar(app, tmp_path / "demo", [1], informes=informes)
+
+
+def _enlaces(datos, partido, jugadores, selecciones, partidos):
+    """Recoge las rutas a las que enlazan los datos: jugador, selección y partido."""
+    if isinstance(datos, list):
+        for elemento in datos:
+            _enlaces(elemento, partido, jugadores, selecciones, partidos)
+    elif isinstance(datos, dict):
+        if isinstance(datos.get("jugador_id"), int):
+            jugadores.add((partido, datos["jugador_id"]))
+        if isinstance(datos.get("partido_id"), int):
+            partidos.add(datos["partido_id"])
+        for clave in ("seleccion", "local", "visitante"):
+            if isinstance(datos.get(clave), str):
+                selecciones.add(datos[clave])
+        for valor in datos.values():
+            _enlaces(valor, partido, jugadores, selecciones, partidos)
+
+
+def test_no_hay_enlaces_rotos(exportado):
+    destino, _ = exportado
+    jugadores, selecciones, partidos = set(), set(), set()
+    for fichero in (destino / "api").rglob("*.json"):
+        relativa = fichero.relative_to(destino / "api").parts
+        # El partido de la página, si el fichero cuelga de uno (`partidos/<id>/...`).
+        partido = None
+        if relativa[0] == "partidos" and len(relativa) > 2 and relativa[1].isdigit():
+            partido = int(relativa[1])
+        _enlaces(json.loads(fichero.read_text("utf-8")), partido, jugadores, selecciones, partidos)
+    assert jugadores and selecciones and partidos
+
+    for partido, jugador in sorted(jugadores, key=str):
+        if partido is None:  # ranking o goleadores: debe tener página en algún partido
+            paginas = list((destino / "api" / "partidos").glob(f"*/jugadores/{jugador}.json"))
+            assert paginas, f"jugador {jugador} sin página en ningún partido"
+        else:
+            ruta = destino / "api" / "partidos" / str(partido) / "jugadores" / f"{jugador}.json"
+            assert ruta.is_file(), f"falta {ruta.relative_to(destino)}"
+    # La página de una selección sale de sus partidos exportados (el estilo y los informes
+    # pueden faltar y se anotan en `omitidos`): toda selección enlazada debe jugar en uno.
+    exportadas = set()
+    for fichero in (destino / "api" / "partidos").glob("*.json"):
+        datos = json.loads(fichero.read_text("utf-8"))["datos"]
+        if "local" in datos:
+            exportadas.update((datos["local"], datos["visitante"]))
+    assert selecciones <= exportadas, sorted(selecciones - exportadas)
+    for partido in sorted(partidos):
+        assert (destino / "api" / "partidos" / f"{partido}.json").is_file(), partido
