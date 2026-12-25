@@ -50,11 +50,32 @@
 }
 
 .filtros,
+/* «Acciones | Calor»: el mismo selector segmentado que las capas de «El campo». */
 .vistas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-sm);
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--espacio-xs);
   margin-top: var(--espacio-md);
+  padding: 3px; /* Excepción: marco de 3 px del selector, como en Campo. */
+  background: var(--estadio);
+  border-radius: 8px;
+}
+
+.vistas button {
+  min-height: 44px;
+  padding: var(--espacio-xs) var(--espacio-lg);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.vistas button[aria-pressed='true'] {
+  background: var(--grada-alta);
+  color: var(--cal);
 }
 
 .escala {
@@ -72,8 +93,7 @@
   background: linear-gradient(to right, transparent, var(--amarilla));
 }
 
-.filtros button,
-.vistas button {
+.filtros button {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-sm);
@@ -88,8 +108,7 @@
   cursor: pointer;
 }
 
-.filtros button[aria-pressed='true'],
-.vistas button[aria-pressed='true'] {
+.filtros button[aria-pressed='true'] {
   background: var(--grada-alta);
   border-color: var(--cal-tenue);
   color: var(--cal);

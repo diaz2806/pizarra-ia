@@ -139,7 +139,7 @@ export default function DatoTorneo() {
   return (
     <section className={`panel ${estilos.franja}`} aria-label="Dato del torneo" data-dato-torneo>
       <div className={estilos.cuerpo} aria-live={rota ? 'off' : 'polite'}>
-        <Link to={dato.enlace} className={estilos.dato}>
+        <Link key={dato.id} to={dato.enlace} className={`${estilos.dato} ${estilos.entra}`}>
           <span className={estilos.etiqueta}>{dato.etiqueta}</span>
           <span className={estilos.titular}>
             <Bandera seleccion={dato.seleccion} />

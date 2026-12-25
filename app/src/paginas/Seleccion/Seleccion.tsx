@@ -80,6 +80,15 @@ function Estilo({ seleccion }: { seleccion: string }) {
   )
 }
 
+/** Etiqueta corta de la fase para la tarjeta (el texto completo va para lectores). */
+const FASE_CORTA: Record<string, string> = {
+  'Group Stage': 'Grupos',
+  'Round of 16': 'Octavos',
+  'Quarter-finals': 'Cuartos',
+  'Semi-finals': 'Semifinal',
+  Final: 'Final',
+}
+
 /** Sus partidos en la Euro, por fecha: del grupo a las eliminatorias. */
 function CaminoEuro({ seleccion }: { seleccion: string }) {
   const { datos, error, reintentar } = useConsulta(() => api.partidos(), 'partidos')
@@ -131,7 +140,7 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
               <span className="solo-lectores">
                 {`${FASES[p.fase] ?? p.fase}: ${nombreSeleccion(seleccion)} ${propios}, ${nombreSeleccion(rival)} ${ajenos}. ${resultado}. ${fechaCorta(p.fecha)}`}
               </span>
-              <small aria-hidden="true">{FASES[p.fase] ?? p.fase}</small>
+              <small aria-hidden="true">{FASE_CORTA[p.fase] ?? FASES[p.fase] ?? p.fase}</small>
               <Bandera seleccion={rival} />
               <span aria-hidden="true">{sigla(rival)}</span>
               <strong aria-hidden="true">
@@ -204,7 +213,10 @@ export default function Seleccion({ vista }: { vista: Vista }) {
     <main className={estilos.pagina}>
       <Volver a="/">Volver al inicio</Volver>
       <h1 className={estilos.titulo}>
-        <Punto seleccion={seleccion} />
+        {/* La bandera da la identidad de un vistazo, como en el marcador y el cuadro. */}
+        <span className={estilos.banderaTitulo}>
+          <Bandera seleccion={seleccion} />
+        </span>
         {nombreSeleccion(seleccion)}
       </h1>
       <nav className={estilos.vistas} aria-label="Vistas de la selección">
