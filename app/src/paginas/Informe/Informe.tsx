@@ -17,6 +17,7 @@ import { FASES, fechaLarga } from '../../fechas'
 import { consultaDelMomento, minutoDeEnlace } from '../../replay/enlace'
 import { minutoDeJuego } from '../../replay/juego'
 import { useConsulta } from '../../useConsulta'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Informe.module.css'
 
 /** Un icono por tipo de alerta del Observador; las que no conoce llevan el del balón en juego. */
@@ -48,6 +49,12 @@ function descargar(nombre: string, contenido: string) {
 export default function Informe() {
   const id = Number(useParams().id)
   const { datos, error, reintentar } = useConsulta(() => api.informeDatos(id), id)
+  const p = datos?.partido.datos
+  useTituloPagina(
+    p
+      ? `Informe · ${nombreSeleccion(p.local)} ${p.goles_local}–${p.goles_visitante} ${nombreSeleccion(p.visitante)}`
+      : 'Informe',
+  )
 
   if (error)
     return (

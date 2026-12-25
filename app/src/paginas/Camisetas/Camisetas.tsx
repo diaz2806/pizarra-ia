@@ -1,5 +1,6 @@
 // Muestra de las camisetas: cada agente en cada estado y en los tres tamaños.
 import Camiseta, { type Agente, type Estado } from '../../componentes/Camiseta/Camiseta'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Camisetas.module.css'
 
 const AGENTES: [Agente, string][] = [
@@ -16,6 +17,7 @@ const ESTADOS: [Estado, string][] = [
 ]
 
 export default function Camisetas() {
+  useTituloPagina('Camisetas')
   return (
     <main className={`panel ${estilos.muestra}`}>
       <h1>Camisetas de los agentes</h1>

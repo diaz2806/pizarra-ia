@@ -8,8 +8,10 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
 import Volver from '../../componentes/Volver/Volver'
 import NoEncontrada from '../NoEncontrada/NoEncontrada'
-import { coloresPartido } from '../../estilos/selecciones'
+import { nombreCorto } from '../../estilos/nombres'
+import { coloresPartido, nombreSeleccion } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Jugador.module.css'
 
 export default function Jugador() {
@@ -24,6 +26,7 @@ export default function Jugador() {
     return { partido: partido.datos, jugador }
   }, `${id}/${jid}`)
   const volver = <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
+  useTituloPagina(datos ? `${nombreCorto(datos.jugador.datos)} · ${nombreSeleccion(datos.jugador.datos.seleccion)}` : 'Jugador')
 
   if (noEncontrado) {
     return <NoEncontrada detalle="Ese jugador no está en los datos de este partido." />

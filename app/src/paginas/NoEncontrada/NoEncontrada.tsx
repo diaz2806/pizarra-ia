@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './NoEncontrada.module.css'
 
 /**
@@ -7,6 +8,7 @@ import estilos from './NoEncontrada.module.css'
  * Dice qué pasó y ofrece dos salidas: Inicio y Torneo.
  */
 export default function NoEncontrada({ detalle }: { detalle?: string }) {
+  useTituloPagina('No encontrada')
   return (
     <main className={estilos.pagina} data-no-encontrada>
       <h1 className={estilos.titulo}>No encontramos esta jugada</h1>

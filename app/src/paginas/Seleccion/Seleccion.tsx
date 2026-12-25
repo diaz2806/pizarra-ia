@@ -12,6 +12,7 @@ import { useConsulta } from '../../useConsulta'
 import informe from '../Informe/Informe.module.css'
 import { Punto } from './ListaSelecciones'
 import Radar from './Radar'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Seleccion.module.css'
 import { montarCuadro } from '../Inicio/cuadro'
 
@@ -197,6 +198,7 @@ function Texto({ seleccion, vista }: { seleccion: string; vista: Vista }) {
 /** Una selección: su estilo de juego y, debajo, el informe o la ficha «Preparar rival». */
 export default function Seleccion({ vista }: { vista: Vista }) {
   const seleccion = useParams().nombre ?? ''
+  useTituloPagina(`${vista === 'rival' ? 'Preparar rival' : 'Selección'} · ${nombreSeleccion(seleccion)}`)
 
   return (
     <main className={estilos.pagina}>
