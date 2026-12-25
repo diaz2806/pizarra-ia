@@ -1,6 +1,6 @@
 # ADR 0010: Partidos subidos por el usuario («Mi partido»)
 
-Estado: Propuesto (2026-12-22). Amplía el [ADR 0002](0002-modelo-gold.md) sin modificarlo: las tablas de Gold son las mismas y solo se añade una columna. El [ADR 0001](0001-datos-statsbomb-euro-2024.md) sigue igual: el pipeline de la Euro no se toca.
+Estado: Aceptado (2026-12-25; propuesto el 2026-12-22). Amplía el [ADR 0002](0002-modelo-gold.md) sin modificarlo: las tablas de Gold son las mismas y solo se añade una columna. El [ADR 0001](0001-datos-statsbomb-euro-2024.md) sigue igual: el pipeline de la Euro no se toca.
 
 ## Contexto
 TacticFox no necesita el vídeo de un partido, sino sus **eventos** (pases, tiros, presiones… con posición y minuto). Quien tenga esos datos de otro partido puede analizarlo con las mismas pantallas, agentes y métricas que uno de la Euro. En esta versión, el único formato admitido es el de StatsBomb Open Data: el `events/<id>.json` y el `lineups/<id>.json` de un partido, más local, visitante, fecha y competición. Sirve cualquier partido abierto de StatsBomb (Mundial 2022, Copa América 2024, Champions…).

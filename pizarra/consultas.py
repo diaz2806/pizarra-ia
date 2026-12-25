@@ -15,7 +15,7 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 import unicodedata
 
 import pandas as pd
-from sqlalchemy import and_, case, create_engine, distinct, func, or_, select
+from sqlalchemy import and_, case, create_engine, func, or_, select
 
 from pizarra import rag
 from pizarra.gold import metricas, modelo
@@ -304,7 +304,6 @@ class Consultas:
         self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
         evento = modelo.evento.c
-        cambio = modelo.cambio_tactico.c
 
         def filtro(columnas):
             parte = (
@@ -374,23 +373,21 @@ class Consultas:
             consulta = consulta.where(evento.seleccion_id == seleccion_id)
         datos = self._filas(consulta)
 
-        # StatsBomb repite el evento en una fila por jugador.
-        cambios = (
-            select(
-                cambio.seleccion_id,
-                func.count(distinct(cambio.evento_id)).label("cambios"),
-            )
-            .where(filtro(cambio))
-            .group_by(cambio.seleccion_id)
-        )
-        por_seleccion = {
-            fila["seleccion_id"]: fila["cambios"] for fila in self._filas(cambios)
-        }
+        # Un cambio de sistema es un `Tactical Shift` que cambia el dibujo (ADR 0003, como
+        # la alerta `cambio_sistema`): en la final, 1 de 3. `cambios_tacticos` los cuenta
+        # todos, también los que solo cambian posiciones.
+        tacticos, por_seleccion = {}, {}
+        for fila in self.cambios_tacticos(partido_id)["datos"]:
+            if periodo is None or fila["periodo"] == periodo:
+                id_ = fila["seleccion_id"]
+                tacticos[id_] = tacticos.get(id_, 0) + 1
+                por_seleccion[id_] = por_seleccion.get(id_, 0) + int(fila["cambia_dibujo"])
         for fila in datos:
             con_xg = fila.pop("tiros_con_xg")
             fila["xg"] = round(float(fila["xg"]), 2) if con_xg or not fila["tiros"] else None
             fila["cambios_de_sistema"] = por_seleccion.get(fila["seleccion_id"], 0)
             fila["cambios_de_sistema_partido"] = sum(por_seleccion.values())
+            fila["cambios_tacticos"] = tacticos.get(fila["seleccion_id"], 0)
             fila["acierto_pase"] = (
                 round(100 * fila["pases_completados"] / fila["pases"], 1)
                 if fila["pases"]
