@@ -128,6 +128,11 @@ main:has(> [data-forma]) {
   text-align: center;
 }
 
+/* T2501 · El h1 recibe el foco al cambiar de página, pero sin contorno: no es un control. */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
 .solo-lectores {
   position: absolute;
   width: 1px;

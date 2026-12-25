@@ -13,6 +13,7 @@ import {
   MAX_BYTES,
 } from './comprobar'
 import Volver from '../../componentes/Volver/Volver'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './MiPartido.module.css'
 import Subidos from './Subidos'
 import ZonaFichero from './ZonaFichero'
@@ -409,6 +410,7 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
  * el proceso y ábrelo con todas las pantallas. En la demo estática solo explica por qué no se puede.
  */
 export default function MiPartido() {
+  useTituloPagina('Mi partido')
   const [version, setVersion] = useState(0)
 
   return (

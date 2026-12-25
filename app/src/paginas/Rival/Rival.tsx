@@ -9,6 +9,7 @@ import Volver from '../../componentes/Volver/Volver'
 import { nombreSeleccion, SELECCIONES } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import informe from '../Informe/Informe.module.css'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Rival.module.css'
 
 const nombres = Object.keys(SELECCIONES).sort((a, b) =>
@@ -165,6 +166,7 @@ function Selector({
  * así el enlace se puede compartir). Se enseñan los dos estilos y la ficha del rival.
  */
 export default function Rival() {
+  useTituloPagina('Preparar rival')
   const [params, fijarParams] = useSearchParams()
   const pedida = (nombre: string) => {
     const valor = params.get(nombre) ?? ''
