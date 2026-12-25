@@ -207,26 +207,28 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
         </section>
       </main>
 
-      <div className={estilos.pestanas} role="tablist" aria-label="Secciones">
-        {PESTANAS.map((nombre, i) => (
-          <button
-            key={nombre}
-            ref={(el) => {
-              botones.current[nombre] = el
-            }}
-            id={`pestana-${nombre}`}
-            type="button"
-            role="tab"
-            aria-selected={pestana === nombre}
-            aria-controls={PANELES[nombre]}
-            tabIndex={pestana === nombre ? 0 : -1}
-            onClick={() => setPestana(nombre)}
-            onKeyDown={(evento) => alTeclear(evento, i)}
-          >
-            {nombre}
-          </button>
-        ))}
-      </div>
+      <nav aria-label="Secciones de la pantalla">
+        <div className={estilos.pestanas} role="tablist" aria-label="Secciones">
+          {PESTANAS.map((nombre, i) => (
+            <button
+              key={nombre}
+              ref={(el) => {
+                botones.current[nombre] = el
+              }}
+              id={`pestana-${nombre}`}
+              type="button"
+              role="tab"
+              aria-selected={pestana === nombre}
+              aria-controls={PANELES[nombre]}
+              tabIndex={pestana === nombre ? 0 : -1}
+              onClick={() => setPestana(nombre)}
+              onKeyDown={(evento) => alTeclear(evento, i)}
+            >
+              {nombre}
+            </button>
+          ))}
+        </div>
+      </nav>
     </>
   )
 }

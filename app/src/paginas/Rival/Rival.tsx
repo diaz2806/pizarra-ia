@@ -58,7 +58,7 @@ function Comparativa({ propia, rival }: { propia: string; rival: string }) {
       <p className={estilos.etiqueta}>
         <strong>{nombreSeleccion(rival)}:</strong> {suyo.datos.etiqueta}.
       </p>
-      <div className={estilos.tabla}>
+      <div className={estilos.tabla} tabIndex={0}>
         <table>
           <caption className={estilos.oculto}>Estilo de juego de las dos selecciones</caption>
           <thead>
@@ -116,7 +116,7 @@ function Ficha({ rival }: { rival: string }) {
         components={{
           h1: () => null,
           table: ({ children }) => (
-            <div className={estilos.tabla}>
+            <div className={estilos.tabla} tabIndex={0}>
               <table>{children}</table>
             </div>
           ),

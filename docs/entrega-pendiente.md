@@ -34,6 +34,9 @@ Estado a 25/12/2026 sobre `pre-deploy`.
 - Lotes 15 a 26: tiempo máximo real del Analista, aviso de base de datos desactualizada, CI, ámbito del Crítico (ADR 0011), arquitectura y memoria al día, accesibilidad, rendimiento, contrato de la API, cobertura (métricas al 100 %), auditoría de dependencias, penaltis en el marcador, demo estática sin enlaces rotos.
 - Dos revisiones a fondo (#232, #235) y unidad de las cifras en el Crítico (ADR 0012).
 
+## Accesibilidad (T261225-ln86)
+- [ ] Prueba con un lector de pantalla real (NVDA o VoiceOver) en Partido (replay y alertas), Compartir, el informe y el modo televisión: orden de lectura, anuncios de las alertas y de los controles. axe no lo puede comprobar y el agente tampoco; lo que mide axe está en `docs/accesibilidad.md`.
+
 ## Decisiones pendientes de Alberto
 - [ ] `cambios_de_sistema` cuenta los `Tactical Shift` (3 en la final) aunque solo 1 cambia el dibujo; la pregunta D28 espera 3.
 - [ ] `PIZARRA_LLM_TIMEOUT` es 300 s y el ADR 0004 (aceptado) dice 120 s: ADR nuevo o volver a 120.
