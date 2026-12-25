@@ -6,6 +6,22 @@ Medida el 25/12/2026 sobre `pre-deploy` con `pytest-cov`, sin red ni base de dat
 python -m pytest -q --cov=pizarra --cov-report=term-missing
 ```
 
+## Umbral en el CI
+
+El trabajo `python` de `.github/workflows/ci.yml` mide la cobertura en la misma ejecución de los tests y falla si baja de:
+
+- **90 % en todo `pizarra/`** (`--cov=pizarra --cov-fail-under=90`). La última medida fue del 96 %, así que deja margen para código nuevo sin test completo, pero no para descuidarlo.
+- **100 % en `pizarra/metricas/`** (`python -m coverage report --include="pizarra/metricas/*" --fail-under=100`). Es la regla del proyecto: las cifras se calculan en código y cada métrica tiene su test; una línea sin cubrir ahí es una cifra sin comprobar.
+
+Para comprobarlo en local (necesita `pytest-cov`, que está en `requirements.txt`):
+
+```
+python -m pytest -q --cov=pizarra --cov-report=term --cov-fail-under=90
+python -m coverage report --include="pizarra/metricas/*" --fail-under=100
+```
+
+Si el umbral global estorba de verdad, se baja aquí y en el CI a la vez, explicándolo en el PR.
+
 > **Pendiente de remedir.** Tras esta medida se añadieron tests para los cuatro módulos por
 > debajo del 95 % (`tests/test_observabilidad.py`, `tests/test_proactivo.py` —nuevo—,
 > `tests/test_rag.py` y `tests/test_subida.py`), pero el agente que los escribió no pudo
