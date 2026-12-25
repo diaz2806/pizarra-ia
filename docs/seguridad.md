@@ -13,6 +13,18 @@ Los PRs van contra `pre-deploy`, con un máximo de 3 abiertos por ecosistema.
 lanzar `pip-audit` ni `npm audit`, así que no hay resultados que copiar y no se ha inventado ninguno.
 Hay que ejecutar los dos comandos y rellenar las tablas antes de dar la tarea por cerrada.
 
+Intento del 25/12/2026: el agente de T2403 tampoco pudo ejecutar comandos de red (permiso denegado),
+así que la tabla sigue PENDIENTE. Alberto debe lanzar, uno por uno, y pegar la salida en el PR:
+
+```
+pip-audit -r requirements.txt
+npm --prefix app audit --omit=dev
+```
+
+Con la salida se rellenan las dos tablas (con fecha) y, si el aviso de `react-router` se arregla
+con una versión menor, se edita a mano `app/package.json` (`react-router-dom`, hoy `^6.28.0`) y se
+pasan `npm run build` y `npm run test`. `react-router` no se ha tocado.
+
 | Comando | Directorio | Fecha | Resultado |
 | --- | --- | --- | --- |
 | `pip-audit -r requirements.txt` | raíz | pendiente | pendiente |
