@@ -93,9 +93,12 @@ export default function ModoTele({
         </div>
       </div>
 
-      <div className={`${estilos.controles} ${controles ? '' : estilos.escondidos}`}>
+      <section
+        className={`${estilos.controles} ${controles ? '' : estilos.escondidos}`}
+        aria-label="Controles del replay"
+      >
         <Controles replay={replay} tele alPantallaCompleta={alSalir} />
-      </div>
+      </section>
     </div>
   )
 }

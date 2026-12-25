@@ -187,7 +187,7 @@ function Texto({ seleccion, vista }: { seleccion: string; vista: Vista }) {
           // El título de la pantalla ya es el nombre de la selección.
           h1: () => null,
           table: ({ children }) => (
-            <div className={estilos.tabla}>
+            <div className={estilos.tabla} tabIndex={0}>
               <table>{children}</table>
             </div>
           ),
