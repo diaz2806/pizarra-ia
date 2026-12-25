@@ -133,7 +133,11 @@ export default function DatoTorneo() {
   }, [rota, total, actual])
 
   // Sin datos (cargando, error o torneo vacío) la franja no aparece: el resto de Inicio no depende de ella.
-  if (total === 0) return null
+  // Mientras carga se reserva el alto de la franja para que la final y el cuadro no bajen al llegar los datos (CLS).
+  if (total === 0) {
+    const cargando = !ranking.error && !goleadores.error && (!ranking.datos || !goleadores.datos)
+    return cargando ? <div className={`${estilos.franja} ${estilos.reserva}`} aria-hidden="true" /> : null
+  }
   const dato = datos[actual % total]!
 
   return (

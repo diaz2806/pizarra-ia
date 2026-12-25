@@ -9,6 +9,20 @@
   border-left: 3px solid var(--amarilla);
 }
 
+/* Hueco con el alto de la franja (botón de 44 px + relleno y borde del panel) mientras cargan los datos. */
+.reserva {
+  box-sizing: border-box;
+  min-height: 82px;
+  padding: 18px 20px;
+  visibility: hidden;
+}
+
+@media (max-width: 768px) {
+  .reserva {
+    min-height: 130px;
+  }
+}
+
 .cuerpo {
   display: flex;
   align-items: center;
