@@ -62,3 +62,29 @@ def test_etiqueta_describe_los_centroides():
 def test_k_invalido():
     with pytest.raises(ValueError):
         agrupar_estilos(_rasgos(), k=50)
+
+
+def test_faltan_columnas_da_un_error_claro():
+    with pytest.raises(ValueError, match="Faltan columnas"):
+        agrupar_estilos(pd.DataFrame({"seleccion": ["A"], "ppda": [7.0]}), k=1)
+
+
+def test_un_grupo_en_la_media_lo_dice():
+    # Centroide en 0 en todos los rasgos: ninguno se aleja media desviación de la media.
+    centroides = pd.DataFrame(
+        [[0.0, 0.0, 0.0, 0.0]], columns=["ppda", "altura_recuperacion", "field_tilt", "pases"]
+    )
+
+    assert etiqueta_estilo(0, centroides) == "Grupo 0: estilo cercano a la media del torneo"
+
+
+def test_ppda_alto_es_poca_presion_y_rasgo_bajo_es_el_texto_bajo():
+    # z del PPDA positivo (más pases por acción defensiva) = presiona poco.
+    centroides = pd.DataFrame(
+        [[1.0, -1.0, 0.0, 0.0]], columns=["ppda", "altura_recuperacion", "field_tilt", "pases"]
+    )
+
+    etiqueta = etiqueta_estilo(0, centroides)
+
+    assert etiqueta.startswith("Grupo 0: ")
+    assert etiqueta.count(",") == 1  # dos rasgos fuera del umbral, field tilt y pases no

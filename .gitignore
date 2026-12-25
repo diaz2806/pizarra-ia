@@ -25,3 +25,4 @@ app/.env*.local
 # Resultados de scripts/evaluar.py
 eval/resultados/*
 !eval/resultados/.gitkeep
+.coverage

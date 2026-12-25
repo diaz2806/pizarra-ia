@@ -90,3 +90,24 @@ def test_las_consultas_traen_la_lectura_de_la_final(consultas):
     # La lectura no lleva cifras: las cifras salen de las filas de Gold.
     for por_seleccion in tramos.values():
         assert not any(isinstance(v, (int, float)) for v in por_seleccion.values())
+
+
+def test_un_valor_que_no_es_numero_cuenta_como_sin_dato():
+    # «n/d» no se puede leer como número: no hay con qué comparar la presión.
+    filas = [{"seleccion": "Spain", "ppda": "n/d"}, {"seleccion": "England", "ppda": 9.69}]
+
+    assert "presiona_mas" not in lectura_partido(filas)
+
+
+def test_una_seleccion_sin_field_tilt_no_tiene_lectura_de_tramos():
+    filas = [
+        {"seleccion": "Spain", "tramo": "0-15", "field_tilt": 94.7},
+        {"seleccion": "Spain", "tramo": "15-30", "field_tilt": 72.4},
+        {"seleccion": "England", "tramo": "0-15", "field_tilt": None},
+        {"seleccion": "England", "tramo": "15-30", "field_tilt": None},
+    ]
+
+    lectura = lectura_tramos(filas)
+
+    assert "England" not in lectura
+    assert lectura["Spain"]["mas_dominio"] == "0-15"
