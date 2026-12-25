@@ -51,7 +51,8 @@ def test_tablas_con_las_cifras_de_gold(consultas):
 def test_fuentes_y_cita(consultas):
     fuentes = seccion(informe_con(consultas), "Fuentes")
 
-    for tabla in ("partido", "metrica_partido", "metrica_tramo"):
+    # `partido()` cita también `gold.evento`, de donde salen los penaltis de la tanda.
+    for tabla in ("partido, gold.evento", "metrica_partido", "metrica_tramo"):
         assert f"- `gold.{tabla}` (" in fuentes
     assert "StatsBomb Open Data" in fuentes
 

@@ -30,6 +30,17 @@ export default function Marcador({
   const golesLocal = enReplay ? golesDe(local).length : partido.datos.goles_local
   const golesVisitante = enReplay ? golesDe(visitante).length : partido.datos.goles_visitante
 
+  // La tanda es lo último del partido: se enseña con el resultado final y al acabar el replay,
+  // no mientras corren los minutos. No suma al resultado.
+  const { penaltis_local: penaltisLocal, penaltis_visitante: penaltisVisitante } = partido.datos
+  const tanda =
+    penaltisLocal != null &&
+    penaltisVisitante != null &&
+    (!enReplay || replay.estado === 'terminado')
+      ? { local: penaltisLocal, visitante: penaltisVisitante }
+      : undefined
+  const pasa = tanda && (tanda.local > tanda.visitante ? local : visitante)
+
   const goleadores = (goles: Jugada[]) =>
     goles.length > 0 && (
       <ul className={estilos.goleadores}>
@@ -46,6 +57,7 @@ export default function Marcador({
     <section className={`${estilos.marcador} ${tele ? estilos.tele : ''}`} aria-label="Marcador">
       <h1 className="solo-lectores">
         {nombreSeleccion(local)} {golesLocal}, {nombreSeleccion(visitante)} {golesVisitante}
+        {tanda && `. Pasa ${nombreSeleccion(pasa ?? '')} en los penaltis, ${tanda.local} a ${tanda.visitante}`}
       </h1>
       <div className={estilos.equipo} style={{ borderLeftColor: colorLocal }}>
         <Bandera seleccion={local} />
@@ -66,6 +78,11 @@ export default function Marcador({
             {golesVisitante}
           </span>
         </div>
+        {tanda && (
+          <p className={estilos.penaltis} aria-hidden="true">
+            ({tanda.local}–{tanda.visitante} pen.)
+          </p>
+        )}
         <p className={estilos.reloj}>
           {replay.estado === 'reproduciendo' && <span className={estilos.vivo} />}
           {!enReplay

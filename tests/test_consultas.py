@@ -50,7 +50,7 @@ def consultas(engine):
     "funcion, argumentos, tabla",
     [
         ("listar_partidos", (), "gold.partido"),
-        ("partido", (FINAL,), "gold.partido"),
+        ("partido", (FINAL,), "gold.partido, gold.evento"),
         ("resumen_partido", (FINAL,), "gold.evento, gold.cambio_tactico"),
         ("metricas_partido", (FINAL,), "gold.metrica_partido"),
         ("metricas_tramos", (FINAL,), "gold.metrica_tramo"),
@@ -82,8 +82,49 @@ def test_partidos(consultas):
 
     assert (final["local"], final["visitante"]) == ("Spain", "England")
     assert (final["goles_local"], final["goles_visitante"]) == (2, 1)
-    assert consultas.listar_partidos(fase="final")["datos"] == [final]
+    # Sin tanda: los penaltis son nulos y el listado no los trae.
+    assert (final["penaltis_local"], final["penaltis_visitante"]) == (None, None)
+    [listado] = consultas.listar_partidos(fase="final")["datos"]
+    assert listado == {
+        k: v for k, v in final.items() if not k.startswith("penaltis_")
+    }
     assert consultas.listar_partidos(fase="Group Stage")["datos"] == []
+
+
+def test_partido_con_tanda_cuenta_los_penaltis_aparte(engine):
+    base = Consultas(engine)
+    antes = base.partido(FINAL)["datos"]
+    resumen_antes = base.resumen_partido(FINAL)["datos"]
+    local, visitante = antes["local_id"], antes["visitante_id"]
+    # Tanda escrita a mano: España 4 (un fallo), Inglaterra 3 (una parada).
+    lanzamientos = [
+        (local, "Goal"), (visitante, "Goal"), (local, "Goal"), (visitante, "Goal"),
+        (local, "Goal"), (visitante, "Goal"), (local, "Missed"), (visitante, "Saved"),
+        (local, "Goal"),
+    ]
+    tabla = modelo.evento
+    filas = [
+        {
+            "id": f"tanda-{n}", "partido_id": FINAL, "indice": 90000 + n, "periodo": 5,
+            "minuto": 120, "segundo": 0, "tipo": "Shot", "seleccion_id": equipo,
+            "resultado": resultado,
+        }
+        for n, (equipo, resultado) in enumerate(lanzamientos)
+    ]
+    escritura = modelo.preparar_engine(engine)
+    with escritura.begin() as conexion:
+        conexion.execute(tabla.insert(), filas)
+    try:
+        con_tanda = Consultas(engine).partido(FINAL)
+        datos = con_tanda["datos"]
+        assert (datos["penaltis_local"], datos["penaltis_visitante"]) == (4, 3)
+        assert "gold.evento" in con_tanda["fuente"]["tabla"]
+        # La tanda no cambia el resultado ni las métricas.
+        assert (datos["goles_local"], datos["goles_visitante"]) == (2, 1)
+        assert Consultas(engine).resumen_partido(FINAL)["datos"] == resumen_antes
+    finally:
+        with escritura.begin() as conexion:
+            conexion.execute(tabla.delete().where(tabla.c.id.like("tanda-%")))
 
 
 @pytest.mark.parametrize(

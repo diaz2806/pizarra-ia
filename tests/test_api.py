@@ -100,7 +100,7 @@ def test_listar_y_ver_un_partido(cliente, consultas):
 
     final = cliente.get(URL).json()
     assert final["datos"]["local"] == "Spain"
-    assert final["fuente"]["tabla"] == "gold.partido"
+    assert final["fuente"]["tabla"] == "gold.partido, gold.evento"
 
 
 def test_metricas(cliente, consultas):
