@@ -751,7 +751,7 @@ async function informeVisual(pagina, base, destino, fallos) {
   if (total === 0) fallos.push('El informe no tiene momentos con enlace al replay')
   else {
     const href = (await enlaces.first().getAttribute('href')) ?? ''
-    if (!/\/partido\/3943043\?minuto=\d+$/.test(href)) fallos.push(`Enlace al replay del informe: «${href}»`)
+    if (!/\/partido\/3943043\?minuto=\d+(&periodo=[1-4])?$/.test(href)) fallos.push(`Enlace al replay del informe: «${href}»`)
   }
   if ((await pagina.getByRole('group', { name: /^Jugadores de / }).count()) !== 2) {
     fallos.push('El informe no muestra los jugadores de las dos selecciones')
@@ -1153,7 +1153,7 @@ async function momentoEnlazado(navegador, url, etiqueta, fallos) {
     await tarjetas.first().screenshot({ path: `${destino}enlace-aviso-${etiqueta}.png` })
     await pagina.screenshot({ path: `${destino}enlace-${etiqueta}.png` })
     const copiado = await pagina.evaluate(() => window.__copiado)
-    if (!/\?minuto=\d+$/.test(copiado ?? '')) fallos.push(`${etiqueta}: el enlace copiado no lleva ?minuto= (${copiado})`)
+    if (!/\?minuto=\d+(&periodo=[1-4])?$/.test(copiado ?? '')) fallos.push(`${etiqueta}: el enlace copiado no lleva ?minuto= (${copiado})`)
     if (url.includes('#') !== (copiado ?? '').includes('#/partido/'))
       fallos.push(`${etiqueta}: el enlace no respeta el router (${copiado})`)
     await aviso.waitFor({ state: 'detached', timeout: 4000 }).catch(() => {})

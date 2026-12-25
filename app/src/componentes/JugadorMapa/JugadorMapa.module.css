@@ -49,7 +49,13 @@
   margin: 0;
 }
 
-.filtros,
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-sm);
+  margin-top: var(--espacio-md);
+}
+
 /* «Acciones | Calor»: el mismo selector segmentado que las capas de «El campo». */
 .vistas {
   display: inline-flex;
