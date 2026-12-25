@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import type { Alerta, Respuesta } from '../../api'
 import Camiseta, { type Agente } from '../../componentes/Camiseta/Camiseta'
 import Hueco from '../../componentes/Hueco/Hueco'
+import { tituloAlerta } from '../../componentes/Vestuario/titulo'
+import { minutoDeJuego } from '../../replay/juego'
 import estilos from './ComoFunciona.module.css'
 import { useAlEntrar } from './useAlEntrar'
 
@@ -30,14 +32,9 @@ interface Paso {
 }
 
 async function cargarCaso(): Promise<Caso> {
-  const [replay, respuestas] = await Promise.all([
-    import('../../mocks/datos/replay.json'),
-    import('../../mocks/datos/respuestas.json'),
-  ])
-  const mensajes = Object.values(replay.default) as unknown as { evento: string; datos: Alerta }[]
-  const alerta = mensajes.find((m) => m.evento === 'alerta' && m.datos.tipo === 'amenaza_sostenida')?.datos
-  if (!alerta) throw new Error('El replay de ejemplo no trae ninguna amenaza_sostenida')
-  return { alerta, ejemplo: (respuestas.default as unknown as { ejemplo: Ejemplo }).ejemplo }
+  // Un JSON pequeño con solo la alerta y el ejemplo, generado por `generar_mocks.py`.
+  const { default: caso } = await import('../../mocks/datos/ejemplo-como-funciona.json')
+  return caso as unknown as Caso
 }
 
 function pasosDe({ alerta, ejemplo }: Caso): Paso[] {
@@ -49,8 +46,9 @@ function pasosDe({ alerta, ejemplo }: Caso): Paso[] {
       agente: 'observador',
       quien: 'Observador',
       titulo: 'Lanza una alerta',
-      cuerpo: alerta.descripcion,
-      detalle: [`${alerta.tipo} · minuto ${alerta.minuto}`],
+      // El título que ve quien mira el replay, en español y con coma, no el texto interno.
+      cuerpo: tituloAlerta(alerta),
+      detalle: [`Minuto ${minutoDeJuego({ ...alerta, periodo: alerta.periodo ?? 1 })} · Observador`],
     },
     {
       numero: 2,

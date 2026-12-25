@@ -1,4 +1,4 @@
-import { Check, Share2 } from 'lucide-react'
+import { Check, CircleCheck, Share2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { api, modoDemo, tieneRespuesta, type Partido, type PasoAnalista, type Respuesta } from '../../api'
@@ -83,17 +83,34 @@ function TarjetaImagen({
   const tablas = [...new Set(respuesta.fuentes.map((fuente) => fuente.tabla))]
   return (
     <div className={estilos.tarjeta} data-tarjeta-compartir>
-      <p className={estilos.tarjetaMarca}>TacticFox</p>
+      {/* La marca como en la cabecera: logo, «Tactic» en cal y «Fox» en zorro. */}
+      <p className={estilos.tarjetaMarca}>
+        <img src={`${import.meta.env.BASE_URL}tacticfox-logo-128.png`} alt="" width="72" height="72" />
+        <span>
+          Tactic<span className={estilos.tarjetaFox}>Fox</span>
+        </span>
+      </p>
       {partido && (
         <p className={estilos.tarjetaPartido}>
-          <Bandera seleccion={partido.local} /> {nombreSeleccion(partido.local)} {partido.goles_local}-{partido.goles_visitante}{' '}
+          <Bandera seleccion={partido.local} /> {nombreSeleccion(partido.local)} {partido.goles_local}–{partido.goles_visitante}{' '}
           {nombreSeleccion(partido.visitante)} <Bandera seleccion={partido.visitante} />
+          {partido.penaltis_local != null && partido.penaltis_visitante != null && (
+            <small>
+              ({partido.penaltis_local}–{partido.penaltis_visitante} pen.)
+            </small>
+          )}
         </p>
       )}
-      <p className={estilos.tarjetaPregunta}>{pregunta}</p>
-      <p className={estilos.tarjetaTexto}>{recortarParaTarjeta(respuesta.texto)}</p>
-      <p className={estilos.tarjetaSello}>Revisado por el Crítico: verificado</p>
-      <p className={estilos.tarjetaFuente}>Fuente: {tablas.length ? tablas.join(', ') : 'Gold'} · StatsBomb Open Data</p>
+      <div className={estilos.tarjetaCuerpo}>
+        <p className={estilos.tarjetaPregunta}>{pregunta}</p>
+        <p className={estilos.tarjetaTexto}>{recortarParaTarjeta(respuesta.texto)}</p>
+      </div>
+      <div className={estilos.tarjetaPie}>
+        <p className={estilos.tarjetaSello}>
+          <CircleCheck size={36} aria-hidden="true" /> Verificado por el Crítico
+        </p>
+        <p className={estilos.tarjetaFuente}>Fuente: {tablas.length ? tablas.join(', ') : 'Gold'} · StatsBomb Open Data</p>
+      </div>
     </div>
   )
 }

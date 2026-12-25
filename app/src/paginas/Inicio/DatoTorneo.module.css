@@ -17,12 +17,15 @@
 }
 
 .dato {
+  color: inherit;
+  text-decoration: none;
+}
+
+.contenido {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-xs) var(--espacio-lg);
-  color: inherit;
-  text-decoration: none;
 }
 
 /* Cada dato entra con un fundido corto (sin él, el cambio cada 6 s era un salto seco). */
@@ -49,9 +52,7 @@
 
 .etiqueta {
   color: var(--amarilla);
-  font: 600 var(--texto-sm) / 1 var(--cond);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font: 600 var(--texto-md) / 1 var(--cond);
 }
 
 .titular {
@@ -109,7 +110,8 @@
 .punto::before {
   width: 8px;
   height: 8px;
-  background: var(--linea);
+  /* --linea sobre --grada daba 1,3:1: los puntos inactivos casi no se veían. */
+  background: color-mix(in srgb, var(--cal-tenue) 45%, transparent);
   border-radius: 50%;
   content: '';
 }
