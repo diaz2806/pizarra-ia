@@ -7,7 +7,18 @@
   display: flex;
   align-items: center;
   gap: var(--espacio-md);
-  margin: 0 0 var(--espacio-md);
+  margin: var(--espacio-lg) 0 var(--espacio-md);
+}
+
+.banderaTitulo {
+  display: inline-flex;
+  flex: none;
+}
+
+.banderaTitulo svg {
+  width: 42px;
+  height: 28px;
+  border-radius: 3px;
 }
 
 .punto {
@@ -77,8 +88,9 @@
   list-style: none;
 }
 
+/* Las siete etapas caben a lo ancho en escritorio; en pantallas estrechas se desplazan. */
 .camino li {
-  flex: none;
+  flex: 1 0 88px;
 }
 
 .hito {
@@ -87,9 +99,9 @@
   flex-direction: column;
   align-items: center;
   gap: var(--espacio-xs);
-  min-width: 96px;
+  min-width: 88px;
   min-height: 44px;
-  padding: var(--espacio-md);
+  padding: var(--espacio-md) var(--espacio-sm);
   background: var(--estadio);
   border: 1px solid var(--linea);
   border-radius: var(--radio-dato);

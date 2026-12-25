@@ -390,3 +390,33 @@
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* Tablas del Markdown de un informe (el de la selección las usa): como las de Rival, con
+   las cifras alineadas. Sin esta clase salían sin bordes ni separación. */
+.tabla {
+  overflow-x: auto;
+  margin: var(--espacio-sm) 0 var(--espacio-md);
+}
+
+.tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--texto-md);
+}
+
+.tabla th,
+.tabla td {
+  padding: var(--espacio-sm) var(--espacio-md);
+  border-bottom: 1px solid var(--linea);
+  text-align: left;
+}
+
+.tabla thead th {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-weight: 500;
+}
+
+.tabla td {
+  font-variant-numeric: tabular-nums;
+}

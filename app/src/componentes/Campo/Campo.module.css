@@ -377,9 +377,12 @@
     width: 100%;
   }
 
+  /* «Red de pases» en una línea: con flex: 1 y el mismo ancho se partía en dos. */
   .opciones button {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 44px;
+    padding: var(--espacio-xs) var(--espacio-sm);
+    white-space: nowrap;
   }
 
   /* A 390 px una unidad del viewBox son ~3 px: flechas, orígenes y jugadores más grandes
