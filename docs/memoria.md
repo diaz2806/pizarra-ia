@@ -76,7 +76,7 @@ Detalle completo en [`docs/evaluacion-diciembre.md`](evaluacion-diciembre.md) (2
 | 8 | Fase 2: xT, estilos, Preparar rival, RAG, Langfuse, «Mi partido», demo estática | Fusionado; Pages se activa a mano |
 | 9 | README, vídeo y entrega | README al día; falta el vídeo |
 
-`python -m pytest -q` sobre `pre-deploy` el 24/12/2026: 796 tests pasados y 1 omitido, sin red ni base de datos real. «Fusionado» significa que está en `pre-deploy`.
+`python -m pytest -q` sobre `pre-deploy` el 24/12/2026: 796 tests pasados y 1 omitido, sin red ni base de datos real. «Fusionado» significa que está en `pre-deploy`. La cobertura se mide en el CI con umbral (90 % global y 100 % en `pizarra/metricas/`); el detalle y el porqué están en [`docs/cobertura.md`](cobertura.md).
 
 ## Límites conocidos
 
