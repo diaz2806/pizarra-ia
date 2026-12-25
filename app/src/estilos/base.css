@@ -64,8 +64,12 @@ h2 {
   font-size: var(--texto-sm);
 }
 
+/* El subtítulo de una tarjeta va siempre debajo del título, también en móvil. */
 h2 > .sub {
-  margin-left: 12px;
+  display: block;
+  margin-top: 2px;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
   font-family: var(--texto);
   font-weight: 400;
 }

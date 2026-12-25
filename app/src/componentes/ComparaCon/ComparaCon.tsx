@@ -1,3 +1,4 @@
+import { GitCompare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -47,6 +48,7 @@ export default function ComparaCon({ partidoId, jugadorId, local, visitante }: P
         aria-haspopup="dialog"
         onClick={() => setAbierto(true)}
       >
+        <GitCompare size={16} aria-hidden="true" />
         Comparar con…
       </button>
       <dialog

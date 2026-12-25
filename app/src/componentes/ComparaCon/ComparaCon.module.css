@@ -1,4 +1,10 @@
-.abrir,
+/* El mismo botón secundario que «Volver». */
+.abrir {
+  composes: volver from '../Volver/Volver.module.css';
+  cursor: pointer;
+  font-family: inherit;
+}
+
 .cerrar {
   display: inline-flex;
   align-items: center;
