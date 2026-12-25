@@ -37,6 +37,8 @@ export default function Momentum({
   const valor = (tramo: string, seleccion: string) =>
     tramos.datos.find((fila) => fila.tramo === tramo && fila.seleccion === seleccion)?.field_tilt ?? null
   const ancho = ANCHO / Math.max(nombres.length, 1)
+  // Con prórroga hay 8 tramos de 15' en el mismo ancho: el eje es de 120', no de 90'.
+  const prorroga = nombres.some((nombre) => nombre.startsWith('90-'))
   const entero = (n: number | null) => (n === null ? '–' : `${Math.round(n)}%`)
 
   return (
@@ -100,8 +102,8 @@ export default function Momentum({
         {/* El momento que se está viendo. */}
         {replay?.reloj && (
           <line
-            x1={avance(replay.reloj, false) * ANCHO}
-            x2={avance(replay.reloj, false) * ANCHO}
+            x1={avance(replay.reloj, prorroga) * ANCHO}
+            x2={avance(replay.reloj, prorroga) * ANCHO}
             y1={CENTRO - MEDIA - 2}
             y2={CENTRO + MEDIA + 4}
             stroke="var(--cal)"
@@ -112,7 +114,7 @@ export default function Momentum({
 
         {/* Una marca por alerta: al pulsarla, el replay salta a ese minuto. */}
         {alertas.map((alerta) => {
-          const x = avance(alerta, false) * ANCHO
+          const x = avance(alerta, prorroga) * ANCHO
           const minuto = minutoDeJuego(alerta)
           const completa = `${minuto} · ${tituloAlerta(alerta)}`
           // El texto entero sigue en el `<title>` y en el Vestuario.
@@ -135,7 +137,7 @@ export default function Momentum({
                 }
               }}
             >
-              <title>{`${minuto} · ${alerta.descripcion}`}</title>
+              <title>{completa}</title>
               <rect x={x - 16} y="0" width="32" height={CENTRO + MEDIA + 28} fill="transparent" />
               {/* Una línea fina y tenue baja de la ficha al eje: no cruza las cifras. */}
               <line

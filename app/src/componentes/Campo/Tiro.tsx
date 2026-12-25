@@ -4,7 +4,8 @@ import type { Jugada } from '../../replay/useReplay'
 import estilos from './Campo.module.css'
 import type { Lados } from './lados'
 
-/** Área proporcional al xG, con un mínimo para que se vea. */
+/** Área proporcional al xG, con un mínimo para que se vea. Sin xG, tamaño fijo y trazo
+ * discontinuo: no se inventa un tamaño que parezca un xG. */
 const radio = (xg: number | null) => Math.max(0.9, 5.2 * Math.sqrt(xg ?? 0.1))
 
 /** En móvil (medio campo ampliado) el radio mínimo y el borde son mayores para leerse. */
@@ -26,6 +27,7 @@ export default function Tiro({
   if (tiro.x === null || tiro.y === null) return null
   const [x, y] = lados.punto(tiro.seleccion, tiro.x, tiro.y)
   const r = legible ? radioLegible(tiro.xg) : radio(tiro.xg)
+  const discontinuo = tiro.xg === null ? '1 0.7' : undefined
   const detalle = [
     `${esGol(tiro) ? 'Gol' : 'Tiro'} de ${nombreSeleccion(tiro.seleccion)}`,
     tiro.jugador,
@@ -40,7 +42,7 @@ export default function Tiro({
       <title>{detalle}</title>
       {esGol(tiro) ? (
         <>
-          <circle className={estilos.anillo} cx={x} cy={y} r={r + 1.4} />
+          <circle className={estilos.anillo} cx={x} cy={y} r={r + 1.4} strokeDasharray={discontinuo} />
           <circle cx={x} cy={y} r={r} fill="var(--amarilla)" />
         </>
       ) : (
@@ -59,6 +61,7 @@ export default function Tiro({
             fill="transparent"
             stroke={lados.colorDe(tiro.seleccion)}
             strokeWidth={legible ? 0.9 : 0.7}
+            strokeDasharray={discontinuo}
           />
         </>
       )}

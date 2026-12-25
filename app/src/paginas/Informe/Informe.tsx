@@ -14,7 +14,8 @@ import Volver from '../../componentes/Volver/Volver'
 import { tituloAlerta } from '../../componentes/Vestuario/titulo'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { FASES, fechaLarga } from '../../fechas'
-import { minutoDeEnlace } from '../../replay/enlace'
+import { consultaDelMomento, minutoDeEnlace } from '../../replay/enlace'
+import { minutoDeJuego } from '../../replay/juego'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Informe.module.css'
 
@@ -246,18 +247,21 @@ function Momentos({ id, alertas }: { id: number; alertas: Alerta[] }) {
     <ol className={estilos.linea}>
       {alertas.map((alerta) => {
         const { icono: Icono, nombre } = ICONOS[alerta.tipo] ?? GENERICO
-        const minuto = minutoDeEnlace(alerta)
+        // Con la parte, el minuto se canta como en el Vestuario («45+2'»); sin ella, el de siempre.
+        const minuto = alerta.periodo
+          ? minutoDeJuego({ periodo: alerta.periodo, minuto: alerta.minuto, segundo: alerta.segundo })
+          : `${minutoDeEnlace(alerta)}'`
         return (
           <li key={`${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`} className={estilos.momento}>
-            <span className={estilos.minuto}>{minuto}'</span>
+            <span className={estilos.minuto}>{minuto}</span>
             <span className={estilos.icono} title={nombre}>
               <Icono aria-hidden="true" size={18} />
               <span className="solo-lectores">{nombre}: </span>
             </span>
             <div className={estilos.texto}>
               <p>{tituloAlerta(alerta)}</p>
-              <Link to={`/partido/${id}?minuto=${minuto}`} className={estilos.ver}>
-                Ver en el replay<span className="solo-lectores"> el minuto {minuto}</span>
+              <Link to={`/partido/${id}${consultaDelMomento(alerta)}`} className={estilos.ver}>
+                Ver en el replay<span className="solo-lectores"> en el {minuto}</span>
               </Link>
             </div>
           </li>

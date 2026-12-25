@@ -228,7 +228,8 @@ export interface EstadisticasJugador {
   tiros: number
   tiros_a_puerta: number
   goles: number
-  xg: number
+  /** Nulo si tiró y ningún tiro trae xG (Wyscout). */
+  xg: number | null
   regates_completados: number
   recuperaciones: number
   intercepciones: number
@@ -355,6 +356,8 @@ export interface Alerta {
   seleccion: string
   descripcion: string
   datos: Record<string, unknown>
+  /** La parte (1-4). Opcional: los datos anteriores al 25/12 no la traen. */
+  periodo?: number | null
 }
 
 export interface Veredicto {

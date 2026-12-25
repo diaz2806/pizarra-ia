@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, func, select
 
+from pizarra.consultas import Consultas
 from pizarra.gold import metricas, modelo
 from pizarra.ingesta import silver, subida
 from pizarra.ingesta.adaptadores.wyscout import DESPLAZAMIENTO_IDS as D, adaptar_partido
@@ -207,8 +208,13 @@ def test_de_punta_a_punta_pasa_por_ingerir_subido_y_salen_metricas(adaptado):
             aristas = conexion.execute(
                 select(func.count()).select_from(metricas.red_pases_arista)
             ).scalar()
+        jugadores = Consultas(engine).estadisticas_jugadores(partido_id)["datos"]
     finally:
         engine.dispose()
+
+    # Sin xG en los datos de origen: nulo para quien tiró, no un 0.
+    assert any(j["tiros"] for j in jugadores)
+    assert all(j["xg"] is None for j in jugadores if j["tiros"])
 
     assert (partido.goles_local, partido.goles_visitante) == (1, 0)
     assert {fila.formacion_inicial for fila in por_equipo.values()} == {"4-4-2", "4-3-3"}

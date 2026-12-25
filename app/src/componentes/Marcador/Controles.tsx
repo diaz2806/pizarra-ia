@@ -46,7 +46,7 @@ export default function Controles({
       : estado === 'terminado'
         ? ['Repetir', RotateCcw]
         : ['Reproducir', Play]
-  const prorroga = (reloj?.periodo ?? 0) > 2
+  const prorroga = replay.prorroga
   const jugado = reloj ? avance(reloj, prorroga) * 100 : 0
 
   return (

@@ -18,7 +18,9 @@ export const SIN_XG = 'sin xG en los datos de origen'
 
 const decimal = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const entero = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 0 })
-const porcentaje = (n: number) => `${entero(n)}%`
+// Como en Torneo, Rival y el radar: un decimal y espacio antes del %.
+const porcentaje = (n: number) =>
+  `${n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
 
 /**
  * Barras enfrentadas con los totales del partido de `resumen_partido` (gold.evento):

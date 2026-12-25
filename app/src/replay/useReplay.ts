@@ -52,6 +52,21 @@ function flujoVacio() {
 }
 
 /** Identifica una alerta como la API (`AlertaPedida`): minuto, segundo, tipo y selección. */
+interface Apertura {
+  minuto: number
+  periodo?: number
+}
+
+/**
+ * Si `evento` ya es del momento pedido o posterior. Con la parte, una parte posterior
+ * siempre llega y una anterior nunca: el 48' de la primera (45+3') no abre en la segunda.
+ */
+function llega(evento: { minuto: number; periodo: number }, pedida: Apertura): boolean {
+  if (pedida.periodo === undefined) return evento.minuto >= pedida.minuto
+  if (evento.periodo !== pedida.periodo) return evento.periodo > pedida.periodo
+  return evento.minuto >= pedida.minuto
+}
+
 export const claveDeAlerta = (alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>) =>
   `${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
 
@@ -98,8 +113,8 @@ export function useReplay(id: number) {
   const [, setCierre] = useState(0)
   // Cuenta los saltos del usuario: tras uno, la cola de goles se vacía (T802).
   const [salto, setSalto] = useState(0)
-  // Minuto pedido por `abrirEn` (T903) que aún espera a que llegue el flujo.
-  const apertura = useRef<number | null>(null)
+  // Minuto (y parte, si se sabe) pedido por `abrirEn` (T903) que aún espera al flujo.
+  const apertura = useRef<Apertura | null>(null)
 
   // El reloj del balón (T803): React solo repinta cada 50 ms, así que el balón se extrapola
   // desde la última marca con su propio `requestAnimationFrame`, sin renderizar.
@@ -137,7 +152,7 @@ export function useReplay(id: number) {
         alEvento(evento) {
           const anterior = ultimo()
           // El primer evento del minuto pedido o posterior: el reloj queda en el anterior.
-          if (apertura.current !== null && evento.minuto >= apertura.current)
+          if (apertura.current !== null && llega(evento, apertura.current))
             cerrarApertura(anterior?.t ?? 0, false)
           const segundo = evento.minuto * 60 + evento.segundo
           if (anterior && evento.periodo !== anterior.periodo) datos.desfase = anterior.t - segundo
@@ -247,12 +262,12 @@ export function useReplay(id: number) {
    * Abre el replay en pausa en el `minuto` de juego (el que se canta: el 73' incluye hasta
    * el 73:59), con las alertas anteriores ya en el Vestuario. Pasado el final, abre al final.
    */
-  function abrirEn(minuto: number) {
-    apertura.current = minuto
+  function abrirEn(minuto: number, periodo?: number) {
+    const pedida = (apertura.current = { minuto, periodo })
     if (!parar.current) return descargar()
     // Ya había una descarga: se resuelve con lo recibido, o espera a lo que falta.
     const { jugadas, completo } = flujo.current
-    const i = jugadas.findIndex((jugada) => jugada.minuto >= minuto)
+    const i = jugadas.findIndex((jugada) => llega(jugada, pedida))
     if (i >= 0) cerrarApertura(jugadas[i - 1]?.t ?? 0, false)
     else if (completo) cerrarApertura(jugadas[jugadas.length - 1]?.t ?? 0, true)
   }
@@ -301,6 +316,11 @@ export function useReplay(id: number) {
     explicaciones: flujo.current.explicaciones,
     descargado: completo,
     cortado,
+    /**
+     * Si el partido tiene prórroga, por lo descargado (va por delante del reloj): la barra
+     * y las marcas se miden sobre 120' desde el principio, no al llegar al 91'.
+     */
+    prorroga: (jugadas[jugadas.length - 1]?.periodo ?? 0) >= 3,
   }
 }
 

@@ -82,7 +82,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
 
   const tiros = datos.datos
   const goles = tiros.filter((tiro) => tiro.es_gol).length
-  const resumen = `Mapa de tiros: ${tiros.length} tiros y ${goles} goles. Cada selección ataca hacia su portería.`
+  const resumen = `Mapa de tiros: ${tiros.length} tiros y ${goles} goles. Cada selección ataca hacia la portería rival.`
 
   return (
     <>
@@ -131,6 +131,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
           Gol
         </span>
         <span>Tamaño = xG</span>
+        {tiros.some((tiro) => tiro.xg === null) && <span>Trazo discontinuo = sin xG (tamaño fijo)</span>}
         <span>Círculo vacío = tiro sin gol</span>
       </div>
     </>

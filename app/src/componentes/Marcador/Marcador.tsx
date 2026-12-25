@@ -84,7 +84,7 @@ export default function Marcador({
             entra con un fundido a los 0,9 s de la secuencia y se retira solo. */}
         <p key={autor?.n} className={estilos.autor} aria-hidden="true">
           {autor &&
-            `Gol: ${autor.tipo === 'Own Goal For' ? 'en propia puerta' : autor.jugador} ${minutoDeJuego(autor)}`}
+            `Gol: ${autor.tipo === 'Own Goal For' ? 'en propia puerta' : nombreCorto({ jugador: autor.jugador ?? '' })} ${minutoDeJuego(autor)}`}
         </p>
         <div className={estilos.pie}>
           <p className={estilos.contexto}>
