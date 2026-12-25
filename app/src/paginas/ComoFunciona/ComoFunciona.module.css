@@ -217,8 +217,106 @@
   }
 }
 
+/* Un ejemplo de verdad (T2604): cuatro tarjetas con una flecha al siguiente paso. */
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paso {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--grada-alta);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-panel);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  overflow-wrap: anywhere;
+}
+
+.dentro .paso {
+  opacity: 1;
+  transform: none;
+}
+
+.pasoSello {
+  border-color: var(--cesped-claro);
+}
+
+.pasoCabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pasoCabecera h3 {
+  margin: 0;
+}
+
+.pasoQuien {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+.paso p {
+  margin: 0;
+}
+
+.pasoDetalle {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}
+
+/* La flecha al siguiente paso: a la derecha en fila y debajo en columna. */
+.pasoFlecha {
+  position: absolute;
+  top: 50%;
+  right: -26px;
+  width: 24px;
+  color: var(--cal-tenue);
+  font-size: 22px;
+  line-height: 1;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 960px) {
+  .pasos {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .pasoFlecha {
+    top: auto;
+    right: 50%;
+    bottom: -30px;
+    transform: translateX(50%) rotate(90deg);
+  }
+}
+
 /* Con poco movimiento todo aparece quieto y en su estado final. */
 @media (prefers-reduced-motion: reduce) {
+  .paso {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    transition-delay: 0s !important;
+  }
+
   .nodo,
   .agente,
   .respuesta,

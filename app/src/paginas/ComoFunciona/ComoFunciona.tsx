@@ -9,6 +9,7 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import { useConsulta } from '../../useConsulta'
 import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './ComoFunciona.module.css'
+import EjemploDeVerdad from './Ejemplo'
 import Flujo, { type Nodo } from './Flujo'
 import { sinMovimiento, useAlEntrar } from './useAlEntrar'
 
@@ -300,6 +301,12 @@ export default function ComoFunciona() {
       >
         <Rag estrecho={estrecho} />
       </Bloque>
+
+      <section className={`panel ${estilos.bloque}`} aria-labelledby="ejemplo" data-bloque="ejemplo">
+        <h2 id="ejemplo">Un ejemplo de verdad</h2>
+        <p className="sub">Un caso de la final, paso a paso, con los datos de ejemplo del propio proyecto.</p>
+        <EjemploDeVerdad />
+      </section>
 
       <Link to="/mi-partido" className={estilos.analiza}>
         Analiza tu partido
