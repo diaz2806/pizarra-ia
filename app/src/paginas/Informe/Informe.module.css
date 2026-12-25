@@ -243,6 +243,11 @@
   text-align: center;
 }
 
+/* El pie de papel solo sale al imprimir. */
+.pie {
+  display: none;
+}
+
 @media (max-width: 1024px) {
   .rejilla {
     grid-template-columns: minmax(0, 1fr);
@@ -273,12 +278,54 @@
   }
 }
 
-/* Impresión: fondo blanco, sin controles y a dos hojas A4. Los colores (--cal, --grada…) los
-   pasa a tinta `base.css`; aquí solo se compacta. */
+/* Impresión (T2402): A4 vertical con márgenes de 15 mm, fondo blanco, sin cabecera, controles
+   ni chips ⓘ, y con pie de fuente y fecha. Los colores (--cal, --grada…) los pasa a tinta
+   `base.css`; aquí solo se compacta. */
+@page {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
 @media print {
   .acciones,
-  .ver {
+  .ver,
+  .cita,
+  .informe details,
+  :global(.pie),
+  :global(section[aria-labelledby='fuentes-vista']) {
     display: none;
+  }
+
+  .pie {
+    display: block;
+    padding-top: var(--espacio-sm);
+    border-top: 1px solid #999;
+    color: #000;
+    font-size: 10px;
+    text-align: center;
+    break-inside: avoid;
+  }
+
+  /* En blanco y negro el texto va siempre en negro y los datos con borde, no solo con color. */
+  .informe,
+  .informe .sub,
+  .nombre,
+  .cifra,
+  .minuto,
+  .guion,
+  .seleccionJugadores {
+    color: #000;
+  }
+
+  .icono {
+    background: #fff;
+    border-color: #000;
+  }
+
+  .jugadores,
+  .momentos,
+  .selecciones > div {
+    break-inside: avoid;
   }
 
   .informe {
@@ -306,8 +353,14 @@
     break-after: avoid;
   }
 
+  /* Cifras clave y jugadores lado a lado: ahorra media hoja. */
   .rejilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--espacio-md);
+  }
+
+  .selecciones {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .resultado {
