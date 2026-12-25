@@ -1,6 +1,6 @@
 # Pendiente para la entrega (28/01/2027)
 
-Estado a 23/12/2026 sobre `pre-deploy`.
+Estado a 25/12/2026 sobre `pre-deploy`.
 
 ## Hecho
 - Memoria principal enviada y aceptada por el tutor (15/12).
@@ -16,21 +16,32 @@ Estado a 23/12/2026 sobre `pre-deploy`.
 ## Sin probar con datos reales
 - [ ] DAG completo con la imagen de pgvector y la tarea `indexar_rag`; contar `gold.fragmento`.
 - [ ] `scripts/precalentar.py --alertas` (explicaciones proactivas).
-- [ ] Evaluación completa tras #127, #128 y #129. Última referencia parcial: dato 31/35 y tácticas unos 2,6/5.
+- [ ] Evaluación completa con lo del 24-25/12 (tiempo máximo real, ámbito y unidad del Crítico, `ranking_torneo`, otro partido por selección). Última referencia: dato 35/35, tácticas 4,4/5, maliciosas 25/27, torneo 5/7 (`docs/evaluacion-diciembre.md`).
 
 ## Fase 1 (10/01)
-- [ ] Fusionar `pre-deploy` → `main` (PR #119) cuando la evaluación salga bien.
+- [x] `pre-deploy` → `main` (#119, 23/12).
+- [ ] Volver a pasar `pre-deploy` → `main` tras la evaluación completa (más de 200 commits desde #119).
 
 ## Fase 2 (21/01)
 - [ ] Momentos clave a mano de al menos dos partidos más (hoy solo la final) y medir el Observador con ellos.
 - [ ] Decidir el despliegue: respuestas precalculadas sin modelo en vivo (recomendado), con la API de Claude para preguntas libres, o sin despliegue.
-- [ ] Hallazgos visuales de prioridad baja de `docs/revision-visual.md` (lote 18).
-- [ ] Accesibilidad con axe, humo de la demo en el CI y el xT de otro partido (lote 19).
-- [ ] Compartir como imagen, mapa de calor, transiciones y dato del torneo (lote 20).
-- [ ] Resumen del Observador en todos los partidos, comprobación previa de «Mi partido» y `docs/api.md` (lote 21).
+- [x] Hallazgos visuales de prioridad baja de `docs/revision-visual.md` (lote 18).
+- [x] Accesibilidad con axe, humo de la demo en el CI y el xT de otro partido (lote 19).
+- [x] Compartir como imagen, mapa de calor, transiciones y dato del torneo (lote 20).
+- [x] Resumen del Observador en todos los partidos, comprobación previa de «Mi partido» y `docs/api.md` (lote 21).
+
+## Hecho del 24 al 25/12
+- Lotes 15 a 26: tiempo máximo real del Analista, aviso de base de datos desactualizada, CI, ámbito del Crítico (ADR 0011), arquitectura y memoria al día, accesibilidad, rendimiento, contrato de la API, cobertura (métricas al 100 %), auditoría de dependencias, penaltis en el marcador, demo estática sin enlaces rotos.
+- Dos revisiones a fondo (#232, #235) y unidad de las cifras en el Crítico (ADR 0012).
+
+## Decisiones pendientes de Alberto
+- [ ] `cambios_de_sistema` cuenta los `Tactical Shift` (3 en la final) aunque solo 1 cambia el dibujo; la pregunta D28 espera 3.
+- [ ] `PIZARRA_LLM_TIMEOUT` es 300 s y el ADR 0004 (aceptado) dice 120 s: ADR nuevo o volver a 120.
+- [ ] React Router 7 para cerrar los avisos de `npm audit` (`docs/seguridad.md`).
+- [ ] Aceptar los ADR 0011 y 0012 (ahora «Propuesto»).
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
 - [ ] Vídeo de demostración y enlace en el README (el bloque opcional de «Mi partido» está en `docs/video-demo.md`).
-- [ ] Lote 14: adaptador de Wyscout para «Mi partido» (ver `docs/formato-mi-partido.md`).
+- [x] Lote 14: adaptador de Wyscout para «Mi partido» (ver `docs/formato-mi-partido.md`).
 - [ ] Repasar el README con el estado final y las cifras de la evaluación.

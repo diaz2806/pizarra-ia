@@ -15,6 +15,23 @@ def test_el_patron_detecta_los_temporales_en_cualquier_extension():
         assert not SOSPECHOSO.search(nombre), nombre
 
 
+def sueltos_mjs_en_app(raiz: Path) -> list[str]:
+    """Scripts `.mjs` sueltos en la raíz de `app/` (los buenos viven en `app/scripts/`)."""
+    return sorted(p.name for p in (raiz / "app").glob("*.mjs"))
+
+
+def test_el_detector_de_mjs_sueltos_ve_un_fichero_nuevo(tmp_path):
+    (tmp_path / "app" / "scripts").mkdir(parents=True)
+    (tmp_path / "app" / "scripts" / "captura.mjs").write_text("")
+    assert sueltos_mjs_en_app(tmp_path) == []
+    (tmp_path / "app" / "_conv.mjs").write_text("")
+    assert sueltos_mjs_en_app(tmp_path) == ["_conv.mjs"]
+
+
+def test_no_hay_mjs_sueltos_en_app():
+    assert sueltos_mjs_en_app(RAIZ) == [], "Mueve el script a app/scripts/ o bórralo"
+
+
 def test_no_hay_ficheros_de_depuracion_en_el_repo():
     try:
         ficheros = subprocess.run(
