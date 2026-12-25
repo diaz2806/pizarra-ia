@@ -388,6 +388,40 @@ async function momentum(pagina, capturar) {
   }
 }
 
+// T2004 · La franja «Dato del torneo» de Inicio: cuatro datos con su ⓘ, que se pausan y se eligen con los puntos.
+async function datoTorneo(pagina, pantalla, fallos, destino) {
+  const donde = `inicio-dato-torneo ${pantalla}`
+  try {
+    const franja = pagina.locator('[data-dato-torneo]')
+    await franja.waitFor({ timeout: 5000 })
+    const puntos = franja.getByRole('button', { name: /^Ver: / })
+    if ((await puntos.count()) !== 4) fallos.push(`${donde}: no hay cuatro datos`)
+    if ((await franja.getByLabel(/^Fuente: /).count()) !== 1) fallos.push(`${donde}: falta el ⓘ de la fuente`)
+    const pausa = franja.getByRole('button', { name: 'Pausar la rotación de datos' })
+    await pausa.click()
+    if (!(await franja.getByRole('button', { name: 'Reanudar la rotación de datos' }).count())) {
+      fallos.push(`${donde}: no se puede pausar`)
+    }
+    const vistos = new Set()
+    for (let i = 0; i < 4; i++) {
+      await puntos.nth(i).click()
+      vistos.add(await franja.locator('a').first().textContent())
+    }
+    if (vistos.size !== 4) fallos.push(`${donde}: los cuatro datos no son distintos`)
+    await puntos.nth(0).click()
+    await franja.scrollIntoViewIfNeeded()
+    await franja.screenshot({ path: `${destino}inicio-dato-torneo-${pantalla}.png` })
+    // Pausada, no cambia sola: pasados 6,5 s sigue el mismo dato.
+    if (pantalla === 'escritorio') {
+      const antes = await franja.locator('a').first().textContent()
+      await pagina.waitForTimeout(6500)
+      if ((await franja.locator('a').first().textContent()) !== antes) fallos.push(`${donde}: rota estando en pausa`)
+    }
+  } catch (error) {
+    fallos.push(`${donde}: ${error.message}`)
+  }
+}
+
 // El cara a cara con las cinco filas.
 async function caraACara(pagina, capturar) {
   await abrirPestana(pagina, 'Datos')
@@ -1379,6 +1413,7 @@ try {
       for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
         fallos.push(`${nombre} ${pantalla}: ${problema}`)
       }
+      if (nombre === 'inicio') await datoTorneo(pagina, pantalla, fallos, destino)
       if (nombre === 'jugador') {
         await paginaJugador(pagina, async (momento) => {
           await pagina.waitForTimeout(200)

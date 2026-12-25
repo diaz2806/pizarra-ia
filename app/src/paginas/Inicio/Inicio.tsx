@@ -11,6 +11,7 @@ import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
 import ListaSelecciones from '../Seleccion/ListaSelecciones'
 import { caminoDe, caminoHasta, campeona, montarCuadro, RONDAS, type Cruce } from './cuadro'
+import DatoTorneo from './DatoTorneo'
 import FinalDestacada from './FinalDestacada'
 import estilos from './Inicio.module.css'
 
@@ -169,6 +170,8 @@ export default function Inicio() {
         </div>
         <ChipFuente fuente={consulta.fuente} />
       </div>
+
+      <DatoTorneo />
 
       {final && <FinalDestacada partido={final} />}
 

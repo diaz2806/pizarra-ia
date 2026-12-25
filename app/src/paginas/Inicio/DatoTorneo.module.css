@@ -1,0 +1,83 @@
+.franja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: var(--separacion);
+}
+
+.cuerpo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dato {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dato:hover .titular {
+  text-decoration: underline;
+}
+
+.etiqueta {
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.titular {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.cifra {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.mando {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.puntos {
+  display: flex;
+}
+
+/* El botón mide 44 px para poder pulsarlo; el punto que se ve es el ::before. */
+.punto,
+.pausa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.punto::before {
+  width: 8px;
+  height: 8px;
+  background: var(--linea);
+  border-radius: 50%;
+  content: '';
+}
+
+.activo::before {
+  background: currentcolor;
+}
