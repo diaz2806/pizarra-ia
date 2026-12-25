@@ -32,6 +32,8 @@ const RUTAS = {
   'informe-subido': '/partido/2000000002/informe',
   // T1402: un partido de Wyscout, sin xG: las tarjetas de xG dicen que falta, no ponen 0.
   'mi-partido-wyscout-sin-xg': '/partido/2000000003',
+  // T2303: una ruta desconocida (captura `no-encontrada`); `sin-conexion` va en `sinConexion()`.
+  'no-encontrada': '/jugada/que-no-existe',
 }
 const PANTALLAS = {
   escritorio: { width: 1440, height: 900 },
@@ -1237,6 +1239,39 @@ async function modoTele(navegador, base, fallos) {
   }
 }
 
+// T2303 · «No encontramos esta jugada» y la API caída (marca `pizarra:sin-conexion`): capturas
+// `sin-conexion-*` con el aviso y «Reintentar», y comprobación de `prefers-reduced-motion`.
+async function sinConexion(navegador, base, fallos) {
+  for (const pantalla of ['escritorio', 'movil']) {
+    const donde = `sin-conexion ${pantalla}`
+    const pagina = await navegador.newPage({ viewport: PANTALLAS[pantalla], reducedMotion: 'reduce' })
+    try {
+      await pagina.addInitScript(() => sessionStorage.setItem('pizarra:sin-conexion', 'partido'))
+      await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
+      const aviso = pagina.getByRole('alert')
+      await aviso.getByText('No hay conexión con la API.').waitFor({ timeout: 8000 })
+      await pagina.evaluate(() => document.fonts.ready)
+      await pagina.screenshot({ path: `${destino}sin-conexion-${pantalla}.png` })
+      const sobra = await pagina.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      if (sobra > 0) fallos.push(`${donde}: ${sobra}px de scroll horizontal`)
+      for (const problema of await comprobarAccesibilidad(pagina, { movil: pantalla === 'movil' })) {
+        fallos.push(`${donde}: ${problema}`)
+      }
+      // Con `reduce`, ninguna animación ni transición sigue corriendo en el aviso ni en su botón.
+      const animadas = await pagina.evaluate(() => document.getAnimations().length)
+      if (animadas > 0) fallos.push(`${donde}: con reduced-motion hay ${animadas} animaciones`)
+      await pagina.evaluate(() => sessionStorage.removeItem('pizarra:sin-conexion'))
+      await aviso.getByRole('button', { name: 'Reintentar' }).click()
+      await aviso.waitFor({ state: 'detached', timeout: 8000 })
+    } catch (error) {
+      fallos.push(`${donde}: ${error.message}`)
+    }
+    await pagina.close()
+  }
+}
+
 // Modo estático (demo de GitHub Pages, T702): el recorrido de `demo.mjs` con capturas de
 // cada paso, en escritorio y móvil, sobre una exportación de la final hecha con T701.
 async function variantEstatica(navegador, fallos) {
@@ -1424,6 +1459,7 @@ try {
   }
   await estadosConForma(navegador, base, fallos)
   await modoTele(navegador, base, fallos)
+  await sinConexion(navegador, base, fallos)
   await comoFuncionaSinMovimiento(navegador, base, fallos)
   await variantEstatica(navegador, fallos)
 } finally {

@@ -6,6 +6,7 @@ import ComparaCon from '../../componentes/ComparaCon/ComparaCon'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
 import Volver from '../../componentes/Volver/Volver'
+import NoEncontrada from '../NoEncontrada/NoEncontrada'
 import { coloresPartido } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Jugador.module.css'
@@ -14,7 +15,7 @@ export default function Jugador() {
   const { id, jid } = useParams()
   const partidoId = Number(id)
   const jugadorId = Number(jid)
-  const { datos, error, reintentar } = useConsulta(async () => {
+  const { datos, error, noEncontrado, sinConexion, reintentar } = useConsulta(async () => {
     const [partido, jugador] = await Promise.all([
       api.partido(partidoId),
       api.jugador(partidoId, jugadorId),
@@ -23,13 +24,20 @@ export default function Jugador() {
   }, `${id}/${jid}`)
   const volver = <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
 
+  if (noEncontrado) {
+    return <NoEncontrada detalle="Ese jugador no está en los datos de este partido." />
+  }
   if (error)
     return (
       <main>
         <h1 className="solo-lectores">Jugador en el partido</h1>
         <Hueco
           estado="error"
-          texto={`No se ha podido cargar al jugador. ${error}.`}
+          texto={
+            sinConexion
+              ? 'No hay conexión con la API.'
+              : `No se ha podido cargar al jugador. ${error}.`
+          }
           alReintentar={reintentar}
         >
           {volver}
