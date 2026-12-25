@@ -125,6 +125,24 @@ class _Exportacion:
         self.escribir(relativa, respuesta.content)
         return None if markdown else respuesta.json()
 
+    def alineacion(self, app, partido_id, seleccion):
+        """Ids de titulares y suplentes que entraron de `seleccion` en el partido.
+
+        Incluye, por tanto, a los goleadores del torneo que jugaron este partido: su página
+        es `/partido/<id>/jugador/<jid>`, así que solo existe en los partidos donde jugaron.
+        """
+        try:
+            filas = app.state.gold().alineaciones(partido_id, seleccion)["datos"]
+        except Exception as error:  # noqa: BLE001 - un fallo no debe tumbar la exportación
+            self.omitir(f"alineaciones de {seleccion} en {partido_id}", str(error))
+            return set()
+        return {
+            fila["jugador_id"]
+            for grupo in ("titulares", "suplentes")
+            for fila in filas[grupo]
+            if fila.get("jugador_id") is not None
+        }
+
     def replay(self, partido_id):
         ruta = f"/api/partidos/{partido_id}/replay?velocidad={VELOCIDAD_REPLAY}"
         respuesta = self.cliente.get(ruta)
@@ -233,6 +251,8 @@ def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
             red = exportacion.traer(f"{base}/red-pases/{nombre}")
             if red:
                 jugadores.update(nodo["jugador_id"] for nodo in red["datos"]["nodos"])
+            # Quien juega sin completar pases (o los goleadores) también tiene enlace.
+            jugadores.update(exportacion.alineacion(app, partido_id, nombre))
         for jugador_id in sorted(jugadores):
             exportacion.traer(f"{base}/jugadores/{jugador_id}")
         exportacion.replay(partido_id)
