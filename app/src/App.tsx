@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Route, Routes, useLocation } from 'react-router-dom'
 
 import { modoDemo, usaMocks } from './api'
@@ -9,6 +10,7 @@ import Hueco from './componentes/Hueco/Hueco'
 import Splash from './componentes/Splash/Splash'
 import Inicio from './paginas/Inicio/Inicio'
 import NoEncontrada from './paginas/NoEncontrada/NoEncontrada'
+import './estilos/animaciones.css'
 
 // Inicio es la ruta de entrada: va en el bundle inicial. El resto se carga al navegar.
 const Camisetas = lazy(() => import('./paginas/Camisetas/Camisetas'))
@@ -22,8 +24,32 @@ const Rival = lazy(() => import('./paginas/Rival/Rival'))
 const Seleccion = lazy(() => import('./paginas/Seleccion/Seleccion'))
 const Torneo = lazy(() => import('./paginas/Torneo/Torneo'))
 
+type ConTransicion = Document & { startViewTransition?: (alTerminar: () => void) => unknown }
+
+/**
+ * La ubicación que se pinta. Con View Transitions (y sin prefers-reduced-motion) el cambio de
+ * página se hace dentro de `startViewTransition`, que funde la página vieja con la nueva;
+ * sin la API, o con movimiento reducido, cambia al instante.
+ */
+function useUbicacionConFundido() {
+  const ubicacion = useLocation()
+  const [mostrada, setMostrada] = useState(ubicacion)
+  useEffect(() => {
+    if (ubicacion === mostrada) return
+    const doc = document as ConTransicion
+    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!doc.startViewTransition || quieto || ubicacion.pathname === mostrada.pathname) {
+      setMostrada(ubicacion)
+      return
+    }
+    doc.startViewTransition(() => flushSync(() => setMostrada(ubicacion)))
+  }, [ubicacion, mostrada])
+  return mostrada
+}
+
 export default function App() {
-  const { pathname } = useLocation()
+  const ubicacion = useUbicacionConFundido()
+  const { pathname } = ubicacion
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   return (
@@ -34,7 +60,7 @@ export default function App() {
       <ProveedorFuentes>
         {/* TODO(T904): sustituir este «Cargando» por un esqueleto con la forma de la página. */}
         <Suspense fallback={<Hueco texto="Cargando…" />}>
-        <Routes>
+        <Routes location={ubicacion}>
           <Route path="/" element={<Inicio />} />
           <Route path="/partido/:id" element={<Partido />} />
           <Route path="/partido/:id/informe" element={<Informe />} />

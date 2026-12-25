@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
-import { exportarPrueba, recorrer, servirDemo } from './demo.mjs'
+import { esperarAnimaciones, exportarPrueba, recorrer, servirDemo } from './demo.mjs'
 
 const RUTAS = {
   inicio: '/',
@@ -1364,6 +1364,7 @@ try {
         throw error
       }
       await pagina.evaluate(() => document.fonts.ready)
+      await esperarAnimaciones(pagina)
       if (nombre === 'como-funciona') await comoFunciona(pagina, fallos)
       // La primera es lo que se ve al entrar; la segunda, la página entera.
       await pagina.screenshot({ path: `${destino}${nombre}-${pantalla}.png` })

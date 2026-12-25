@@ -77,6 +77,22 @@ export async function servirDemo(carpeta) {
   }
 }
 
+/**
+ * T2003: espera a que acaben las entradas de tarjetas y el recuento de las cifras, para que la
+ * captura salga con los valores finales. No toca el resto de animaciones (bucles, el gol pausado).
+ */
+export async function esperarAnimaciones(pagina) {
+  await pagina.waitForFunction(
+    () =>
+      !document.querySelector('[data-contando]') &&
+      document
+        .getAnimations()
+        .every((a) => a.animationName !== 'entra-tarjeta' || a.playState === 'finished'),
+    null,
+    { timeout: 5000 },
+  )
+}
+
 const esperar = (condicion, mensaje) => {
   if (!condicion) throw new Error(mensaje)
 }
@@ -100,6 +116,7 @@ export async function recorrer(pagina, base, capturar = async () => {}) {
   }
   const tomar = async (nombre) => {
     await pagina.evaluate(() => document.fonts.ready)
+    await esperarAnimaciones(pagina)
     await capturar(nombre)
   }
 

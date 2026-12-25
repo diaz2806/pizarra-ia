@@ -1,0 +1,42 @@
+/* T2003 · Transiciones entre páginas y entrada de tarjetas. */
+
+/* Fundido corto entre páginas (View Transitions API; sin ella no pasa nada). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+}
+
+/* Las tarjetas de cifras entran escalonadas: opacidad y 8 px de desplazamiento, 40 ms entre una y
+   otra. Retardo máximo 120 ms + 180 ms de animación = 300 ms en total. */
+@keyframes entra-tarjeta {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[data-tarjetas] > * {
+  animation: entra-tarjeta 180ms ease-out both;
+}
+
+[data-tarjetas] > :nth-child(2) { animation-delay: 40ms; }
+[data-tarjetas] > :nth-child(3) { animation-delay: 80ms; }
+[data-tarjetas] > :nth-child(n + 4) { animation-delay: 120ms; }
+
+/* Con prefers-reduced-motion no se mueve nada. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  [data-tarjetas] > * {
+    animation: none !important;
+  }
+}

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api, type Consulta, type Fuente, type JugadorEnPartido } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import ComparaCon from '../../componentes/ComparaCon/ComparaCon'
+import Contador from '../../componentes/Contador/Contador'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
 import Volver from '../../componentes/Volver/Volver'
@@ -90,7 +91,9 @@ function Tarjeta({
         <h3>{nombre}</h3>
         <ChipFuente fuente={fuente} />
       </div>
-      <p className={estilos.valor}>{valor}</p>
+      <p className={estilos.valor}>
+        <Contador valor={valor} />
+      </p>
       {nota && <p className={estilos.nota}>{nota}</p>}
     </li>
   )
@@ -108,7 +111,7 @@ function Cifras({ jugador }: { jugador: Consulta<JugadorEnPartido> }) {
       <h2 id="cifras" className="solo-lectores">
         Cifras del partido
       </h2>
-      <ul className={estilos.tarjetas}>
+      <ul className={estilos.tarjetas} data-tarjetas>
         <Tarjeta
           nombre="Minutos"
           valor={`${minutos}'`}
