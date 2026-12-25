@@ -24,11 +24,14 @@ function MiniMomentum({ partido, tramos }: { partido: Partido; tramos: MetricaTr
   const [colorLocal, colorVisitante] = coloresPartido(partido.local, partido.visitante)
   const nombres = [...new Set(tramos.map((fila) => fila.tramo))]
   const valor = (tramo: string, seleccion: string) =>
-    tramos.find((fila) => fila.tramo === tramo && fila.seleccion === seleccion)?.field_tilt ?? 0
+    tramos.find((fila) => fila.tramo === tramo && fila.seleccion === seleccion)?.field_tilt ?? null
   const ancho = ANCHO / Math.max(nombres.length, 1)
   const barra = ancho * 0.7
   const resumen = `Dominio territorial por tramo, ${sigla(partido.local)} arriba y ${sigla(partido.visitante)} abajo: ${nombres
-    .map((tramo) => `${tramo}' ${sigla(partido.local)} ${Math.round(valor(tramo, partido.local))}%`)
+    .map((tramo) => {
+      const v = valor(tramo, partido.local)
+      return `${tramo}' ${sigla(partido.local)} ${v === null ? 'sin dato' : `${Math.round(v)}%`}`
+    })
     .join(', ')}`
 
   return (
@@ -37,12 +40,18 @@ function MiniMomentum({ partido, tramos }: { partido: Partido; tramos: MetricaTr
       <line x1="0" x2={ANCHO} y1={CENTRO} y2={CENTRO} stroke="var(--linea)" strokeWidth="1" />
       {nombres.map((tramo, i) => {
         const x = i * ancho + (ancho - barra) / 2
-        const local = (valor(tramo, partido.local) / 100) * MEDIA
-        const visitante = (valor(tramo, partido.visitante) / 100) * MEDIA
+        const vLocal = valor(tramo, partido.local)
+        const vVisitante = valor(tramo, partido.visitante)
+        const local = ((vLocal ?? 0) / 100) * MEDIA
+        const visitante = ((vVisitante ?? 0) / 100) * MEDIA
         return (
           <g key={tramo}>
-            <rect x={x} y={CENTRO - local} width={barra} height={local} rx="1.5" fill={colorLocal} />
-            <rect x={x} y={CENTRO} width={barra} height={visitante} rx="1.5" fill={colorVisitante} />
+            {vLocal !== null && (
+              <rect x={x} y={CENTRO - local} width={barra} height={local} rx="1.5" fill={colorLocal} />
+            )}
+            {vVisitante !== null && (
+              <rect x={x} y={CENTRO} width={barra} height={visitante} rx="1.5" fill={colorVisitante} />
+            )}
           </g>
         )
       })}
