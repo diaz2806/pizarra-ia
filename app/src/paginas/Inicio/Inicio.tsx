@@ -13,6 +13,7 @@ import ListaSelecciones from '../Seleccion/ListaSelecciones'
 import { caminoDe, caminoHasta, campeona, montarCuadro, RONDAS, type Cruce } from './cuadro'
 import DatoTorneo from './DatoTorneo'
 import FinalDestacada from './FinalDestacada'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Inicio.module.css'
 
 const GRUPOS = ['A', 'B', 'C', 'D', 'E', 'F'] as const
@@ -123,6 +124,7 @@ function FilaGrupo({ partido }: { partido: Partido }) {
 }
 
 export default function Inicio() {
+  useTituloPagina('Inicio')
   const { datos: consulta, error, reintentar } = useConsulta(() => api.partidos(), 'partidos')
   // Cruce del cuadro sobre el que está el ratón o el foco.
   const [resaltado, setResaltado] = useState<number | null>(null)

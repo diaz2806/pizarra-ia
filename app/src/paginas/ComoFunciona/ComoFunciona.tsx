@@ -7,6 +7,7 @@ import { api, type Respuesta } from '../../api'
 import Camiseta, { type Agente } from '../../componentes/Camiseta/Camiseta'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { useConsulta } from '../../useConsulta'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './ComoFunciona.module.css'
 import Flujo, { type Nodo } from './Flujo'
 import { sinMovimiento, useAlEntrar } from './useAlEntrar'
@@ -254,6 +255,7 @@ function Rag({ estrecho }: { estrecho: boolean }) {
 }
 
 export default function ComoFunciona() {
+  useTituloPagina('Cómo funciona')
   const estrecho = useEstrecho()
   return (
     <main className={estilos.pagina}>

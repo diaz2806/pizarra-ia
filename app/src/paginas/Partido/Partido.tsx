@@ -17,7 +17,10 @@ import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
 import { leerMinuto, leerPeriodo } from '../../replay/enlace'
 import { useReplay } from '../../replay/useReplay'
+import { nombreSeleccion } from '../../estilos/selecciones'
+import { FASES } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Partido.module.css'
 
 // En móvil se ve una cada vez; en pantallas mayores, todas.
@@ -35,6 +38,13 @@ export default function Partido() {
   const { datos: partido, error, noEncontrado, sinConexion, reintentar } = useConsulta(
     () => api.partido(id),
     id,
+  )
+
+  const d = partido?.datos
+  useTituloPagina(
+    d
+      ? `${FASES[d.fase] ?? d.fase} · ${nombreSeleccion(d.local)} ${d.goles_local}–${d.goles_visitante} ${nombreSeleccion(d.visitante)}`
+      : 'Partido',
   )
 
   if (noEncontrado) return <NoEncontrada detalle="Ese partido no está en los datos." />

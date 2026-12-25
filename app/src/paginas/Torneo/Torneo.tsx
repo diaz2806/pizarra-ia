@@ -11,6 +11,7 @@ import Volver from '../../componentes/Volver/Volver'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import { invertir, ordenar, type Direccion } from './ordenar'
+import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Torneo.module.css'
 import { nombreVisible } from '../../estilos/nombres'
 
@@ -218,6 +219,7 @@ function Goleadores() {
 
 /** «La Euro en datos»: las selecciones del torneo en una tabla y sus máximos goleadores. */
 export default function Torneo() {
+  useTituloPagina('Torneo')
   return (
     <main className={estilos.pagina}>
       <Volver a="/">Volver al inicio</Volver>
