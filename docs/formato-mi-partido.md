@@ -68,6 +68,22 @@ Otras reglas:
 - **Cambios:** `formation.substitutions` (`playerIn`, `playerOut`, `minute`) pasan a eventos `Substitution`. Un cambio en el minuto 45 o después cuenta en la segunda parte.
 - **Nombres de equipo:** los de `equipos` (`{id: nombre}`) o, si no, los de `label` (`«Local - Visitante, 1-0»`).
 
+## Comprobar antes de subir
+
+`POST /api/mi-partido/comprobar` lee los ficheros, dice qué formato ha detectado y, con la tabla «Qué necesita cada métrica», qué métricas se podrán calcular y cuáles no. No guarda nada; la página lo llama al elegir los ficheros.
+
+## Identificadores
+
+- **Partido:** el que sube la API, desde 2.000.000.000 (siempre por debajo de 2³¹−1). El id que traiga el fichero no se usa.
+- **Equipo y jugador de Wyscout:** se desplazan 1.000.000.000 para no coincidir con un id de StatsBomb (`DESPLAZAMIENTO_IDS`).
+- **Evento:** se renumera con ids nuevos y deterministas, porque `gold.evento.id` es único en toda Gold.
+
+Las razones están en el [ADR 0014](adr/0014-partidos-subidos-wyscout-y-comprobacion.md), que sustituye los puntos de formato e identificadores del [ADR 0010](adr/0010-partidos-subidos.md).
+
+## La tanda de penaltis
+
+La parte (`periodo`) 5 es la tanda. No cuenta como juego: queda fuera del marcador de goles, de los tiros, del xT y de los estilos. Si el partido tiene tanda, el marcador de la app enseña sus goles aparte (`penaltis_local` y `penaltis_visitante`). En Wyscout, el periodo `P` pasa a la parte 5.
+
 ## Licencia
 
 Los datos de un proveedor comercial van con licencia. Se pueden analizar para el club que los compra, pero no publicarse en la demo. StatsBomb Open Data es abierto con atribución, y por eso la Euro 2024 se puede enseñar.

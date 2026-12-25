@@ -1,6 +1,18 @@
 # Pendiente para la entrega (28/01/2027)
 
-Estado a 25/12/2026 sobre `pre-deploy`.
+Estado a 26/12/2026 sobre `pre-deploy`.
+
+## Lo que sigue necesitando a Alberto
+
+Los números son los de «Siguientes pasos» del mapa del proyecto (`Proyectos/pizarra-ia-mapa.md` del second brain). Un agente no puede hacerlo: necesita Ollama con el modelo, PostgreSQL con Gold cargada, datos reales que no están en el repo, un lector de pantalla o una decisión suya.
+
+- [ ] **Evaluación completa con Ollama** (paso 1): T32, T34, TR06, TR07, M07, T41, T42, M22 y D28; guardarla en `eval/resultados/`, ver cuántas respuestas buenas rechazan la unidad y la lista blanca del Crítico, y comprobar `cambios_de_sistema` = 1 en la final y las cifras de `docs/video-demo.md`. Probar también una pregunta sobre la tanda de penaltis.
+- [ ] **Paso 8: Wyscout con un partido real** de Pappalardo: primero `POST /api/mi-partido/comprobar`, luego `formato=wyscout`; apuntar qué descarta el adaptador y cuánto tarda; revisar un gol en propia puerta, los ids desplazados (ADR 0014) y el `xg` nulo en informe, Cara a cara, RAG y Analista.
+- [ ] **Paso 9: «Mi partido» de punta a punta** con un partido abierto de StatsBomb contra PostgreSQL con `PIZARRA_DB_URL_ESCRITURA`: replay, informe, que lo demás siga viendo solo los 51 y subir un partido de la Euro antes de cargarlo con el DAG.
+- [ ] **Paso 13: fase 2 y entrega:** momentos clave a mano de al menos dos partidos más y `--observador-todos`; grabar el vídeo con `docs/video-demo.md` y enlazarlo en el README.
+- [ ] **Pasos 14, 15 y 16:** no están en la versión del mapa que tuvo el agente (llega al 13). Alberto debe confirmar cuáles son; hasta entonces, lo que consta aquí es lo de esta lista.
+- [ ] **Lector de pantalla real** (NVDA o VoiceOver): ver «Accesibilidad» más abajo.
+- [ ] Probar la app con la API real tras el CSRF (subir, comprobar y borrar un partido, y regenerar un informe), y publicar la demo y activar Pages (`publicar_demo.ps1`).
 
 ## Hecho
 - Memoria principal enviada y aceptada por el tutor (15/12).
