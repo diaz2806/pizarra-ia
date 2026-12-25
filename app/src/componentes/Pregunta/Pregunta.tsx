@@ -1,8 +1,10 @@
-import { Check } from 'lucide-react'
+import { Check, Share2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { api, modoDemo, tieneRespuesta, type Partido, type PasoAnalista, type Respuesta } from '../../api'
 import { SinRespuestaGuardada } from '../../api/estatico'
+import { compartirImagen, generarImagen, nombreFichero } from '../../compartir'
+import Bandera from '../Bandera/Bandera'
 import Camiseta from '../Camiseta/Camiseta'
 import Sello from '../Vestuario/Sello'
 import estilos from './Pregunta.module.css'
@@ -65,6 +67,90 @@ export function describirPaso(paso: PasoAnalista): string {
     case 'reescribiendo':
       return 'El Crítico rechaza un borrador: el Analista lo reescribe'
   }
+}
+
+/** La tarjeta que se convierte en imagen: 1080 × 1350, fuera de pantalla hasta que se dibuja. */
+function TarjetaImagen({
+  pregunta,
+  respuesta,
+  partido,
+}: {
+  pregunta: string
+  respuesta: Respuesta
+  partido?: Partido
+}) {
+  const tablas = [...new Set(respuesta.fuentes.map((fuente) => fuente.tabla))]
+  return (
+    <div className={estilos.tarjeta} data-tarjeta-compartir>
+      <p className={estilos.tarjetaMarca}>TacticFox</p>
+      {partido && (
+        <p className={estilos.tarjetaPartido}>
+          <Bandera seleccion={partido.local} /> {partido.local} {partido.goles_local}-{partido.goles_visitante}{' '}
+          {partido.visitante} <Bandera seleccion={partido.visitante} />
+        </p>
+      )}
+      <p className={estilos.tarjetaPregunta}>{pregunta}</p>
+      <p className={estilos.tarjetaTexto}>{respuesta.texto}</p>
+      <p className={estilos.tarjetaSello}>Revisado por el Crítico: verificado</p>
+      <p className={estilos.tarjetaFuente}>Fuente: {tablas.length ? tablas.join(', ') : 'Gold'} · StatsBomb Open Data</p>
+    </div>
+  )
+}
+
+/** Botón «Compartir»: solo se pinta en respuestas verificadas. */
+function BotonCompartir({
+  pregunta,
+  respuesta,
+  partido,
+}: {
+  pregunta: string
+  respuesta: Respuesta
+  partido?: Partido
+}) {
+  const [dibujando, setDibujando] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const tarjeta = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!dibujando) return
+    let vigente = true
+    void (async () => {
+      try {
+        const nodo = tarjeta.current?.firstElementChild as HTMLElement | null
+        if (!nodo) return
+        await document.fonts?.ready
+        const imagen = await generarImagen(nodo)
+        const resultado = await compartirImagen(imagen, nombreFichero(pregunta))
+        if (vigente) setAviso(resultado === 'descargada' ? 'Imagen descargada.' : '')
+      } catch {
+        if (vigente) setAviso('No se ha podido generar la imagen.')
+      } finally {
+        if (vigente) setDibujando(false)
+      }
+    })()
+    return () => {
+      vigente = false
+    }
+  }, [dibujando, pregunta])
+
+  if (!respuesta.verificada) return null
+  return (
+    <div className={estilos.compartir}>
+      <button type="button" className={estilos.botonCompartir} aria-disabled={dibujando} onClick={() => !dibujando && (setAviso(''), setDibujando(true))}>
+        <Share2 size={14} aria-hidden="true" /> {dibujando ? 'Generando…' : 'Compartir'}
+      </button>
+      {aviso && (
+        <span role="status" className="sub">
+          {aviso}
+        </span>
+      )}
+      {dibujando && (
+        <div className={estilos.fueraDePantalla} ref={tarjeta} aria-hidden="true">
+          <TarjetaImagen pregunta={pregunta} respuesta={respuesta} partido={partido} />
+        </div>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -219,6 +305,7 @@ export default function Pregunta({ partido }: { partido?: Partido }) {
                 </p>
                 <p className={estilos.texto}>{turno.respuesta.texto}</p>
                 <Sello respuesta={turno.respuesta} />
+                <BotonCompartir pregunta={turno.pregunta} respuesta={turno.respuesta} partido={partido} />
               </div>
             )}
           </li>

@@ -229,3 +229,93 @@
 .guardada {
   color: var(--cal-tenue);
 }
+
+.compartir {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  margin-top: var(--espacio-sm);
+}
+
+.botonCompartir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 14px;
+  background: none;
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.botonCompartir:hover {
+  background: var(--grada-alta);
+}
+
+/* La tarjeta se dibuja fuera de pantalla y solo mientras se genera la imagen. */
+.fueraDePantalla {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  pointer-events: none;
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  box-sizing: border-box;
+  width: 1080px;
+  height: 1350px;
+  padding: 80px;
+  overflow: hidden;
+  background: var(--grada);
+  color: var(--cal);
+  font-family: var(--texto);
+}
+
+.tarjetaMarca {
+  font: 700 56px/1 var(--cond);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--amarilla);
+}
+
+.tarjetaPartido {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font: 700 44px/1.2 var(--cond);
+}
+
+.tarjetaPartido svg {
+  width: 64px;
+  height: 43px;
+}
+
+.tarjetaPregunta {
+  font: 700 52px/1.15 var(--cond);
+}
+
+.tarjetaTexto {
+  flex: 1;
+  overflow: hidden;
+  font-size: 38px;
+  line-height: 1.4;
+}
+
+.tarjetaSello {
+  align-self: flex-start;
+  padding: 12px 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--cesped) 20%, transparent);
+  font: 700 34px/1.2 var(--cond);
+}
+
+.tarjetaFuente {
+  color: var(--cal-tenue);
+  font-size: 28px;
+}

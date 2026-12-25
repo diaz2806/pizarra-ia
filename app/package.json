@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test scripts/cuadro-test.mjs scripts/balon-test.mjs scripts/enlace-test.mjs scripts/pulido-test.mjs scripts/modo-tele-test.mjs scripts/torneo-test.mjs scripts/comparar-test.mjs scripts/mipartido-test.mjs scripts/desconocidas-test.mjs",
+    "test": "node --experimental-strip-types --test scripts/cuadro-test.mjs scripts/balon-test.mjs scripts/enlace-test.mjs scripts/pulido-test.mjs scripts/modo-tele-test.mjs scripts/torneo-test.mjs scripts/comparar-test.mjs scripts/mipartido-test.mjs scripts/desconocidas-test.mjs scripts/compartir-test.mjs",
     "captura": "node scripts/captura.mjs",
     "demo-test": "node scripts/demo-test.mjs",
     "accesibilidad": "node scripts/accesibilidad.mjs",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@fontsource/barlow": "^5.1.0",
     "@fontsource/barlow-condensed": "^5.1.0",
+    "html-to-image": "^1.11.11",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
