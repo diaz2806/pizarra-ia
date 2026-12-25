@@ -42,7 +42,7 @@ from urllib.parse import quote
 from fastapi.testclient import TestClient
 
 from pizarra.api.app import CLAVE_TORNEO, RAIZ
-from pizarra.api.proactivo import clave_alerta
+from pizarra.api.proactivo import claves_alerta
 
 FUENTE = "StatsBomb Open Data"
 VELOCIDAD_REPLAY = 1000  # la máxima de la API: el cliente aplica los tiempos
@@ -164,10 +164,12 @@ class _Exportacion:
                 if mensaje["evento"] != "alerta":
                     continue
                 datos = mensaje["datos"]
-                clave = clave_alerta(_Alerta(datos))
-                if clave in explicaciones:
+                clave = next(
+                    (c for c in claves_alerta(_Alerta(datos)) if c in explicaciones), None
+                )
+                if clave is not None:
                     pedida = {
-                        c: datos[c] for c in ("minuto", "segundo", "tipo", "seleccion")
+                        c: datos.get(c) for c in ("minuto", "segundo", "tipo", "seleccion", "periodo")
                     }
                     extra.append(
                         (
@@ -206,6 +208,7 @@ class _Alerta:
         self.segundo = datos["segundo"]
         self.tipo = datos["tipo"]
         self.seleccion = datos["seleccion"]
+        self.periodo = datos.get("periodo")
 
 
 def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
@@ -244,10 +247,8 @@ def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
             markdown=True,
             generado=exportacion.informes / f"{partido_id}.md",
         )
-        exportacion.traer(
-            f"{base}/informe/datos",
-            generado=exportacion.informes / f"{partido_id}.md",
-        )
+        # Nunca llama al modelo: sin el .md sale con las cifras y el texto vacío.
+        exportacion.traer(f"{base}/informe/datos")
         jugadores = set()
         for lado in ("local", "visitante"):
             nombre = detalle["datos"][lado]

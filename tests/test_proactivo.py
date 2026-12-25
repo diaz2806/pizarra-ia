@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 from pizarra.agentes.observador import Alerta
-from pizarra.api.proactivo import Explicador, clave_alerta, precalentar_alertas
+from pizarra.api.proactivo import Explicador, buscar_explicacion, clave_alerta, precalentar_alertas
 from pizarra.api.respuestas import Respuestas
 
 PARTIDO = 3943043
@@ -26,7 +26,7 @@ def esperar(condicion, segundos=5):
 
 
 def test_la_clave_identifica_minuto_segundo_tipo_y_seleccion():
-    assert clave_alerta(una_alerta()) == "alerta 46-9 gol Spain"
+    assert clave_alerta(una_alerta()) == "alerta 46-9 gol Spain p2"
     assert clave_alerta(una_alerta(seleccion="England")) != clave_alerta(una_alerta())
     assert clave_alerta(una_alerta(tipo="presion_alta")) != clave_alerta(una_alerta())
 
@@ -145,8 +145,8 @@ def test_precalentar_solo_guarda_las_verificadas_y_lo_cuenta(tmp_path):
     assert explicadas.buscar(PARTIDO, clave_alerta(alertas[0]), "m")["texto"] == "minuto 10"
     assert explicadas.buscar(PARTIDO, clave_alerta(alertas[1]), "m") is None
     assert mensajes == [
-        "[1/2] verificada: alerta 10-9 gol Spain",
-        "[2/2] sin verificar, no se guarda: alerta 20-9 gol Spain",
+        "[1/2] verificada: alerta 10-9 gol Spain p2",
+        "[2/2] sin verificar, no se guarda: alerta 20-9 gol Spain p2",
     ]
 
 
@@ -161,8 +161,24 @@ def test_precalentar_no_vuelve_a_explicar_lo_ya_guardado(tmp_path):
 
     assert hechas == 1
     assert analista.explicadas == [10]
-    assert mensajes == ["[1/1] ya explicada: alerta 10-9 gol Spain"]
+    assert mensajes == ["[1/1] ya explicada: alerta 10-9 gol Spain p2"]
 
 
 def test_precalentar_sin_alertas_devuelve_cero(tmp_path):
     assert precalentar_alertas(PARTIDO, SimpleNamespace(modelo="m"), Respuestas(tmp_path), []) == 0
+
+
+def test_la_misma_alerta_en_dos_partes_tiene_claves_distintas():
+    # Revisión del 25/12: el 45:30 de la primera parte y el de la segunda compartían caché.
+    primera = Alerta(45, 30, "gol", "Spain", "", {}, periodo=1)
+    segunda = Alerta(45, 30, "gol", "Spain", "", {}, periodo=2)
+
+    assert clave_alerta(primera) != clave_alerta(segunda)
+
+
+def test_una_explicacion_guardada_sin_parte_se_sigue_encontrando(tmp_path):
+    explicadas = Respuestas(tmp_path)
+    vieja = Alerta(46, 9, "gol", "Spain", "", {})  # guardada antes de que hubiera parte
+    explicadas.guardar(PARTIDO, clave_alerta(vieja), {"texto": "x", "verificada": True})
+
+    assert buscar_explicacion(explicadas, PARTIDO, una_alerta(), None) is not None
