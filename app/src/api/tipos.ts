@@ -395,7 +395,7 @@ export interface OpcionesReplay {
 
 /** El Analista ha explicado solo una alerta del replay (Analista proactivo). */
 export interface ExplicacionReplay {
-  alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>
+  alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion' | 'periodo'>
   respuesta: Respuesta
 }
 
