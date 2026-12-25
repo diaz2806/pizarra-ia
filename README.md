@@ -4,6 +4,10 @@
 
 <h1 align="center">TacticFox</h1>
 
+<p align="center">
+  <a href=".github/workflows/ci.yml"><img src="https://github.com/diaz2806/pizarra-ia/actions/workflows/ci.yml/badge.svg" alt="Estado del CI"></a>
+</p>
+
 > El repositorio se llama `pizarra-ia` y el paquete Python, `pizarra`.
 
 Analista táctico de fútbol formado por varios agentes de IA. Estudia los 51 partidos de la
@@ -11,6 +15,24 @@ Euro 2024, explica con datos cómo jugó cada selección y, al reproducir un par
 sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 
 > Capstone Project del curso «Desarrollador 10x con IA» (IIA). En construcción.
+
+Más a fondo: [arquitectura](docs/arquitectura.md), [API](docs/api.md),
+[accesibilidad](docs/accesibilidad.md), [evaluación de diciembre](docs/evaluacion-diciembre.md)
+y [formato de «Mi partido»](docs/formato-mi-partido.md).
+
+## Pruébalo en 2 minutos
+
+Sin Docker, sin base de datos y sin modelo: la app arranca con sus datos de ejemplo (los 51
+partidos, con replay, alertas y respuestas de mentira). Hace falta solo Node 22:
+
+```bash
+npm --prefix app ci
+npm --prefix app run dev
+```
+
+Abre http://localhost:5173. Es el modo por defecto: la app usa los datos de ejemplo mientras no
+definas `VITE_API_URL` (ni `VITE_MODO=estatico`, que es el de la demo publicada). Prueba la
+final (`/partido/3943043`), pulsa «Reproducir» y mira el Vestuario.
 
 <p align="center">
   <img src="docs/img/partido-replay.webp" alt="Replay de la final con el balón recorriendo el campo y el Vestuario de alertas" width="100%">
@@ -23,6 +45,13 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 | <img src="docs/img/modo-television.webp" alt="Modo televisión con el marcador y una alerta como rótulo"><br><em>Modo televisión: marcador y alertas como rótulos, para pantalla grande.</em> | <img src="docs/img/euro-en-datos.webp" alt="La Euro en datos: ranking de selecciones y goleadores"><br><em>«La Euro en datos»: las 24 selecciones y los goleadores, goles frente a xG.</em> |
 | <img src="docs/img/comparar-jugadores.webp" alt="Comparación de dos jugadores del mismo partido"><br><em>Comparar dos jugadores del mismo partido.</em> | <img src="docs/img/informe.webp" alt="Informe visual del partido"><br><em>Informe del partido: cifras clave, momentos y jugadores destacados.</em> |
 | <img src="docs/img/como-funciona.webp" alt="Página Cómo funciona con los diagramas de la arquitectura"><br><em>«Cómo funciona»: la arquitectura contada en cuatro diagramas.</em> | <img src="docs/img/inicio.webp" alt="Inicio con la final destacada y el cuadro de eliminatorias"><br><em>Inicio: la final destacada y el camino del campeón.</em> |
+
+Lo último:
+
+| | |
+| --- | --- |
+| <img src="docs/img/compartir-respuesta.webp" alt="Imagen para compartir una respuesta verificada, con su pregunta, el sello del Crítico y la fuente" width="320"><br><em>Compartir una respuesta: imagen de 1080 × 1350 con la pregunta, el sello del Crítico y la fuente.</em> | <img src="docs/img/jugador-mapa-calor.webp" alt="Página de jugador con el mapa de calor de sus acciones"><br><em>Página de jugador: mapa de calor de sus acciones, con el filtro por tipo.</em> |
+| <img src="docs/img/mi-partido-comprobacion.webp" alt="Mi partido con la lista de métricas que se podrán analizar con los ficheros elegidos"><br><em>«Mi partido»: antes de subir, qué métricas se podrán calcular con tus ficheros.</em> | <img src="docs/img/dato-torneo.webp" alt="Franja de Inicio con el dato del torneo: el máximo goleador"><br><em>Inicio: el dato del torneo, con su fuente.</em> |
 
 <p align="center">
   <img src="docs/img/movil-partido.webp" alt="Partido en el móvil" width="260">
@@ -198,12 +227,12 @@ licencia: no se publican en la demo.
 
 ## Servidor MCP `pizarra-mcp`
 
-Expone Gold como 16 herramientas de solo lectura (el catálogo de `pizarra/herramientas.py`,
+Expone Gold como 17 herramientas de solo lectura (el catálogo de `pizarra/herramientas.py`,
 el mismo que usa el Analista): `listar_partidos`, `partido`,
 `resumen_partido`, `buscar_en_informes`, `goles_y_ocasiones`, `estadisticas_jugadores`,
 `cambios_tacticos`, `alineaciones`, `metricas_partido`,
 `metricas_tramos`, `eventos`, `buscar_jugador`, `red_pases`, `xt_jugadores`,
-`xt_selecciones` y `estilo_juego`. Cada respuesta trae `datos` y
+`xt_selecciones`, `ranking_torneo` y `estilo_juego`. Cada respuesta trae `datos` y
 `fuente` (tabla y filtros). `alineaciones` necesita los partidos cargados con la versión
 actual del pipeline: en cargas anteriores no consta quién entra en cada sustitución.
 
@@ -418,9 +447,7 @@ memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
 
 ### CI
 
-[![CI](https://github.com/diaz2806/pizarra-ia/actions/workflows/ci.yml/badge.svg)](https://github.com/diaz2806/pizarra-ia/actions/workflows/ci.yml)
-
-`.github/workflows/ci.yml` se ejecuta en cada PR contra `pre-deploy` y `main`, y en cada push
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) (su insignia está arriba) se ejecuta en cada PR contra `pre-deploy` y `main`, y en cada push
 a esas ramas. Dos trabajos, sin secretos ni despliegues:
 
 - **Python 3.12:** `ruff check pizarra scripts tests dags --select F,E9` y `python -m pytest -q`.
@@ -431,13 +458,13 @@ a esas ramas. Dos trabajos, sin secretos ni despliegues:
 Resultados con datos reales (22 y 23/12/2026, `qwen3:4b` en local y juez `qwen3:8b`; detalle
 en [`docs/evaluacion-diciembre.md`](docs/evaluacion-diciembre.md)):
 
-| Dato | Táctica (juez 1-5) | Maliciosas | Torneo |
-| --- | --- | --- | --- |
-| 35 / 35 | 4,4 de media | 25 / 27, sin cifras inventadas verificadas | 5 / 7 (0 / 7 antes del enrutado en código) |
+| Dato | Táctica (juez 1-5) | Maliciosas | Torneo | Observador |
+| --- | --- | --- | --- | --- |
+| 35 / 35 | 4,4 de media (ocho con 5 y dos con 2) | 25 / 27, sin cifras inventadas verificadas | 5 / 7 (0 / 7 antes del enrutado en código) | precisión 100 %, cobertura 66,7 % (momentos clave aún en borrador) |
 
-Hace al Analista las 89 preguntas de `eval/regresion/preguntas.yaml` (43 de dato, 12
-tácticas, 27 maliciosas y 7 del torneo; la final y dos semifinales) y mide las alertas del Observador contra
-`eval/momentos_clave/3943043.json`. Necesita `PIZARRA_DB_URL`, Gold cargada y el modelo
+Esa evaluación usó 35 de las preguntas de dato y 10 de las tácticas. El set de `eval/regresion/preguntas.yaml` tiene 89 (43 de dato, 12 tácticas, 27 maliciosas y 7 del
+torneo; la final y dos semifinales) y `scripts/evaluar.py` mide además las alertas del
+Observador contra `eval/momentos_clave/3943043.json`. Necesita `PIZARRA_DB_URL`, Gold cargada y el modelo
 elegido como en el Analista:
 
 ```bash
