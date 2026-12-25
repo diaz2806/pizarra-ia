@@ -89,7 +89,7 @@ def datos_informe(partido_id, consultas, alertas, texto=""):
     - `jugadores`: los 3 con más xT de cada selección (la local primero).
     - `tramos`: `metricas_tramos`, el dominio por tramos.
     - `texto`: el informe en Markdown (el de `informes/`), para la descarga. Vacío si
-      aún no se ha generado; su fuente es el propio informe.
+      aún no se ha generado; su fuente son las tablas de Gold de las que sale.
 
     Lanza `ValueError` si el partido o sus métricas no están en Gold.
     """
@@ -110,7 +110,18 @@ def datos_informe(partido_id, consultas, alertas, texto=""):
         "tramos": tramos,
         "texto": {
             "datos": texto,
-            "fuente": {"tabla": "informes", "filtros": {"partido_id": partido_id}},
+            # El Markdown se escribe desde estas tablas de Gold (T2302: toda fuente es
+            # una tabla del modelo).
+            "fuente": {
+                "tabla": ", ".join(
+                    dict.fromkeys(
+                        t
+                        for seccion in (partido, resumen, tramos)
+                        for t in seccion["fuente"]["tabla"].split(", ")
+                    )
+                ),
+                "filtros": {"partido_id": partido_id},
+            },
         },
     }
 
