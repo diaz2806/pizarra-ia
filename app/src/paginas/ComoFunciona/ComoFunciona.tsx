@@ -181,7 +181,7 @@ function Pregunta({ estrecho }: { estrecho: boolean }) {
 
   useEffect(() => {
     let vigente = true
-    import('../../mocks/datos/respuestas.json').then(({ default: datos }) => {
+    import('../../mocks/datos/ejemplo-como-funciona.json').then(({ default: datos }) => {
       if (vigente) setEjemplo((datos as unknown as { ejemplo: Ejemplo }).ejemplo)
     })
     return () => {
@@ -303,7 +303,7 @@ export default function ComoFunciona() {
       </Bloque>
 
       <section className={`panel ${estilos.bloque}`} aria-labelledby="ejemplo" data-bloque="ejemplo">
-        <h2 id="ejemplo">Un ejemplo de verdad</h2>
+        <h2 id="ejemplo">5 · Un ejemplo de verdad</h2>
         <p className="sub">Un caso de la final, paso a paso, con los datos de ejemplo del propio proyecto.</p>
         <EjemploDeVerdad />
       </section>

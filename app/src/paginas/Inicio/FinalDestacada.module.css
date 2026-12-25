@@ -68,6 +68,21 @@
   margin: 0 auto;
 }
 
+/* Reserva el alto definitivo mientras llegan los datos (esqueleto y contenido miden lo mismo): evita el CLS de Inicio. */
+.dominio {
+  display: flex;
+  align-items: center;
+  min-height: 120px;
+}
+
+.dominio > * {
+  flex: 1;
+}
+
+.lado {
+  min-height: 112px;
+}
+
 /* El botón usa .boton-principal (base.css); aquí solo su sitio en la rejilla. */
 @media (max-width: 1199px) {
   .cuerpo {

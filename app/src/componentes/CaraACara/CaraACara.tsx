@@ -71,7 +71,8 @@ export default function CaraACara({
         <h2>
           Cara a cara
           <span className="sub">
-            {sigla(partido.local)} – {sigla(partido.visitante)}
+            {/* Durante el replay el marcador va por el minuto, pero estas cifras no. */}
+            {sigla(partido.local)} – {sigla(partido.visitante)} · todo el partido
           </span>
         </h2>
         <ChipFuente fuente={metricas.resumen.fuente} />

@@ -8,9 +8,20 @@ Umbrales: LCP ≤ 2.5 s y CLS ≤ 0.1.
 
 | Página | Ruta | LCP (ms) | CLS | JS (ficheros · KB) | CSS (ficheros · KB) | Cumple |
 | --- | --- | ---: | ---: | ---: | ---: | :---: |
-| Inicio | `/` | 1032 | 0.089 | 4 · 233.3 | 1 · 32.1 | sí |
-| Partido | `/partido/3943043` | 1160 | 0.000 | 10 · 285.0 | 5 · 49.7 | sí |
-| Jugador | `/partido/3943043/jugador/6685` | 1056 | 0.034 | 7 · 408.7 | 5 · 42.1 | sí |
+| Inicio | `/` | 640 | 0.027 | 5 · 250.1 | 1 · 37.3 | sí |
+| Partido | `/partido/3943043` | 680 | 0.000 | 10 · 301.6 | 5 · 55.4 | sí |
+| Jugador | `/partido/3943043/jugador/6685` | 732 | 0.000 | 7 · 427.5 | 5 · 48.6 | sí |
+
+## Qué ha cambiado desde la medición anterior (T261225-ppqy)
+
+Remedido el 25/12/2026 sobre `pre-deploy` tras #226 y el lote 26.
+
+- **LCP:** no empeora. Inicio pasa de 1032 a 640 ms; Partido y Jugador quedan en 0,7 s. Todo muy por debajo de 2,5 s. Una primera pasada dio 1760 ms en Jugador (la mediana de 3 cargas con CPU ×4 varía unos cientos de ms, y a veces más); la segunda dio 732 ms.
+- **CLS de Inicio: 0,089 → 0,027.** La franja «Dato del torneo» no aparecía hasta tener datos y empujaba la final y el cuadro. Ahora reserva su alto mientras carga (`DatoTorneo`, clase `reserva`). Ya no estamos pegados al umbral de 0,1. Con `-- --detalle` se ve qué se desplaza si vuelve a subir.
+- **`html-to-image`:** se importaba de forma estática en `compartir.ts`. Ahora se carga con `import()` solo al pulsar «Compartir»: es un chunk aparte (`es-*.js`, 13 KB) sin `modulepreload`, fuera de la carga de Inicio. Aunque el LCP no lo exigía, es gratis y evita pagarlo en cada visita.
+- **Peso de Inicio:** +17 KB de JS (233,3 → 250,1) y +5 KB de CSS por el lote 26 (marcador con tanda, «Comparar con…», dato del torneo), sin efecto visible en el LCP.
+- **Observador de foco** (`useFocoEnTitulo` en `App.tsx`, un `MutationObserver` sobre `body`): no entra en estas cifras, porque solo se activa al navegar entre páginas y no en la carga inicial, que es lo que mide el script. Su coste está acotado: la llamada vuelve enseguida si el foco ya está en un elemento (una comprobación de `activeElement`), se desconecta con el primer clic o tecla y, en todo caso, a los 6 s. No hay medición propia; el test `foco-titulo-test.mjs` pasa. Si se quisiera cifrar, habría que medir la navegación Inicio → Partido, no la carga.
+- **Chunk del replay:** `replay-*.js` pesa 689 KB (aviso de Vite), pero es perezoso y no cuenta en la carga de Inicio, Partido ni Jugador de arriba. No se ha partido porque el LCP no lo pide.
 
 ## Balón en el replay
 

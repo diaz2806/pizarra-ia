@@ -128,6 +128,7 @@ Explicación del Analista de una alerta, con fuentes y veredicto.
   - `segundo`: entero (obligatorio)
   - `tipo`: texto (obligatorio)
   - `seleccion`: texto (obligatorio)
+  - `periodo`: entero o nulo (opcional)
 
 **Respuesta**
 

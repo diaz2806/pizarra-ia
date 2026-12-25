@@ -362,6 +362,13 @@ def main():
                 "ejemplo": ejemplo_como_funciona(consultas),
             },
         )
+        # Solo lo que usa «Un ejemplo de verdad» (Cómo funciona): importar replay.json
+        # entero metía 689 KB de mocks en los builds de API y estático.
+        amenaza = next(a for a in alertas if a.tipo == "amenaza_sostenida")
+        guardar(
+            "ejemplo-como-funciona.json",
+            {"alerta": asdict(amenaza), "ejemplo": ejemplo_como_funciona(consultas)},
+        )
         markdown = generar_informe(FINAL, analista, consultas)
         guardar("informe.json", {"markdown": markdown})
         # El informe por secciones (`/informe/datos`): las mismas consultas, las alertas del

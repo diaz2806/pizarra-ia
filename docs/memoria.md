@@ -26,13 +26,13 @@ Resumen; los cuatro diagramas (datos, agentes, una pregunta de punta a punta y d
 
 ## xT con Wyscout
 
-El xT (amenaza esperada) necesita una rejilla de probabilidades de transición. Se entrena una sola vez con Wyscout 2017/18 (Pappalardo et al., CC BY 4.0, descarga manual en `data/wyscout/`) en la tarea `entrenar_xt` del DAG y se guarda en Gold; después se aplica a los partidos de StatsBomb (ADR 0006). Wyscout no entra en el flujo de los partidos del torneo. El xT solo compara dentro de un mismo partido (ADR 0002). La alerta `amenaza_sostenida` usa esta métrica con umbrales de partida (300 s, xT 0,30) aún sin revisar con la rejilla (ADR 0008).
+El xT (amenaza esperada) necesita una rejilla de probabilidades de transición. Se entrena una sola vez con Wyscout 2017/18 (Pappalardo et al., CC BY 4.0, descarga manual en `data/wyscout/`) en la tarea `entrenar_xt` del DAG y se guarda en Gold; después se aplica a los partidos de StatsBomb (ADR 0006). Wyscout no entra en el flujo de los partidos del torneo. Con una rejilla común para todos los partidos, el xT se puede comparar entre partidos; solo sin ella se ajusta con el propio partido. La alerta `amenaza_sostenida` usa esta métrica con umbrales de partida (300 s, xT 0,30) aún sin revisar con la rejilla (ADR 0008).
 
 ## «Mi partido»
 
-La página `/mi-partido` analiza un partido que no es de la Euro 2024: se suben los eventos y las alineaciones en formato StatsBomb y tiene replay, alertas, métricas e informe como los demás (ADR 0010). Los datos pasan por Pandera y entran en las mismas tablas con `gold.partido.origen = 'subido'`; no cuentan en las cifras del torneo. Límites de la subida según el README: 20 MB por fichero, 6000 eventos por partido y 20 partidos a la vez. Los campos que hacen falta y para qué sirve cada uno están en [`docs/formato-mi-partido.md`](formato-mi-partido.md).
+La página `/mi-partido` analiza un partido que no es de la Euro 2024: se suben los ficheros del partido en formato StatsBomb (eventos y alineaciones) o Wyscout (eventos, partido y jugadores) y tiene replay, alertas, métricas e informe como los demás (ADR 0010). Los datos pasan por Pandera y entran en las mismas tablas con `gold.partido.origen = 'subido'`; no cuentan en las cifras del torneo. Límites de la subida según el README: 20 MB por fichero, 6000 eventos por partido y 20 partidos a la vez. Los campos que hacen falta y para qué sirve cada uno están en [`docs/formato-mi-partido.md`](formato-mi-partido.md).
 
-- **Wyscout:** el adaptador de Wyscout a eventos de StatsBomb existe (`pizarra/ingesta/adaptadores/wyscout.py`), pero «Mi partido» **todavía no lo acepta**: `POST /api/mi-partido` solo recibe el formato de StatsBomb (T1402, pendiente). Con Wyscout los tiros salen sin xG y el receptor del pase se deduce.
+- **Wyscout:** «Mi partido» lo acepta (`formato=wyscout`): `pizarra/ingesta/adaptadores/wyscout.py` lo convierte a eventos de StatsBomb, con los ids en un rango propio para no chocar con los de la Euro. Wyscout no trae xG, así que esos tiros salen «sin xG». Antes de subir, `POST /api/mi-partido/comprobar` dice qué métricas se podrán calcular.
 - **Licencia:** los datos de un proveedor comercial no se publican en la demo.
 
 ## Demo estática
@@ -77,18 +77,18 @@ Detalle completo en [`docs/evaluacion-diciembre.md`](evaluacion-diciembre.md) (2
 | 8 | Fase 2: xT, estilos, Preparar rival, RAG, Langfuse, «Mi partido», demo estática | Fusionado; Pages se activa a mano |
 | 9 | README, vídeo y entrega | README al día; falta el vídeo |
 
-`python -m pytest -q` sobre `pre-deploy` el 24/12/2026: 796 tests pasados y 1 omitido, sin red ni base de datos real. «Fusionado» significa que está en `pre-deploy`. La cobertura se mide en el CI con umbral (90 % global y 100 % en `pizarra/metricas/`); el detalle y el porqué están en [`docs/cobertura.md`](cobertura.md).
+`python -m pytest -q` sobre `pre-deploy` el 25/12/2026: 931 tests pasados y 1 omitido, sin red ni base de datos real. «Fusionado» significa que está en `pre-deploy`. La cobertura se mide en el CI con umbral (90 % global y 100 % en `pizarra/metricas/`); el detalle y el porqué están en [`docs/cobertura.md`](cobertura.md).
 
 ## Límites conocidos
 
 - **El Crítico y el ámbito.** Comprueba que cada cifra existe en lo consultado, no que se use en su contexto ni que el razonamiento sea correcto. El ADR 0011 cubre solo la primera y la segunda parte, no una selección, un jugador, un tramo concreto ni la prórroga. T32 y T34 (nota 2) son respuestas verificadas pero mal explicadas.
 - **Tiempos del modelo de 4B.** En local, cada pregunta tarda de 30 s a varios minutos; por eso la demo usa respuestas precalculadas. El juez de 8B también se equivoca a veces.
 - **Momentos clave en borrador.** Solo la final tiene momentos marcados a mano; para el resto hay un borrador generado y el Observador no se ha medido en más partidos (cobertura 66,7 %).
-- **Pendientes.** «Mi partido» no acepta aún Wyscout y los umbrales de `amenaza_sostenida` no están revisados.
+- **Pendientes.** Los umbrales de `amenaza_sostenida` no están revisados.
 
 ## Trabajo futuro
 
-- Más adaptadores de proveedor: aceptar Wyscout en «Mi partido» (T1402) y Opta.
+- Más adaptadores de proveedor: Opta.
 - Un modelo de xG propio, para partidos cuyo proveedor no da xG (hoy sus tiros salen sin xG).
 - Un modelo más grande o la API de Claude en vivo (opción B del ADR 0009), con su coste y su clave que custodiar.
 - Repetir la evaluación y ampliar momentos clave y regresión a más partidos.

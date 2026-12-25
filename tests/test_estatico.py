@@ -88,15 +88,16 @@ def test_informe_datos_lleva_el_markdown_guardado(exportado):
     assert {"partido", "resumen", "momentos", "jugadores", "tramos", "texto"} <= set(datos)
 
 
-def test_informe_datos_sin_informe_generado_se_omite(app, informes, tmp_path):
+def test_informe_datos_sin_informe_generado_se_exporta_con_el_texto_vacio(app, informes, tmp_path):
+    # Revisión del 25/12: sin el .md no se exportaba, y la demo decía «Este partido
+    # todavía no tiene informe» en los 51 partidos. /informe/datos nunca llama al modelo.
     (informes / f"{FINAL}.md").unlink()
     destino = tmp_path / "demo"
 
-    manifiesto = estatico.exportar(app, destino, [FINAL], informes=informes)
+    estatico.exportar(app, destino, [FINAL], informes=informes)
 
-    omitidos = {o["ruta"]: o["motivo"] for o in manifiesto["omitidos"]}
-    assert omitidos[f"/api/partidos/{FINAL}/informe/datos"] == "informe sin generar"
-    assert not (destino / f"api/partidos/{FINAL}/informe/datos.json").exists()
+    datos = json.loads((destino / f"api/partidos/{FINAL}/informe/datos.json").read_text("utf-8"))
+    assert datos["texto"]["datos"] == ""
 
 
 def test_replay_con_eventos_y_alertas(exportado):

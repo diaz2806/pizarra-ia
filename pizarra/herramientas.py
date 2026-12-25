@@ -93,6 +93,11 @@ _COLUMNAS_PARTIDO = (
     "`local_id` y `visitante_id`), `goles_local` y `goles_visitante` (sin la tanda de "
     "penaltis)."
 )
+# Solo `partido` trae la tanda: `listar_partidos` no la cuenta.
+_TANDA = (
+    " `penaltis_local` y `penaltis_visitante`: goles de la tanda de penaltis (nulos si "
+    "no la hubo); el que más marcó pasó la eliminatoria."
+)
 
 HERRAMIENTAS = [
     _herramienta(
@@ -102,7 +107,7 @@ HERRAMIENTAS = [
     ),
     _herramienta(
         "partido",
-        f"Fecha, fase, selecciones y marcador de un partido: {_COLUMNAS_PARTIDO}",
+        f"Fecha, fase, selecciones y marcador de un partido: {_COLUMNAS_PARTIDO}{_TANDA}",
         ["partido_id"],
         partido_id=_PARTIDO_ID,
     ),

@@ -37,11 +37,11 @@ Estado a 25/12/2026 sobre `pre-deploy`.
 ## Accesibilidad (T261225-ln86)
 - [ ] Prueba con un lector de pantalla real (NVDA o VoiceOver) en Partido (replay y alertas), Compartir, el informe y el modo televisión: orden de lectura, anuncios de las alertas y de los controles. axe no lo puede comprobar y el agente tampoco; lo que mide axe está en `docs/accesibilidad.md`.
 
-## Decisiones pendientes de Alberto
-- [ ] `cambios_de_sistema` cuenta los `Tactical Shift` (3 en la final) aunque solo 1 cambia el dibujo; la pregunta D28 espera 3.
-- [ ] `PIZARRA_LLM_TIMEOUT` es 300 s y el ADR 0004 (aceptado) dice 120 s: ADR nuevo o volver a 120.
-- [ ] React Router 7 para cerrar los avisos de `npm audit` (`docs/seguridad.md`).
-- [ ] Aceptar los ADR 0011 y 0012 (ahora «Propuesto»).
+## Decisiones del 25/12
+- `cambios_de_sistema` cuenta solo los `Tactical Shift` que cambian el dibujo, como la alerta `cambio_sistema` (ADR 0003): 1 en la final. `cambios_tacticos` los cuenta todos. D28 espera 1.
+- Tiempo de espera del LLM: 300 s por llamada, dentro del tope de 600 s por respuesta (ADR 0013, que sustituye ese punto del ADR 0004).
+- React Router 7: después de la entrega. Los avisos y su impacto real están en `docs/seguridad.md`; cambiar una dependencia mayor a un mes de entregar no compensa.
+- ADR 0002, 0006, 0007, 0010, 0011 y 0012 aceptados: están fusionados, probados y en uso.
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).

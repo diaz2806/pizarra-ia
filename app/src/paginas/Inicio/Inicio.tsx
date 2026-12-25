@@ -168,7 +168,9 @@ export default function Inicio() {
       <div className={estilos.titulo}>
         <div>
           <h1>Elige un partido</h1>
-          <p className="sub">Los {partidos.length} partidos de la Euro 2024.</p>
+          <p className="sub">
+            {partidos.length === 1 ? 'El partido' : `Los ${partidos.length} partidos`} de la Euro 2024.
+          </p>
         </div>
         <ChipFuente fuente={consulta.fuente} />
       </div>

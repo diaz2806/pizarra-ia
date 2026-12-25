@@ -1,5 +1,3 @@
-import { toBlob } from 'html-to-image'
-
 /** Medidas de la imagen para compartir (vertical, como una historia). */
 export const ANCHO_IMAGEN = 1080
 export const ALTO_IMAGEN = 1350
@@ -35,6 +33,8 @@ export function nombreFichero(pregunta: string): string {
 
 /** Dibuja un nodo (la tarjeta, fuera de pantalla) como PNG de 1080 × 1350. */
 export async function generarImagen(nodo: HTMLElement): Promise<Blob> {
+  // Import dinámico: html-to-image solo pesa cuando alguien pulsa «Compartir», no en la carga inicial.
+  const { toBlob } = await import('html-to-image')
   const blob = await toBlob(nodo, {
     width: ANCHO_IMAGEN,
     height: ALTO_IMAGEN,

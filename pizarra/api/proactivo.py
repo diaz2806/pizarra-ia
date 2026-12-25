@@ -17,8 +17,33 @@ registro = logging.getLogger(__name__)
 
 
 def clave_alerta(alerta):
-    """Identifica una alerta dentro de su partido (lo mismo que `AlertaPedida`)."""
+    """Identifica una alerta dentro de su partido (lo mismo que `AlertaPedida`).
+
+    Con `periodo`, la clave lo lleva: el 45:30 de la primera parte y el de la segunda son
+    alertas distintas (como `claveDeAlerta` en la app desde #247).
+    """
+    vieja = _clave_sin_parte(alerta)
+    periodo = getattr(alerta, "periodo", None)
+    return f"{vieja} p{periodo}" if periodo else vieja
+
+
+def claves_alerta(alerta):
+    """Las claves con las que buscar una explicación guardada: la de ahora y, para las
+    guardadas antes del 25/12 (sin parte), la vieja."""
+    return list(dict.fromkeys([clave_alerta(alerta), _clave_sin_parte(alerta)]))
+
+
+def _clave_sin_parte(alerta):
     return f"alerta {alerta.minuto}-{alerta.segundo} {alerta.tipo} {alerta.seleccion}"
+
+
+def buscar_explicacion(explicadas, partido_id, alerta, modelo):
+    """La explicación guardada de `alerta` con cualquiera de sus claves, o `None`."""
+    for clave in claves_alerta(alerta):
+        guardada = explicadas.buscar(partido_id, clave, modelo)
+        if guardada is not None:
+            return guardada
+    return None
 
 
 def alerta_pedida(alerta):
@@ -91,7 +116,7 @@ def precalentar_alertas(partido_id, analista, explicadas, alertas, escribir=prin
     verificadas = 0
     for numero, alerta in enumerate(alertas, 1):
         clave = clave_alerta(alerta)
-        if explicadas.buscar(partido_id, clave, analista.modelo) is not None:
+        if buscar_explicacion(explicadas, partido_id, alerta, analista.modelo) is not None:
             escribir(f"[{numero}/{len(alertas)}] ya explicada: {clave}")
             verificadas += 1
             continue
