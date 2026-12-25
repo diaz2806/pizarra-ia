@@ -44,7 +44,7 @@ from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
 from pizarra.agentes.llm import crear_llm
 from pizarra.agentes.observador import Observador
 from pizarra.agentes.rival import preparar_rival
-from pizarra.api.proactivo import Explicador, alerta_pedida, clave_alerta
+from pizarra.api.proactivo import Explicador, alerta_pedida, buscar_explicacion, clave_alerta
 from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
 from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan
@@ -56,6 +56,8 @@ from pizarra.replay.fuente import ReplaySource
 
 RAIZ = Path(__file__).resolve().parents[2]
 ORIGEN_FRONTEND = "http://localhost:5173"  # el servidor de desarrollo de Vite
+# Cuerpo máximo de una subida (el mayor de los dos endpoints admite 4 ficheros), más 1 MB.
+MAX_CUERPO_SUBIDA = 4 * subida.MAX_BYTES + 1024 * 1024
 VELOCIDAD_MAXIMA = 1000
 MIN_PREGUNTA = 3  # caracteres, sin contar los espacios de los extremos
 MAX_PREGUNTA = 500
@@ -101,6 +103,8 @@ class AlertaPedida(BaseModel):
     segundo: int
     tipo: str
     seleccion: str
+    # La parte; opcional para los clientes de antes del 25/12.
+    periodo: int | None = None
 
 
 class Pregunta(BaseModel):
@@ -174,7 +178,7 @@ def crear_app(
     def explicar_alerta(partido_id, alerta):
         """La explicación guardada de `alerta` o una nueva (se guarda si se verifica)."""
         clave = clave_alerta(alerta)
-        guardada = explicadas.buscar(partido_id, clave, modelo().modelo)
+        guardada = buscar_explicacion(explicadas, partido_id, alerta, modelo().modelo)
         if guardada is not None:
             return {**guardada, "guardada": True}
         respuesta = asdict(analista().explicar(alerta, partido_id))
@@ -271,6 +275,35 @@ def crear_app(
         """`{"estado": "ok"}`, o `{"estado": "aviso", "aviso": ...}` si la base no está al día."""
         aviso = aviso_de_la_base()
         return {"estado": "aviso", "aviso": aviso} if aviso else {"estado": "ok"}
+
+    @app.middleware("http")
+    async def proteger_escrituras(peticion, siguiente):
+        """Las peticiones con efectos (POST, DELETE y `regenerar`) solo desde la app.
+
+        CORS impide leer la respuesta, no enviar la petición: sin esto, cualquier web
+        abierta en el navegador podía subir un partido o regenerar un informe (CSRF). Se
+        rechaza si `Origin` no es la app ni el propio servidor, o si el navegador dice
+        que la petición viene de otro sitio (`Sec-Fetch-Site: cross-site`). Sin esas
+        cabeceras (curl, scripts, tests) se deja pasar. Además, el tamaño de una subida se
+        mira antes de leer el cuerpo: si no, se parsea entero antes del límite.
+        """
+        con_efectos = peticion.method in ("POST", "DELETE") or "regenerar" in peticion.query_params
+        if con_efectos:
+            origen = peticion.headers.get("origin")
+            propio = str(peticion.base_url).rstrip("/")
+            de_otro_sitio = peticion.headers.get("sec-fetch-site") == "cross-site"
+            if (origen and origen not in (ORIGEN_FRONTEND, propio)) or de_otro_sitio:
+                return JSONResponse({"detail": "Petición de otro origen"}, status_code=403)
+        if peticion.method == "POST" and peticion.url.path.startswith("/api/mi-partido"):
+            largo = peticion.headers.get("content-length", "")
+            if not largo.isdecimal():
+                return JSONResponse({"detail": "Falta el tamaño de la subida"}, status_code=411)
+            if int(largo) > MAX_CUERPO_SUBIDA:
+                return JSONResponse(
+                    {"detail": f"La subida ocupa más de {MAX_CUERPO_SUBIDA // (1024 * 1024)} MB."},
+                    status_code=413,
+                )
+        return await siguiente(peticion)
 
     @app.middleware("http")
     async def ocultar_errores(peticion, siguiente):
@@ -486,7 +519,7 @@ def crear_app(
     def explicar(partido_id: PartidoId, pedida: AlertaPedida):
         """Explicación del Analista de una alerta, con fuentes y veredicto."""
         partido_o_404(partido_id)
-        clave = pedida.model_dump()
+        clave = pedida.model_dump(exclude_none=True)
         alerta = next(
             (
                 alerta

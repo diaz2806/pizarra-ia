@@ -64,7 +64,7 @@ Lo último:
 
 ## Qué es
 
-Un partido genera unos 3.400 eventos. Las estadísticas habituales no explican el porqué y un
+Un partido genera unos 3.300 eventos. Las estadísticas habituales no explican el porqué y un
 chatbot genérico inventa cifras que no se pueden comprobar. TacticFox calcula las métricas
 en código y usa agentes solo para interpretarlas, con un Crítico que marca toda cifra sin
 respaldo en los datos.
@@ -96,8 +96,9 @@ flowchart LR
   preguntas con las herramientas sobre Gold; el Crítico comprueba cada cifra contra Gold.
 - Las decisiones de arquitectura están en [`docs/adr/`](docs/adr/): datos de StatsBomb (0001),
   modelo Gold (0002), reglas del Observador (0003), LLM local con Ollama (0004), API y
-  frontend (0005), xT entrenado con Wyscout (0006), RAG con pgvector (0007) y la alerta
-  `amenaza_sostenida` (0008) y la demo estática (0009).
+  frontend (0005), xT entrenado con Wyscout (0006), RAG con pgvector (0007), la alerta
+  `amenaza_sostenida` (0008), la demo estática (0009), partidos subidos (0010), ámbito y
+  unidad de las cifras en el Crítico (0011 y 0012) y tiempo de espera del LLM (0013).
 
 ## Arrancar paso a paso
 
@@ -141,6 +142,13 @@ Requisitos: Docker, Python 3.11+ y, para la app, Node 22.
 
    ```bash
    export PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:<LECTOR_PASSWORD>@localhost:5432/pizarra"
+   ```
+
+   Para subir partidos en «Mi partido», la API necesita además una conexión con permiso de
+   escritura (el usuario de lectura solo tiene SELECT):
+
+   ```bash
+   export PIZARRA_DB_URL_ESCRITURA="postgresql+psycopg://pizarra:<POSTGRES_PASSWORD>@localhost:5432/pizarra"
    ```
 
 7. Arranca la API (ver [API](#api)) y la app (ver [App](#app)).
@@ -205,9 +213,12 @@ subes y tiene replay, alertas, métricas e informe como los demás. Hace falta l
 (ADR [0010](docs/adr/0010-partidos-subidos.md)); la demo estática no procesa subidas y lo explica
 en la propia página.
 
-- **Qué ficheros:** los dos de StatsBomb de ese partido: `events/<id>.json` (los eventos) y
-  `lineups/<id>.json` (las alineaciones). Además, los nombres del local y el visitante, la
-  fecha y, si quieres, la competición.
+- **Qué ficheros:** en formato **StatsBomb**, los dos de ese partido: `events/<id>.json` (los
+  eventos) y `lineups/<id>.json` (las alineaciones). En formato **Wyscout**, tres: eventos,
+  partido y jugadores. Wyscout no trae xG, así que sus tiros salen «sin xG». Además, los
+  nombres del local y el visitante, la fecha y, si quieres, la competición.
+- **Antes de subir:** al elegir los ficheros, la página dice qué formato ha detectado y qué
+  métricas se podrán calcular y cuáles no (`POST /api/mi-partido/comprobar`, que no guarda nada).
 - **De dónde sacarlos:** de [StatsBomb Open Data](https://github.com/statsbomb/open-data)
   en GitHub, carpeta `data/events/` y `data/lineups/`. El id del partido sale de
   `data/matches/<competición>/<temporada>.json`. Por ejemplo, un partido del Mundial 2022.
@@ -221,8 +232,10 @@ en la propia página.
 - **Qué campos hacen falta y para qué:** [`docs/formato-mi-partido.md`](docs/formato-mi-partido.md).
   Si a un evento le falta un campo, el error 422 de la subida cita la fila de su tabla.
 
-Por la API: `POST /api/mi-partido` (los dos ficheros y los metadatos), `GET /api/mi-partido`
-(la lista) y `DELETE /api/mi-partido/{id}`. Los datos de un proveedor comercial van con su
+Por la API: `POST /api/mi-partido/comprobar` (comprobar sin guardar), `POST /api/mi-partido`
+(los ficheros, `formato` y los metadatos), `GET /api/mi-partido` (la lista) y
+`DELETE /api/mi-partido/{id}`. Subir y borrar necesitan `PIZARRA_DB_URL_ESCRITURA` y solo se
+aceptan desde la propia app (protección contra CSRF). Los datos de un proveedor comercial van con su
 licencia: no se publican en la demo.
 
 ## Servidor MCP `pizarra-mcp`
@@ -450,8 +463,12 @@ memoria. Para la app, desde `app/`: `npm run lint` (tipos) y `npm run build`.
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (su insignia está arriba) se ejecuta en cada PR contra `pre-deploy` y `main`, y en cada push
 a esas ramas. Dos trabajos, sin secretos ni despliegues:
 
-- **Python 3.12:** `ruff check pizarra scripts tests dags --select F,E9` y `python -m pytest -q`.
-- **App (Node 20):** `npm --prefix app ci`, `lint`, `test` y `build` (no lanza `captura`).
+- **Python 3.12:** `ruff check pizarra scripts tests dags --select F,E9 --ignore F401,F811`
+  (F401 y F811 marcan reexportaciones y fixtures de pytest, que no son fallos) y
+  `python -m pytest -q --cov=pizarra --cov-fail-under=90`, con un segundo umbral del 100 % en
+  `pizarra/metricas/` ([`docs/cobertura.md`](docs/cobertura.md)).
+- **App (Node 22):** `npm --prefix app ci`, `lint`, `test` (con Chromium de Playwright) y
+  `build`, y una prueba de humo de la demo estática (`demo-test`). No lanza `captura`.
 
 ## Evaluación
 
@@ -512,8 +529,10 @@ in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0
 - El RAG indexa fichas escritas por código e informes ya generados. En la evaluación del
   23/12 el modelo de 4B no lo usó al preguntar por otros partidos desde la final; ahora esas
   preguntas se enrutan en código como del torneo. `nomic-embed-text` funciona mejor en inglés.
-- El Crítico comprueba que cada cifra exista en lo consultado, no que se use en su contexto
-  (una cifra real de otro partido o de todo el partido presentada como de una parte pasa).
+- El Crítico comprueba que cada cifra exista en lo consultado, de qué selección es, de qué
+  parte si la pregunta nombra una (ADR 0011) y su unidad si el texto la escribe («15 goles»,
+  ADR 0012). No entiende el texto: una cifra real usada en otro sentido sin unidad escrita
+  («marcó 15») puede pasar.
 
 - Los momentos clave están hechos a mano solo para la final (partido 3943043); las
   preguntas de regresión cubren además dos semifinales y el resto de partidos no tiene

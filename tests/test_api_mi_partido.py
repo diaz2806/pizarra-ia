@@ -191,3 +191,40 @@ def test_comprobar_un_duelo_mal_formado_no_da_un_500(cliente):
     }
 
     assert _comprobar(cliente, ficheros).status_code == 200
+
+
+# Revisión del 25/12: CSRF y tamaño antes de parsear
+def test_una_subida_desde_otro_origen_se_rechaza(cliente):
+    respuesta = cliente.post(
+        "/api/mi-partido",
+        data={"formato": "wyscout", **FORMULARIO},
+        files=_ficheros(),
+        headers={"Origin": "https://malicioso.example"},
+    )
+
+    assert respuesta.status_code == 403
+    assert cliente.get("/api/mi-partido").json()["datos"] == []
+
+
+def test_una_subida_desde_la_app_pasa(cliente):
+    respuesta = cliente.post(
+        "/api/mi-partido",
+        data={"formato": "wyscout", **FORMULARIO},
+        files=_ficheros(),
+        headers={"Origin": api.ORIGEN_FRONTEND},
+    )
+
+    assert respuesta.status_code == 200, respuesta.text
+
+
+def test_una_subida_demasiado_grande_se_corta_antes_de_leerla(cliente):
+    respuesta = cliente.post(
+        "/api/mi-partido",
+        content=b"x",
+        headers={
+            "Content-Type": "multipart/form-data; boundary=x",
+            "Content-Length": str(api.MAX_CUERPO_SUBIDA + 1),
+        },
+    )
+
+    assert respuesta.status_code == 413

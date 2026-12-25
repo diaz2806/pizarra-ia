@@ -151,7 +151,10 @@ def generar(esquema=None):
     return "\n".join(lineas).rstrip("\n") + "\n"
 
 
-def main():
+def main(argumentos=None):
+    import argparse
+
+    argparse.ArgumentParser(description=__doc__).parse_args(argumentos)  # --help sin escribir
     DESTINO.write_text(generar(), encoding="utf-8", newline="\n")
     print(f"Escrito {DESTINO.relative_to(RAIZ)}")
 
