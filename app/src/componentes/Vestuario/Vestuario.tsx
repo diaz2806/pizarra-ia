@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Respuesta } from '../../api'
 import { enlaceAlMomento } from '../../replay/enlace'
 import { minutoDeJuego } from '../../replay/juego'
-import { claveDeAlerta, type AlertaDelReplay, type Replay } from '../../replay/useReplay'
+import { explicacionDe, type AlertaDelReplay, type Replay } from '../../replay/useReplay'
 import Camiseta from '../Camiseta/Camiseta'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Sello from './Sello'
@@ -139,7 +139,7 @@ export default function Vestuario({
           .reverse()
           .map(({ alerta, activa }) => {
             const id = clave(alerta)
-            const sola = replay.explicaciones[claveDeAlerta(alerta)]
+            const sola = explicacionDe(replay.explicaciones, alerta)
             const explicacion: Explicacion | undefined =
               explicaciones[id] ?? (sola && { estado: 'lista', respuesta: sola, sola: true })
             const titulo = tituloAlerta(alerta)

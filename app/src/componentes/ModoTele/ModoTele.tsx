@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { Consulta, Partido } from '../../api'
 import { minutoDeJuego } from '../../replay/juego'
-import { claveDeAlerta, type Replay } from '../../replay/useReplay'
+import { claveDeAlerta, explicacionDe, type Replay } from '../../replay/useReplay'
 import Campo from '../Campo/Campo'
 import Camiseta from '../Camiseta/Camiseta'
 import Controles from '../Marcador/Controles'
@@ -65,7 +65,7 @@ export default function ModoTele({
     reloj.reiniciar()
     return () => reloj.cancelar()
   }, [idUltima])
-  const explicacion = ultima && replay.explicaciones[claveDeAlerta(ultima)]
+  const explicacion = ultima && explicacionDe(replay.explicaciones, ultima)
 
   return (
     <div className={estilos.tele} data-modo-tele>

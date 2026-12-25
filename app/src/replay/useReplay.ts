@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { api, type Alerta, type EventoReplay, type Respuesta } from '../api'
+import { claveDeAlerta, explicacionDe } from './clave'
 import { useSecuenciaGol } from './gol'
 import { esGol, esTiro, TANDA } from './juego'
 
@@ -67,8 +68,7 @@ function llega(evento: { minuto: number; periodo: number }, pedida: Apertura): b
   return evento.minuto >= pedida.minuto
 }
 
-export const claveDeAlerta = (alerta: Pick<Alerta, 'minuto' | 'segundo' | 'tipo' | 'seleccion'>) =>
-  `${alerta.minuto}-${alerta.segundo}-${alerta.tipo}-${alerta.seleccion}`
+export { claveDeAlerta, explicacionDe }
 
 /** El reloj que lee el balón (`Balon.tsx`) en cada fotograma, sin pasar por React. */
 export interface RelojVivo {
