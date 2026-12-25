@@ -184,9 +184,31 @@
   background: var(--grada-alta);
 }
 
+/* El informe en Markdown: las tablas anchas se desplazan dentro de su panel y las fuentes largas se parten. */
+.texto {
+  overflow-wrap: anywhere;
+}
+
+.tabla {
+  overflow-x: auto;
+}
+
+.tabla td,
+.tabla th {
+  padding: var(--espacio-xs) var(--espacio-md);
+  text-align: left;
+  white-space: nowrap;
+}
+
 @media (max-width: 768px) {
   .estilo,
   .lista {
     padding: var(--espacio-lg);
+  }
+
+  .texto a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
