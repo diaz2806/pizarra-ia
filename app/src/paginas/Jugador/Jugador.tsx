@@ -130,7 +130,12 @@ function Cifras({ jugador }: { jugador: Consulta<JugadorEnPartido> }) {
           nota={`${plural(e.goles, 'gol', 'goles')}, ${e.tiros_a_puerta} a puerta`}
           fuente={evento}
         />
-        <Tarjeta nombre="xG" valor={coma(e.xg)} fuente={evento} />
+        <Tarjeta
+          nombre="xG"
+          valor={e.xg === null ? '—' : coma(e.xg)}
+          nota={e.xg === null ? 'Sin xG en los datos de origen' : undefined}
+          fuente={evento}
+        />
         <Tarjeta
           nombre="xT"
           valor={xt ? coma(xt.xt) : '—'}

@@ -803,7 +803,7 @@ class Consultas:
         """Totales de cada jugador en un partido, ya calculados, de más a menos.
 
         `jugador` es su id o parte de su nombre o apodo (sin tildes ni mayúsculas).
-        Sin la tanda de penaltis.
+        Sin la tanda de penaltis. `xg` es nulo si tiró y ningún tiro trae xG (Wyscout).
         """
         self._comprobar_partido(partido_id)
         seleccion_id = self._seleccion_id(seleccion)
@@ -834,6 +834,7 @@ class Consultas:
             ),
             "goles": contar(tiro, evento.resultado == "Goal"),
             "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
+            "tiros_con_xg": contar(tiro, evento.xg.is_not(None)),
             "regates_completados": contar(
                 evento.tipo == "Dribble", evento.resultado == "Complete"
             ),
@@ -873,7 +874,11 @@ class Consultas:
             consulta = consulta.where(evento.seleccion_id == seleccion_id)
         filas = self._filas(consulta)
         for fila in filas:
-            fila["xg"] = round(float(fila["xg"] or 0.0), 2)
+            # Nulo si tiró y ningún tiro trae xG (Wyscout): no es un 0, es que no hay dato.
+            con_xg = fila.pop("tiros_con_xg")
+            fila["xg"] = (
+                round(float(fila["xg"] or 0.0), 2) if con_xg or not fila["tiros"] else None
+            )
         if jugador is not None:
             if isinstance(jugador, int) or str(jugador).isdigit():
                 filas = [f for f in filas if f["jugador_id"] == int(jugador)]
@@ -887,7 +892,8 @@ class Consultas:
                         for p in palabras
                     )
                 ]
-        filas.sort(key=lambda f: (-f[ordenar_por], f["jugador"]))
+        # Un valor nulo (xG sin dato) va al final.
+        filas.sort(key=lambda f: (f[ordenar_por] is None, -(f[ordenar_por] or 0), f["jugador"]))
         respuesta = _respuesta(
             filas[:limite],
             modelo.evento,

@@ -43,7 +43,7 @@ export default function Amenaza({
           strokeOpacity={0.12}
           strokeWidth={0.15}
         >
-          <title>{`xT generado desde esta zona: ${xt.toFixed(2)}`}</title>
+          <title>{`xT generado desde esta zona: ${xt.toFixed(2).replace('.', ',')}`}</title>
         </rect>,
       )
     }

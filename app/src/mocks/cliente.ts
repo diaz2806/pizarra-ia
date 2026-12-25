@@ -444,6 +444,23 @@ const deClub = (valor: unknown): unknown =>
 
 type Llamable = (...args: unknown[]) => unknown
 
+/**
+ * Los datos de la final servidos como los de otro partido llevan su `partido_id`, también
+ * en las fuentes: si no, «Fuentes de esta vista» mezclaba el id de la final con el suyo.
+ */
+function conPartidoId<T>(valor: T, id: number): T {
+  if (Array.isArray(valor)) return valor.map((v) => conPartidoId(v, id)) as T
+  if (valor && typeof valor === 'object') {
+    return Object.fromEntries(
+      Object.entries(valor).map(([clave, v]) => [
+        clave,
+        clave === 'partido_id' && v === FINAL ? id : conPartidoId(v, id),
+      ]),
+    ) as T
+  }
+  return valor
+}
+
 function conClubes(base: ClienteApi): ClienteApi {
   const envuelto: Record<string, Llamable> = {}
   for (const [nombre, metodo] of Object.entries(base) as [string, Llamable][]) {
@@ -466,7 +483,9 @@ function conClubes(base: ClienteApi): ClienteApi {
         }),
       ]
       const resultado = metodo(...pedido)
-      return resultado instanceof Promise ? resultado.then(alClub) : resultado
+      return resultado instanceof Promise
+        ? resultado.then((r) => conPartidoId(alClub(r), ID_SUBIDO_CLUBES))
+        : resultado
     }
   }
   return envuelto as unknown as ClienteApi
@@ -489,8 +508,11 @@ function conWyscout(base: ClienteApi): ClienteApi {
     envuelto[nombre] = (...args) => {
       if (args[0] !== ID_SUBIDO_WYSCOUT) return metodo(...args)
       if (nombre === 'partido') return Promise.resolve(wyscout.partido)
-      if (nombre === 'metricas') return Promise.resolve(wyscout.metricas)
-      return metodo(FINAL, ...args.slice(1))
+      if (nombre === 'metricas') return Promise.resolve(conPartidoId(wyscout.metricas, ID_SUBIDO_WYSCOUT))
+      const resultado = metodo(FINAL, ...args.slice(1))
+      return resultado instanceof Promise
+        ? resultado.then((r) => conPartidoId(r, ID_SUBIDO_WYSCOUT))
+        : resultado
     }
   }
   return envuelto as unknown as ClienteApi

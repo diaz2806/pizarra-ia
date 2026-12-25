@@ -13,6 +13,7 @@ import informe from '../Informe/Informe.module.css'
 import { Punto } from './ListaSelecciones'
 import Radar from './Radar'
 import estilos from './Seleccion.module.css'
+import { montarCuadro } from '../Inicio/cuadro'
 
 type Vista = 'informe' | 'rival'
 
@@ -97,6 +98,9 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
   if (suyos.length === 0)
     return <Hueco estado="vacio" texto="Esta selección no tiene partidos cargados." />
 
+  // Quien pasó una eliminatoria empatada (penaltis) se sabe por la ronda siguiente.
+  const pasa = new Map(montarCuadro(datos.datos).flat().map((c) => [c.partido.id, c.ganadora]))
+
   return (
     <ol className={estilos.camino}>
       {suyos.map((p) => {
@@ -105,12 +109,23 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
         const [propios, ajenos] = local
           ? [p.goles_local, p.goles_visitante]
           : [p.goles_visitante, p.goles_local]
-        const resultado = propios > ajenos ? 'Victoria' : propios < ajenos ? 'Derrota' : 'Empate'
+        const ganadora = propios === ajenos ? pasa.get(p.id) : undefined
+        const resultado =
+          propios > ajenos
+            ? 'Victoria'
+            : propios < ajenos
+              ? 'Derrota'
+              : ganadora === seleccion
+                ? 'Pasa en los penaltis'
+                : ganadora
+                  ? 'Eliminada en los penaltis'
+                  : 'Empate'
         return (
           <li key={p.id}>
             <Link
               to={`/partido/${p.id}`}
               className={estilos.hito}
+              title={ganadora ? resultado : undefined}
             >
               <span className="solo-lectores">
                 {`${FASES[p.fase] ?? p.fase}: ${nombreSeleccion(seleccion)} ${propios}, ${nombreSeleccion(rival)} ${ajenos}. ${resultado}. ${fechaCorta(p.fecha)}`}

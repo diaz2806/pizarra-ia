@@ -38,3 +38,15 @@ test('leerMinuto acepta enteros de 0 a 130 y descarta el resto', () => {
     assert.equal(leerMinuto(malo), undefined, `«${malo}»`)
   }
 })
+
+test('con la parte, el enlace la lleva y se lee de vuelta', async () => {
+  const { enlaceAlMomento, leerPeriodo } = await import('../src/replay/enlace.ts')
+  const entorno = { origin: 'https://x.dev', base: '/', estatico: false }
+  assert.equal(
+    enlaceAlMomento(3943043, { minuto: 47, periodo: 1 }, entorno),
+    'https://x.dev/partido/3943043?minuto=48&periodo=1',
+  )
+  assert.equal(leerPeriodo('1'), 1)
+  assert.equal(leerPeriodo('5'), undefined)
+  assert.equal(leerPeriodo(null), undefined)
+})

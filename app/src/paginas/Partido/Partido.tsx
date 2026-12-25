@@ -15,7 +15,7 @@ import Momentum from '../../componentes/Momentum/Momentum'
 import NoEncontrada from '../NoEncontrada/NoEncontrada'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
-import { leerMinuto } from '../../replay/enlace'
+import { leerMinuto, leerPeriodo } from '../../replay/enlace'
 import { useReplay } from '../../replay/useReplay'
 import { useConsulta } from '../../useConsulta'
 import estilos from './Partido.module.css'
@@ -73,12 +73,14 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
   const replay = useReplay(partido.datos.id)
   const tele = useModoTele()
   // `?minuto=73` abre el replay en ese minuto (T903). Con HashRouter va dentro del hash.
-  const minutoPedido = leerMinuto(useSearchParams()[0].get('minuto'))
+  const [busqueda] = useSearchParams()
+  const minutoPedido = leerMinuto(busqueda.get('minuto'))
+  const periodoPedido = leerPeriodo(busqueda.get('periodo'))
   const { abrirEn } = replay
   useEffect(() => {
-    if (minutoPedido !== undefined) abrirEn(minutoPedido)
-    // Solo cuando cambia el minuto de la URL: `abrirEn` se recrea en cada render.
-  }, [minutoPedido])
+    if (minutoPedido !== undefined) abrirEn(minutoPedido, periodoPedido)
+    // Solo cuando cambia el momento de la URL: `abrirEn` se recrea en cada render.
+  }, [minutoPedido, periodoPedido])
   const {
     datos: metricas,
     error: errorMetricas,

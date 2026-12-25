@@ -200,7 +200,7 @@ async function replay(pagina, capturar) {
   await zonas.first().waitFor({ timeout: 5000 })
   if ((await zonas.count()) !== 96) throw new Error('La capa Amenaza no pinta las 96 zonas')
   await pagina.getByText('Más intenso = más xT generado desde esa zona').waitFor()
-  if (!(await zonas.first().locator('title').textContent())?.match(/: \d+\.\d{2}$/)) {
+  if (!(await zonas.first().locator('title').textContent())?.match(/: \d+,\d{2}$/)) {
     throw new Error('Las zonas de Amenaza no enseñan su xT con dos decimales')
   }
   await capturar('amenaza')
