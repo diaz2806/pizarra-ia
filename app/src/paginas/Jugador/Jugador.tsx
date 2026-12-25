@@ -38,7 +38,7 @@ export default function Jugador() {
     )
   if (!datos)
     return (
-      <main>
+      <main className={estilos.pagina}>
         <h1 className="solo-lectores">Jugador en el partido</h1>
         <Hueco forma="campo" texto="Cargando al jugador…" />
       </main>
