@@ -898,3 +898,10 @@ def test_subir_un_fichero_demasiado_grande_da_un_422(mi_partido, monkeypatch):
 
 def test_subir_sin_los_ficheros_da_un_422(mi_partido):
     assert mi_partido.post("/api/mi-partido", data={"local": "A"}).status_code == 422
+
+
+def test_regenerar_desde_otro_sitio_se_rechaza(cliente):
+    # Revisión del 25/12: un <img src=...?regenerar=true> en otra web lanzaba el LLM.
+    respuesta = cliente.get(f"{URL}/informe?regenerar=true", headers={"Sec-Fetch-Site": "cross-site"})
+
+    assert respuesta.status_code == 403

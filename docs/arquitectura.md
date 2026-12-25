@@ -9,8 +9,8 @@ Estado de lo que se cuenta (comprobado en `pre-deploy` el 24/12/2026):
 | Pieza | Estado |
 | --- | --- |
 | Pipeline Bronze → Silver → Gold, métricas, xT con Wyscout, RAG | Hecho |
-| Subir un partido en formato StatsBomb («Mi partido») | Hecho (ADR 0010) |
-| Adaptador de Wyscout a eventos de StatsBomb (`pizarra/ingesta/adaptadores/wyscout.py`) | Hecho, pero **«Mi partido» todavía no lo acepta**: la ruta `POST /api/mi-partido` solo recibe el formato de StatsBomb. Aceptar Wyscout está **previsto** (T1402) |
+| Subir un partido en formato StatsBomb o Wyscout («Mi partido»), con comprobación previa | Hecho (ADR 0010) |
+| Adaptador de Wyscout a eventos de StatsBomb (`pizarra/ingesta/adaptadores/wyscout.py`) | Hecho y conectado a `POST /api/mi-partido` con `formato=wyscout` (ids en rango propio, propia puerta, sin xG) |
 | Ámbito (`periodo`) en el Crítico | Hecho: `verificar(..., ambito=)` y el Analista lo calcula y lo pasa (ADR 0011) |
 | Unidad de la cifra en el Crítico | Hecho: «0 goles» solo se respalda con un dato de goles (ADR 0012) |
 | Demo estática en GitHub Pages | Hecho en el repo (exportador, `scripts/publicar_demo.ps1`); Pages se activa a mano |
@@ -28,7 +28,7 @@ Los 51 partidos de la Euro 2024 (StatsBomb Open Data, competición 55, temporada
 flowchart LR
     SB["StatsBomb Open Data<br/>Euro 2024, 51 partidos"]
     WY["Wyscout 2017/18<br/>descarga manual en data/wyscout"]
-    UP["Partido subido<br/>eventos y alineaciones de StatsBomb"]
+    UP["Partido subido<br/>StatsBomb o Wyscout"]
 
     subgraph AF["Airflow: DAG pizarra_ingesta"]
         direction LR
@@ -74,7 +74,7 @@ Notas:
 - **Medallón:** `bronze` → `silver` → `gold` → `metricas` van por partido (grupo mapeado); `estilos` mira todo el torneo, `comprobar_calidad` exige los 51 partidos y `indexar_rag` va al final porque necesita métricas y estilos.
 - **Tablas de Gold:** las seis de `pizarra/gold/modelo.py`, las de métricas y la rejilla de `pizarra/gold/metricas.py` y `fragmento` de `pizarra/rag.py`.
 - **RAG:** `gold.fragmento` guarda fichas de partido (escritas por código desde Gold) e informes verificados, con su embedding; en PostgreSQL la búsqueda usa pgvector (`<=>`). La imagen del `docker-compose.yml` es `pgvector/pgvector:pg16`.
-- **Partidos subidos:** van a las mismas tablas con `gold.partido.origen = 'subido'` (ids desde 2.000.000.000) y no cuentan en las cifras del torneo. Formato admitido hoy: el de StatsBomb (`docs/formato-mi-partido.md`). El adaptador de Wyscout existe, pero conectarlo a la subida está **previsto**, no hecho.
+- **Partidos subidos:** van a las mismas tablas con `gold.partido.origen = 'subido'` (ids desde 2.000.000.000) y no cuentan en las cifras del torneo. Formatos admitidos: StatsBomb y Wyscout (`docs/formato-mi-partido.md`); Wyscout pasa por su adaptador a eventos de StatsBomb. Antes de subir, `POST /api/mi-partido/comprobar` lee el fichero sin guardarlo y dice qué métricas se podrán calcular. Escribir en Gold necesita `PIZARRA_DB_URL_ESCRITURA` (el usuario de lectura no puede).
 
 ---
 

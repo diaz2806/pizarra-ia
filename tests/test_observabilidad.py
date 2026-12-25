@@ -39,6 +39,7 @@ def test_sin_variables_es_un_no_op(consultas):
     respuesta = Analista(llm, consultas).responder("¿Quién presionó más?", FINAL)
 
     assert respuesta.texto == "El PPDA de España fue 5,7."
+    assert observabilidad._cliente is None  # sin variables no se crea cliente
     with observabilidad.trazar("x") as traza:
         traza.actualizar(output=1)
     observabilidad.vaciar()

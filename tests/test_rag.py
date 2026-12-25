@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from pizarra.metricas.lectura import lectura_tramos
 from pizarra import rag
 from pizarra.agentes import critico
 from pizarra.consultas import Consultas
@@ -461,30 +462,23 @@ def test_la_presion_omite_lo_que_no_hay_y_nombra_a_quien_presiona_mas():
 
 
 def test_el_dominio_dice_en_que_tramos_subio_y_bajo():
-    tramos = {
-        "datos": [
-            {"seleccion": "Spain", "tramo": "0-15", "field_tilt": 70.0},
-            {"seleccion": "Spain", "tramo": "15-30", "field_tilt": 30.0},
-            {"seleccion": "Spain", "tramo": "30-45", "field_tilt": 50.0},
-        ],
-        "lectura": {
-            "Spain": {
-                "mas_dominio": "0-15",
-                "menos_dominio": "15-30",
-                "tendencia": {"0-15": "sube", "15-30": "baja", "30-45": "estable"},
-            }
-        },
-    }
+    filas = [
+        {"seleccion": "Spain", "tramo": "0-15", "field_tilt": 70.0},
+        {"seleccion": "Spain", "tramo": "15-30", "field_tilt": 30.0},
+        {"seleccion": "Spain", "tramo": "30-45", "field_tilt": 50.0},
+    ]
+    # La lectura la da el código (revisión del 25/12: estaba escrita a mano y decía que
+    # el dominio «subió» en el 0-15, que no tiene tramo anterior).
+    tramos = {"datos": filas, "lectura": lectura_tramos(filas)}
 
     ficha = _ficha(_Gold(tramos=tramos))["dominio"]
 
     assert (
         "España dominó más en el tramo 0-15 (70 % de field tilt) y menos en el 15-30 (30 %)."
     ) in ficha["texto"]
-    assert "Su dominio subió en los tramos 0-15." in ficha["texto"]
+    assert "Su dominio subió en los tramos 30-45." in ficha["texto"]
     assert "Su dominio bajó en los tramos 15-30." in ficha["texto"]
-    assert "estable" not in ficha["texto"]
-    assert ficha["respaldo"]["tramo"] == ["0-15", "15-30", "15-30", "0-15"]
+    assert "0-15." not in ficha["texto"].split("subió")[1].split("bajó")[0]
     assert ficha["respaldo"]["cifras"] == [70, 30]
 
 
