@@ -9,6 +9,7 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 .pytest_cache/
+.coverage
 # Editor y sistema
 .vscode/
 .idea/
