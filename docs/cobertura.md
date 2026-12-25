@@ -10,7 +10,7 @@ python -m pytest -q --cov=pizarra --cov-report=term-missing
 
 El trabajo `python` de `.github/workflows/ci.yml` mide la cobertura en la misma ejecución de los tests y falla si baja de:
 
-- **90 % en todo `pizarra/`** (`--cov=pizarra --cov-fail-under=90`). La última medida fue del 96 %, así que deja margen para código nuevo sin test completo, pero no para descuidarlo.
+- **90 % en todo `pizarra/`** (`--cov=pizarra --cov-fail-under=90`). La última medida fue del 98 %, así que deja margen para código nuevo sin test completo, pero no para descuidarlo.
 - **100 % en `pizarra/metricas/`** (`python -m coverage report --include="pizarra/metricas/*" --fail-under=100`). Es la regla del proyecto: las cifras se calculan en código y cada métrica tiene su test; una línea sin cubrir ahí es una cifra sin comprobar.
 
 Para comprobarlo en local (necesita `pytest-cov`, que está en `requirements.txt`):
@@ -22,14 +22,7 @@ python -m coverage report --include="pizarra/metricas/*" --fail-under=100
 
 Si el umbral global estorba de verdad, se baja aquí y en el CI a la vez, explicándolo en el PR.
 
-> **Pendiente de remedir.** Tras esta medida se añadieron tests para los cuatro módulos por
-> debajo del 95 % (`tests/test_observabilidad.py`, `tests/test_proactivo.py` —nuevo—,
-> `tests/test_rag.py` y `tests/test_subida.py`), pero el agente que los escribió no pudo
-> ejecutar `pytest-cov` (no está instalado en su entorno y `coverage` no tiene permiso). Las
-> cifras de abajo son las del 25/12 anteriores a esos tests y **no** reflejan #244 y #245 ni los
-> tests nuevos. Para actualizarlas: `python -m pytest -q --cov=pizarra --cov-report=term-missing`.
-
-**Total de `pizarra/`: 96%** (4288 líneas, 162 sin cubrir).
+**Total de `pizarra/`: 98%** (4302 líneas, 97 sin cubrir), con los tests de observabilidad, proactivo, RAG y subida de #252 (antes, 96 %).
 
 **`pizarra/metricas/`: 100 %.** La regla del proyecto pide que cada métrica tenga su test, y todas sus líneas pasan por alguno. Las últimas en cubrirse fueron, en `estilos.py`, el error por columnas que faltan y la etiqueta «cercano a la media», y en `lectura.py`, un valor que no es número y una selección sin field tilt.
 
@@ -48,11 +41,11 @@ Que una línea esté cubierta no significa que su resultado esté comprobado: es
 | `pizarra/agentes/observador.py` | 171 | 1 | 99% |
 | `pizarra/agentes/rival.py` | 88 | 5 | 94% |
 | `pizarra/api/__init__.py` | 0 | 0 | 100% |
-| `pizarra/api/app.py` | 430 | 20 | 95% |
-| `pizarra/api/proactivo.py` | 62 | 11 | 82% |
+| `pizarra/api/app.py` | 431 | 20 | 95% |
+| `pizarra/api/proactivo.py` | 62 | 0 | 100% |
 | `pizarra/api/respuestas.py` | 71 | 4 | 94% |
-| `pizarra/consultas.py` | 466 | 10 | 98% |
-| `pizarra/estatico.py` | 144 | 6 | 96% |
+| `pizarra/consultas.py` | 471 | 10 | 98% |
+| `pizarra/estatico.py` | 152 | 9 | 94% |
 | `pizarra/evaluacion.py` | 367 | 10 | 97% |
 | `pizarra/gold/__init__.py` | 3 | 0 | 100% |
 | `pizarra/gold/metricas.py` | 16 | 0 | 100% |
@@ -66,7 +59,7 @@ Que una línea esté cubierta no significa que su resultado esté comprobado: es
 | `pizarra/ingesta/gold.py` | 75 | 0 | 100% |
 | `pizarra/ingesta/pipeline.py` | 81 | 1 | 99% |
 | `pizarra/ingesta/silver.py` | 61 | 0 | 100% |
-| `pizarra/ingesta/subida.py` | 285 | 23 | 92% |
+| `pizarra/ingesta/subida.py` | 285 | 0 | 100% |
 | `pizarra/ingesta/wyscout.py` | 59 | 0 | 100% |
 | `pizarra/mcp/__init__.py` | 0 | 0 | 100% |
 | `pizarra/mcp/servidor.py` | 38 | 2 | 95% |
@@ -79,8 +72,8 @@ Que una línea esté cubierta no significa que su resultado esté comprobado: es
 | `pizarra/metricas/presion.py` | 22 | 0 | 100% |
 | `pizarra/metricas/red_pases.py` | 13 | 0 | 100% |
 | `pizarra/metricas/xt.py` | 68 | 0 | 100% |
-| `pizarra/observabilidad.py` | 65 | 14 | 78% |
-| `pizarra/rag.py` | 212 | 20 | 91% |
+| `pizarra/observabilidad.py` | 65 | 0 | 100% |
+| `pizarra/rag.py` | 212 | 0 | 100% |
 | `pizarra/replay/__init__.py` | 2 | 0 | 100% |
 | `pizarra/replay/fuente.py` | 27 | 0 | 100% |
 | `pizarra/selecciones.py` | 4 | 0 | 100% |
