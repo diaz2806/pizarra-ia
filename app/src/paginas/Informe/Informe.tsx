@@ -1,4 +1,4 @@
-import { Crosshair, Download, Goal, Shuffle, Square, TrendingUp, type LucideIcon } from 'lucide-react'
+import { Crosshair, Download, Goal, Printer, Shuffle, Square, TrendingUp, type LucideIcon } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
@@ -124,6 +124,10 @@ function Tarjetas({ id, datos }: { id: number; datos: InformeDatos }) {
           <Download aria-hidden="true" size={18} />
           {descarga === 'generando' ? 'Preparando…' : 'Descargar Markdown'}
         </button>
+        <button type="button" className={estilos.boton} onClick={() => window.print()}>
+          <Printer aria-hidden="true" size={18} />
+          Descargar PDF
+        </button>
         {descarga === 'vacio' && (
           <p role="status" className={`${estilos.aviso} sub`}>
             El informe en Markdown aún no está generado. Pruébalo de nuevo cuando el Analista lo haya escrito.
@@ -178,6 +182,11 @@ function Tarjetas({ id, datos }: { id: number; datos: InformeDatos }) {
       <p className={`${estilos.cita} sub`}>
         Datos: StatsBomb Open Data. Cada cifra de esta página lleva su fuente en el icono ⓘ.
       </p>
+      {/* Pie de papel: la pantalla ya tiene el aviso de arriba y las fuentes en cada ⓘ. */}
+      <footer className={estilos.pie}>
+        Datos: StatsBomb Open Data, calculados en las tablas gold de Pizarra IA. Informe generado el{' '}
+        {new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}.
+      </footer>
     </main>
   )
 }
