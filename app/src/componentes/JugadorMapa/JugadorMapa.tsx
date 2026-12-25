@@ -27,7 +27,8 @@ const TIPOS: { tipo: TipoAccion; nombre: string }[] = [
 
 export const coma = (n: number, decimales = 2) => n.toFixed(decimales).replace('.', ',')
 
-/** Área proporcional al xG, como en el mapa de tiros del partido. */
+/** Área proporcional al xG, como en el mapa de tiros del partido. Sin xG, tamaño fijo
+ * (y trazo discontinuo en `Simbolo`): no se inventa un tamaño que parezca un xG. */
 const radioTiro = (xg: number | null) => Math.max(0.9, 5.2 * Math.sqrt(xg ?? 0.1))
 
 /**
@@ -105,10 +106,18 @@ function Simbolo({
     }
     case 'tiro': {
       const gol = accion?.resultado === 'Goal'
+      // Sin xG, trazo discontinuo (como en Tiro.tsx): el tamaño no significa nada.
+      const discontinuo = accion?.xg === null ? '1 0.7' : undefined
       return gol ? (
-        <circle r={r} fill="var(--amarilla)" stroke="var(--estadio)" strokeWidth={0.3} />
+        <circle
+          r={r}
+          fill="var(--amarilla)"
+          stroke="var(--estadio)"
+          strokeWidth={0.3}
+          strokeDasharray={discontinuo}
+        />
       ) : (
-        <circle r={r} fill="transparent" stroke={color} strokeWidth={0.7} />
+        <circle r={r} fill="transparent" stroke={color} strokeWidth={0.7} strokeDasharray={discontinuo} />
       )
     }
     case 'regate':
@@ -264,6 +273,9 @@ export function Mapa({
                   Gol
                 </span>
                 <span>Tamaño del tiro = xG</span>
+                {visibles.some((a) => a.tipo === 'tiro' && a.xg === null) && (
+                  <span>Trazo discontinuo y tamaño fijo = tiro sin xG</span>
+                )}
               </>
             )}
           </div>
