@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { api, modoDemo, tieneRespuesta, type Partido, type PasoAnalista, type Respuesta } from '../../api'
 import { SinRespuestaGuardada } from '../../api/estatico'
-import { compartirImagen, generarImagen, nombreFichero } from '../../compartir'
+import { compartirImagen, generarImagen, nombreFichero, recortarParaTarjeta } from '../../compartir'
+import { nombreSeleccion } from '../../estilos/selecciones'
 import Bandera from '../Bandera/Bandera'
 import Camiseta from '../Camiseta/Camiseta'
 import Sello from '../Vestuario/Sello'
@@ -85,12 +86,12 @@ function TarjetaImagen({
       <p className={estilos.tarjetaMarca}>TacticFox</p>
       {partido && (
         <p className={estilos.tarjetaPartido}>
-          <Bandera seleccion={partido.local} /> {partido.local} {partido.goles_local}-{partido.goles_visitante}{' '}
-          {partido.visitante} <Bandera seleccion={partido.visitante} />
+          <Bandera seleccion={partido.local} /> {nombreSeleccion(partido.local)} {partido.goles_local}-{partido.goles_visitante}{' '}
+          {nombreSeleccion(partido.visitante)} <Bandera seleccion={partido.visitante} />
         </p>
       )}
       <p className={estilos.tarjetaPregunta}>{pregunta}</p>
-      <p className={estilos.tarjetaTexto}>{respuesta.texto}</p>
+      <p className={estilos.tarjetaTexto}>{recortarParaTarjeta(respuesta.texto)}</p>
       <p className={estilos.tarjetaSello}>Revisado por el Crítico: verificado</p>
       <p className={estilos.tarjetaFuente}>Fuente: {tablas.length ? tablas.join(', ') : 'Gold'} · StatsBomb Open Data</p>
     </div>

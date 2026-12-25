@@ -21,6 +21,13 @@ def clave_alerta(alerta):
     return f"alerta {alerta.minuto}-{alerta.segundo} {alerta.tipo} {alerta.seleccion}"
 
 
+def alerta_pedida(alerta):
+    """Qué alerta explica un mensaje `explicacion`; con `periodo`, para que la app no
+    mezcle el mismo minuto de dos partes (#247)."""
+    campos = ("minuto", "segundo", "tipo", "seleccion", "periodo")
+    return {campo: getattr(alerta, campo, None) for campo in campos}
+
+
 class Explicador:
     """Cola de alertas por explicar y explicaciones listas, por partido.
 

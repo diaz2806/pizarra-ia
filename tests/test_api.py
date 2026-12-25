@@ -734,9 +734,11 @@ def test_el_replay_trae_la_explicacion_de_cada_alerta(crear):
     assert alertas and len(explicaciones) == len(alertas)
     # Cada explicación llega detrás de su alerta y dice de cuál es.
     for alerta, explicacion in zip(alertas, explicaciones):
+        # Con `periodo` (#247): la app distingue el mismo minuto de dos partes.
         assert explicacion["alerta"] == {
-            c: alerta[c] for c in ("minuto", "segundo", "tipo", "seleccion")
+            c: alerta[c] for c in ("minuto", "segundo", "tipo", "seleccion", "periodo")
         }
+        assert explicacion["alerta"]["periodo"] is not None
         assert explicacion["respuesta"]["verificada"]
     nombres = [n for n, _ in recibidos]
     assert nombres.index("explicacion") > nombres.index("alerta")
