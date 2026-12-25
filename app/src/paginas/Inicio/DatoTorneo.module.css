@@ -1,26 +1,46 @@
+/* Un rótulo de retransmisión: filo amarillo a la izquierda, la cifra grande en condensada. */
 .franja {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--espacio-md);
   margin-bottom: var(--separacion);
+  border-left: 3px solid var(--amarilla);
 }
 
 .cuerpo {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: var(--espacio-sm);
   min-width: 0;
 }
 
 .dato {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
+  align-items: center;
+  gap: var(--espacio-xs) var(--espacio-lg);
   color: inherit;
   text-decoration: none;
+}
+
+/* Cada dato entra con un fundido corto (sin él, el cambio cada 6 s era un salto seco). */
+.entra {
+  animation: entra 300ms ease-out;
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entra {
+    animation: none;
+  }
 }
 
 .dato:hover .titular {
@@ -28,27 +48,43 @@
 }
 
 .etiqueta {
-  font-size: 0.8125rem;
+  color: var(--amarilla);
+  font: 600 var(--texto-sm) / 1 var(--cond);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
 }
 
 .titular {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--espacio-sm);
+  font-size: var(--texto-md);
   font-weight: 600;
 }
 
 .cifra {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font: 700 var(--texto-xl) / 1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.dato small {
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
 }
 
 .mando {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--espacio-xs);
+  color: var(--cal-tenue);
+}
+
+@media (max-width: 768px) {
+  .mando {
+    width: 100%;
+    justify-content: space-between;
+    margin: calc(-1 * var(--espacio-sm)) 0 calc(-1 * var(--espacio-md));
+  }
 }
 
 .puntos {

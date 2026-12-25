@@ -16,7 +16,8 @@
 
 .tarjetas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  /* Ocho tarjetas: dos filas de cuatro, sin una fila coja de dos. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--espacio-md);
   margin: 0;
   padding: 0;
