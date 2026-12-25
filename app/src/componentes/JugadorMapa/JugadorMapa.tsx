@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import type { AccionDeJugador, Fuente, JugadorEnPartido, TipoAccion } from '../../api'
@@ -11,6 +11,7 @@ import campo from '../Campo/Campo.module.css'
 import ChipFuente from '../ChipFuente/ChipFuente'
 import Hueco from '../Hueco/Hueco'
 import estilos from './JugadorMapa.module.css'
+import { ALTO_CAMPO, ANCHO_CAMPO, densidad } from './densidad'
 import { nombreVisible } from '../../estilos/nombres'
 
 /** Nombre en la leyenda y forma en el mapa: la forma distingue sin depender del color. */
@@ -158,7 +159,15 @@ export function Mapa({
       if (!ahora.delete(tipo)) ahora.add(tipo)
       return ahora
     })
-  const visibles = acciones.filter((accion) => !ocultos.has(accion.tipo))
+  const visibles = useMemo(
+    () => acciones.filter((accion) => !ocultos.has(accion.tipo)),
+    [acciones, ocultos],
+  )
+  const [vista, setVista] = useState<'acciones' | 'calor'>('acciones')
+  const idFiltro = useId()
+  // Mismas acciones y filtros de tipo que el mapa de acciones.
+  const calor = useMemo(() => densidad(visibles), [visibles])
+  const celda = ANCHO_CAMPO / calor.columnas
   const nombres = Object.fromEntries(TIPOS.map(({ tipo, nombre }) => [tipo, nombre]))
   const resumen =
     `Mapa de acciones de ${jugador.jugador}: ` +
@@ -182,16 +191,48 @@ export function Mapa({
               <text className={campo.sentido} x={117} y={77} textAnchor="end">
                 Ataca →
               </text>
-              {visibles.map((accion, i) => {
-                const radio = accion.tipo === 'tiro' ? radioTiro(accion.xg) : 1.3
-                return (
-                  <g key={i} transform={`translate(${accion.x} ${accion.y})`}>
-                    <title>{descripcion(accion, nombres[accion.tipo]!)}</title>
-                    <Simbolo tipo={accion.tipo} r={radio} color={color} accion={accion} />
+              {vista === 'calor' ? (
+                <g data-calor aria-hidden="true">
+                  <defs>
+                    <filter id={idFiltro} x="0" y="0" width="100%" height="100%">
+                      <feGaussianBlur stdDeviation={1.6} />
+                    </filter>
+                  </defs>
+                  <g filter={`url(#${idFiltro})`}>
+                    {calor.valores.map((v, i) =>
+                      v < 0.02 ? null : (
+                        <rect
+                          key={i}
+                          x={(i % calor.columnas) * celda}
+                          y={Math.floor(i / calor.columnas) * (ALTO_CAMPO / calor.filas)}
+                          width={celda}
+                          height={ALTO_CAMPO / calor.filas}
+                          fill="var(--amarilla)"
+                          fillOpacity={v}
+                        />
+                      ),
+                    )}
                   </g>
-                )
-              })}
+                </g>
+              ) : (
+                visibles.map((accion, i) => {
+                  const radio = accion.tipo === 'tiro' ? radioTiro(accion.xg) : 1.3
+                  return (
+                    <g key={i} transform={`translate(${accion.x} ${accion.y})`}>
+                      <title>{descripcion(accion, nombres[accion.tipo]!)}</title>
+                      <Simbolo tipo={accion.tipo} r={radio} color={color} accion={accion} />
+                    </g>
+                  )
+                })
+              )}
             </svg>
+          </div>
+          <div className={estilos.vistas} role="group" aria-label="Vista del mapa">
+            {(['acciones', 'calor'] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}>
+                {v === 'acciones' ? 'Acciones' : 'Calor'}
+              </button>
+            ))}
           </div>
           <div className={estilos.filtros} role="group" aria-label="Tipos de acción">
             {hay.map(({ tipo, nombre }) => (
@@ -209,12 +250,22 @@ export function Mapa({
             ))}
           </div>
           <div className={campo.leyenda}>
-            <span>Pase fallado = círculo hueco</span>
-            <span>
-              <i className={campo.punto} style={{ background: 'var(--amarilla)' }} />
-              Gol
-            </span>
-            <span>Tamaño del tiro = xG</span>
+            {vista === 'calor' ? (
+              <span className={estilos.escala}>
+                menos
+                <i className={estilos.degradado} />
+                más acciones
+              </span>
+            ) : (
+              <>
+                <span>Pase fallado = círculo hueco</span>
+                <span>
+                  <i className={campo.punto} style={{ background: 'var(--amarilla)' }} />
+                  Gol
+                </span>
+                <span>Tamaño del tiro = xG</span>
+              </>
+            )}
           </div>
         </>
       )}
