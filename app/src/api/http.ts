@@ -1,4 +1,4 @@
-import { NoEncontrado, SinConexion } from './errores'
+import { NoEncontrado, SinConexion, textoDeError } from './errores'
 import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
 
 /** `fetch` que, si la API no responde (red caída, servidor parado), lanza `SinConexion`. */
@@ -26,7 +26,7 @@ export function clienteHttp(base: string): ClienteApi {
           },
     )
     if (respuesta.status === 404) throw new NoEncontrado('La API no encuentra lo que se pide')
-    if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+    if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
     return respuesta
   }
 
@@ -35,7 +35,7 @@ export function clienteHttp(base: string): ClienteApi {
       `${base.replace(/\/$/, '')}/api/selecciones/${encodeURIComponent(seleccion)}/${recurso}`,
     )
     if (respuesta.status === 404) return null
-    if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+    if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
     return respuesta
   }
 
@@ -96,7 +96,7 @@ export function clienteHttp(base: string): ClienteApi {
     async informeDatos(id) {
       const respuesta = await conRed(url(`/${id}/informe/datos`))
       if (respuesta.status === 404) return null
-      if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
       return respuesta.json()
     },
     // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
@@ -137,12 +137,12 @@ export function clienteHttp(base: string): ClienteApi {
     },
     async listarSubidos() {
       const respuesta = await conRed(`${raiz}/api/mi-partido`)
-      if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
+      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
       return respuesta.json()
     },
     async borrarSubido(id) {
       const respuesta = await conRed(`${raiz}/api/mi-partido/${id}`, { method: 'DELETE' })
-      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
+      if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta, 'DELETE'))
     },
   }
 }
@@ -151,14 +151,14 @@ export function clienteHttp(base: string): ClienteApi {
  * El motivo en español que da el servidor (`{"detail": "…"}`). Si no hay (un 500, un corte),
  * un texto genérico con el código.
  */
-export async function motivoDelServidor(respuesta: Response): Promise<string> {
+export async function motivoDelServidor(respuesta: Response, metodo = 'GET'): Promise<string> {
+  let detalle: unknown
   try {
-    const { detail } = (await respuesta.json()) as { detail?: unknown }
-    if (typeof detail === 'string' && detail.trim()) return detail
+    detalle = ((await respuesta.json()) as { detail?: unknown }).detail
   } catch {
     // Sin JSON: se usa el texto genérico.
   }
-  return `La API ha respondido ${respuesta.status}`
+  return textoDeError(respuesta.status, detalle, metodo)
 }
 
 /** Pares (nombre, datos) de un flujo de Server-Sent Events, a medida que llegan. */
