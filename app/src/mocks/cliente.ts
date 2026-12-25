@@ -18,6 +18,7 @@ import type {
   XtDeJugador,
   XtZonas,
 } from '../api/tipos'
+import { NoEncontrado, SinConexion } from '../api/errores'
 import partidosJson from './datos/partidos.json'
 import subidoClubesJson from './datos/subido-clubes.json'
 import subidosJson from './datos/subidos.json'
@@ -33,6 +34,8 @@ const TIPO_RECHAZADO = 'cambio_sistema'
 
 const FALLA_UNA_VEZ = 'pizarra:falla-una-vez'
 const CARGA_LENTA = 'pizarra:carga-lenta'
+/** Como `FALLA_UNA_VEZ`, pero con el error de red: la API no responde hasta que se quita la marca. */
+const SIN_CONEXION = 'pizarra:sin-conexion'
 
 type MensajeReplay =
   | { evento: 'evento'; datos: EventoReplay }
@@ -40,7 +43,7 @@ type MensajeReplay =
 
 function soloLaFinal(id: number) {
   // El partido subido de ejemplo es la final con otro id.
-  if (id !== FINAL && id !== ID_SUBIDO) throw new Error('Los datos de ejemplo solo incluyen la final')
+  if (id !== FINAL && id !== ID_SUBIDO) throw new NoEncontrado('Los datos de ejemplo solo incluyen la final')
 }
 
 async function respuestas(id: number) {
@@ -51,6 +54,7 @@ async function respuestas(id: number) {
 
 /** Las marcas de prueba de `captura.mjs`: fallar una vez o no responder nunca. */
 async function marcasDePrueba(recurso: string) {
+  if (sessionStorage.getItem(SIN_CONEXION) === recurso) throw new SinConexion('La API no responde')
   if (sessionStorage.getItem(FALLA_UNA_VEZ) === recurso) throw new Error('Fallo de prueba')
   if (sessionStorage.getItem(CARGA_LENTA) === recurso) await new Promise<never>(() => {})
 }
@@ -192,7 +196,7 @@ const clienteBase: ClienteApi = {
   async partido(id) {
     await marcasDePrueba('partido')
     const datos = [...partidos.datos, ...subidos.datos].find((partido) => partido.id === id)
-    if (!datos) throw new Error(`No existe el partido ${id}`)
+    if (!datos) throw new NoEncontrado(`No existe el partido ${id}`)
     return { datos, fuente: { ...partidos.fuente, filtros: { id } } }
   },
 
@@ -240,7 +244,7 @@ const clienteBase: ClienteApi = {
     const { default: datos } = await import('./datos/jugadores.json')
     const jugadores = datos as unknown as Record<string, Consulta<JugadorEnPartido>>
     const jugador = jugadores[jugadorId]
-    if (!jugador) throw new Error(`El jugador ${jugadorId} no jugó este partido`)
+    if (!jugador) throw new NoEncontrado(`El jugador ${jugadorId} no jugó este partido`)
     return jugador
   },
 

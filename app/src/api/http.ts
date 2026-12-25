@@ -1,11 +1,21 @@
+import { NoEncontrado, SinConexion } from './errores'
 import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
+
+/** `fetch` que, si la API no responde (red caída, servidor parado), lanza `SinConexion`. */
+async function conRed(entrada: string, opciones?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(entrada, opciones)
+  } catch {
+    throw new SinConexion('La API no responde')
+  }
+}
 
 export function clienteHttp(base: string): ClienteApi {
   const raiz = base.replace(/\/$/, '')
   const url = (ruta: string) => `${raiz}/api/partidos${ruta}`
 
   async function pedir(ruta: string, cuerpo?: unknown, completa = false): Promise<Response> {
-    const respuesta = await fetch(
+    const respuesta = await conRed(
       completa ? `${base.replace(/\/$/, '')}${ruta}` : url(ruta),
       cuerpo === undefined
         ? undefined
@@ -15,12 +25,13 @@ export function clienteHttp(base: string): ClienteApi {
             body: JSON.stringify(cuerpo),
           },
     )
+    if (respuesta.status === 404) throw new NoEncontrado('La API no encuentra lo que se pide')
     if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
     return respuesta
   }
 
   async function pedirSeleccion(seleccion: string, recurso: string): Promise<Response | null> {
-    const respuesta = await fetch(
+    const respuesta = await conRed(
       `${base.replace(/\/$/, '')}/api/selecciones/${encodeURIComponent(seleccion)}/${recurso}`,
     )
     if (respuesta.status === 404) return null
@@ -83,7 +94,7 @@ export function clienteHttp(base: string): ClienteApi {
     informe: async (id) => (await pedir(`/${id}/informe`)).text(),
     // 404 = aún no hay datos del partido: la pantalla lo enseña como vacío.
     async informeDatos(id) {
-      const respuesta = await fetch(url(`/${id}/informe/datos`))
+      const respuesta = await conRed(url(`/${id}/informe/datos`))
       if (respuesta.status === 404) return null
       if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
       return respuesta.json()
@@ -107,7 +118,7 @@ export function clienteHttp(base: string): ClienteApi {
       formulario.append('visitante', visitante)
       formulario.append('fecha', fecha)
       formulario.append('competicion', competicion)
-      const respuesta = await fetch(`${raiz}/api/mi-partido`, { method: 'POST', body: formulario })
+      const respuesta = await conRed(`${raiz}/api/mi-partido`, { method: 'POST', body: formulario })
       if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
       return ((await respuesta.json()) as { partido_id: number }).partido_id
     },
@@ -117,7 +128,7 @@ export function clienteHttp(base: string): ClienteApi {
       if (alineaciones) formulario.append('alineaciones', alineaciones)
       if (partido) formulario.append('partido', partido)
       if (jugadores) formulario.append('jugadores', jugadores)
-      const respuesta = await fetch(`${raiz}/api/mi-partido/comprobar`, {
+      const respuesta = await conRed(`${raiz}/api/mi-partido/comprobar`, {
         method: 'POST',
         body: formulario,
       })
@@ -125,12 +136,12 @@ export function clienteHttp(base: string): ClienteApi {
       return respuesta.json()
     },
     async listarSubidos() {
-      const respuesta = await fetch(`${raiz}/api/mi-partido`)
+      const respuesta = await conRed(`${raiz}/api/mi-partido`)
       if (!respuesta.ok) throw new Error(`La API ha respondido ${respuesta.status}`)
       return respuesta.json()
     },
     async borrarSubido(id) {
-      const respuesta = await fetch(`${raiz}/api/mi-partido/${id}`, { method: 'DELETE' })
+      const respuesta = await conRed(`${raiz}/api/mi-partido/${id}`, { method: 'DELETE' })
       if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
     },
   }

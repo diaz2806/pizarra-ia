@@ -5,6 +5,7 @@ import type {
   ExplicacionReplay,
   Respuesta,
 } from './tipos'
+import { NoEncontrado } from './errores'
 
 /**
  * Cliente de la demo estática: lee los ficheros que guarda `pizarra/estatico.py` (T701).
@@ -71,7 +72,7 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
 
   async function json<T>(ruta: string): Promise<T> {
     const respuesta = await traer(ruta)
-    if (!respuesta) throw new Error(`La demo no incluye ${ruta}`)
+    if (!respuesta) throw new NoEncontrado(`La demo no incluye ${ruta}`)
     return (await respuesta.json()) as T
   }
 

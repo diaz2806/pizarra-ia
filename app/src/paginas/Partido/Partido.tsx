@@ -12,6 +12,7 @@ import MapaTiros from '../../componentes/MapaTiros/MapaTiros'
 import ModoTele from '../../componentes/ModoTele/ModoTele'
 import { useModoTele } from '../../componentes/ModoTele/useModoTele'
 import Momentum from '../../componentes/Momentum/Momentum'
+import NoEncontrada from '../NoEncontrada/NoEncontrada'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
 import { leerMinuto } from '../../replay/enlace'
@@ -31,15 +32,23 @@ const PANELES: Record<Pestana, string> = {
 
 export default function Partido() {
   const id = Number(useParams().id)
-  const { datos: partido, error, reintentar } = useConsulta(() => api.partido(id), id)
+  const { datos: partido, error, noEncontrado, sinConexion, reintentar } = useConsulta(
+    () => api.partido(id),
+    id,
+  )
 
+  if (noEncontrado) return <NoEncontrada detalle="Ese partido no está en los datos." />
   if (error)
     return (
       <main>
         <h1 className="solo-lectores">Partido</h1>
         <Hueco
           estado="error"
-          texto={`No se ha podido cargar el partido. ${error}.`}
+          texto={
+            sinConexion
+              ? 'No hay conexión con la API.'
+              : `No se ha podido cargar el partido. ${error}.`
+          }
           alReintentar={reintentar}
         >
           <Link to="/">Elegir otro partido</Link>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 
 import { modoDemo, usaMocks } from './api'
 import Cabecera from './componentes/Cabecera/Cabecera'
@@ -8,6 +8,7 @@ import FuentesVista, { ProveedorFuentes } from './componentes/FuentesVista/Fuent
 import Hueco from './componentes/Hueco/Hueco'
 import Splash from './componentes/Splash/Splash'
 import Inicio from './paginas/Inicio/Inicio'
+import NoEncontrada from './paginas/NoEncontrada/NoEncontrada'
 
 // Inicio es la ruta de entrada: va en el bundle inicial. El resto se carga al navegar.
 const Camisetas = lazy(() => import('./paginas/Camisetas/Camisetas'))
@@ -46,7 +47,7 @@ export default function App() {
           <Route path="/mi-partido" element={<MiPartido />} />
           <Route path="/camisetas" element={<Camisetas />} />
           <Route path="/como-funciona" element={<ComoFunciona />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NoEncontrada />} />
         </Routes>
         </Suspense>
         <FuentesVista />

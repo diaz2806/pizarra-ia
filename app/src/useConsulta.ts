@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
-type Estado<T> = { datos?: T; error?: string }
+import { NoEncontrado, SinConexion } from './api/errores'
+
+type Estado<T> = { datos?: T; error?: string; noEncontrado?: boolean; sinConexion?: boolean }
 type Resultado<T> = Estado<T> & { reintentar: () => void }
 
 /**
@@ -18,7 +20,13 @@ export function useConsulta<T>(pedir: () => Promise<T>, clave: string | number):
       (datos) => vigente && setEstado({ clave, intento, datos }),
       (error: unknown) =>
         vigente &&
-        setEstado({ clave, intento, error: error instanceof Error ? error.message : 'Error' }),
+        setEstado({
+          clave,
+          intento,
+          error: error instanceof Error ? error.message : 'Error',
+          noEncontrado: error instanceof NoEncontrado,
+          sinConexion: error instanceof SinConexion,
+        }),
     )
     return () => {
       vigente = false
@@ -29,5 +37,15 @@ export function useConsulta<T>(pedir: () => Promise<T>, clave: string | number):
   // No enseñar lo de la clave anterior ni lo del intento anterior mientras llega lo nuevo.
   // `Object.is`: la clave de `/partido/abc` es `NaN` y debe llegar a enseñar su error.
   const vigente = Object.is(estado.clave, clave) && estado.intento === intento
-  return { ...(vigente ? { datos: estado.datos, error: estado.error } : {}), reintentar }
+  return {
+    ...(vigente
+      ? {
+          datos: estado.datos,
+          error: estado.error,
+          noEncontrado: estado.noEncontrado,
+          sinConexion: estado.sinConexion,
+        }
+      : {}),
+    reintentar,
+  }
 }
