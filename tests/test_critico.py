@@ -525,3 +525,36 @@ def test_sin_ambito_todo_sigue_igual():
 
     assert veredicto.ok
     assert veredicto.cifras_fuera_de_ambito == []
+
+
+# Unidad (ADR 0012)
+def _ranking_espana():
+    return {
+        "datos": [
+            {"seleccion": "Spain", "partidos": 7, "goles": 15, "xg_por_partido": 2.13,
+             "tarjetas_rojas": 0}
+        ],
+        "fuente": {"tabla": "gold.evento", "filtros": {}},
+    }
+
+
+def test_un_cero_de_otra_magnitud_no_respalda_cero_goles():
+    # TR06 del 23/12: «0» se dio por bueno porque había un 0 en otra columna.
+    veredicto = verificar("España marcó 0 goles en la Euro.", [_ranking_espana()])
+
+    assert not veredicto.ok
+    assert veredicto.cifras_sin_respaldo == ["0"]
+
+
+def test_la_cifra_con_su_unidad_se_respalda_con_la_columna_que_toca():
+    texto = "España marcó 15 goles en 7 partidos, con 2,13 goles esperados por partido."
+
+    veredicto = verificar(texto, [_ranking_espana()])
+
+    assert veredicto.ok, veredicto.cifras_sin_respaldo
+
+
+def test_una_cifra_sin_unidad_sigue_igual_que_antes():
+    veredicto = verificar("España acabó con 0 expulsados.", [_ranking_espana()])
+
+    assert veredicto.ok

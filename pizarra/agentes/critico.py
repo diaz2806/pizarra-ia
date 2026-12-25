@@ -1,7 +1,8 @@
 """Crítico: comprueba que cada cifra de un texto está en los hechos. Sin LLM.
 
-Los hechos son respuestas de `pizarra.consultas` (`datos` y `fuente`). Solo se miran
-los números y de qué selección son: no se comprueba a qué los atribuye el texto, ni
+Los hechos son respuestas de `pizarra.consultas` (`datos` y `fuente`). Se miran los
+números, de qué selección son y su unidad si la lleva escrita; no se comprueba más
+de a qué los atribuye el texto, ni
 las cifras escritas con letras, ni se hacen sumas o recuentos sobre los datos.
 
 Una cifra está respaldada si algún valor de `datos`, redondeado a sus decimales,
@@ -18,6 +19,9 @@ Atribución, frase a frase: si la frase nombra una sola selección y la cifra so
 en datos de otra, no está respaldada. Quedan fuera los marcadores («2-1») y los
 momentos («46'», «minuto 46»), que son de las dos. Un dato del que no se sabe la
 selección vale para cualquiera.
+
+Unidad (ADR 0012): si a la cifra le sigue una magnitud («0 goles», «16 tiros»), solo la
+respalda un dato de esa magnitud: un 0 de tarjetas rojas no respalda «0 goles».
 
 Ámbito (ADR 0011): con `ambito={"periodo": 1 | 2}` la cifra debe valer para esa parte.
 Respaldan una consulta con ese `periodo`, los tramos de la parte (los que cruzan el
@@ -110,6 +114,27 @@ TABLAS_DE_TODO_EL_PARTIDO = {
 TABLAS_DEL_RESUMEN = "gold.evento, gold.cambio_tactico"
 # Claves que nunca se ven afectadas por el ámbito.
 CLAVES_SIN_AMBITO = {"minuto", "tramo"}
+
+# Unidad (ADR 0012): la palabra que sigue a la cifra («15 goles») y las claves de los
+# datos que pueden respaldarla. El orden importa: «goles esperados» antes que «goles».
+UNIDADES = [
+    (r"goles\s+esperados", r"xg"),
+    (r"gol(?:es)?", r"gol"),
+    (r"tiros?", r"tiro"),
+    (r"pases?", r"pase"),
+    (r"c[oó]rners?|saques?\s+de\s+esquina", r"corner"),
+    (r"tarjetas?", r"tarjeta"),
+    (r"faltas?", r"falta"),
+    (r"fueras?\s+de\s+juego", r"fuera"),
+    (r"sustituciones|cambios?", r"sustitu|cambio"),
+    (r"partidos?", r"partido"),
+    (r"acciones", r"accion"),
+]
+CLAVES_SIN_UNIDAD = {None, "filas", "cifras"}
+UNIDAD = re.compile(
+    r"\s+(?:" + "|".join(f"(?P<u{i}>{u})" for i, (u, _) in enumerate(UNIDADES)) + r")\b",
+    re.IGNORECASE,
+)
 TRAMO = re.compile(r"(\d+)-(\d+)")
 
 
@@ -202,6 +227,7 @@ def verificar(texto, hechos, partido_id=None, selecciones=None, ambito=None):
             de_las_dos = True
         else:
             candidatos = _candidatos(encontrada["numero"], numeros)
+            candidatos = _por_unidad(texto, encontrada, candidatos)
             de_las_dos = _dentro(encontrada, marcadores) or (
                 _es_momento(texto, encontrada)
                 and any(d.clave == "minuto" for _, d in candidatos)
@@ -369,6 +395,23 @@ def _valores(datos, nombres, seleccion, clave=None):
             yield from _valores(elemento, nombres, seleccion, clave)
     elif datos is not None and not isinstance(datos, bool):
         yield clave, datos, seleccion
+
+
+def _por_unidad(texto, encontrada, candidatos):
+    """Si la cifra lleva unidad («15 goles»), solo valen los datos de esa magnitud.
+
+    Las filas de una tabla completa («3 cambios de sistema» con sus 3 filas), los datos
+    sin clave y las `cifras` de una ficha del RAG siguen valiendo: no se sabe qué cuentan.
+    """
+    unidad = UNIDAD.match(texto, encontrada.end())
+    if unidad is None:
+        return candidatos
+    claves = next(c for i, (_, c) in enumerate(UNIDADES) if unidad[f"u{i}"])
+    return [
+        par
+        for par in candidatos
+        if par[1].clave in CLAVES_SIN_UNIDAD or re.search(claves, par[1].clave)
+    ]
 
 
 def _candidatos(numero, numeros):
