@@ -231,6 +231,20 @@ async function paginaJugador(pagina, capturar) {
   if ((await marcas.count()) !== todas) throw new Error('El filtro de pases no vuelve a mostrarlos')
   await mapa.scrollIntoViewIfNeeded()
   await capturar('mapa', true)
+
+  // Interruptor «Acciones | Calor» (T2002): la capa de calor respeta los filtros de tipo.
+  await pagina.getByRole('button', { name: 'Calor', exact: true }).click()
+  const calor = mapa.locator('[data-calor] rect')
+  const celdas = await calor.count()
+  if (celdas === 0) throw new Error('El mapa de calor no dibuja celdas')
+  if ((await marcas.count()) !== 0) throw new Error('El calor sigue enseñando las acciones')
+  if (!(await pagina.getByText('más acciones').isVisible())) throw new Error('Falta la leyenda del calor')
+  await pases.click()
+  if ((await calor.count()) === celdas) throw new Error('El filtro de pases no cambia el calor')
+  await pases.click()
+  await mapa.scrollIntoViewIfNeeded()
+  await capturar('mapa-calor', true)
+  await pagina.getByRole('button', { name: 'Acciones', exact: true }).click()
 }
 
 // El selector «Comparar con…» de la página de jugador (T1004): abre un diálogo con los

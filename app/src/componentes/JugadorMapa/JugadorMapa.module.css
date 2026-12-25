@@ -49,14 +49,31 @@
   margin: 0;
 }
 
-.filtros {
+.filtros,
+.vistas {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espacio-sm);
   margin-top: var(--espacio-md);
 }
 
-.filtros button {
+.escala {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+}
+
+/* De transparente a --amarilla, como la capa de calor. */
+.degradado {
+  width: 96px;
+  height: 10px;
+  border: 1px solid var(--linea);
+  border-radius: 5px;
+  background: linear-gradient(to right, transparent, var(--amarilla));
+}
+
+.filtros button,
+.vistas button {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-sm);
@@ -71,7 +88,8 @@
   cursor: pointer;
 }
 
-.filtros button[aria-pressed='true'] {
+.filtros button[aria-pressed='true'],
+.vistas button[aria-pressed='true'] {
   background: var(--grada-alta);
   border-color: var(--cal-tenue);
   color: var(--cal);
