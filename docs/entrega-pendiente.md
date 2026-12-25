@@ -34,11 +34,11 @@ Estado a 25/12/2026 sobre `pre-deploy`.
 - Lotes 15 a 26: tiempo máximo real del Analista, aviso de base de datos desactualizada, CI, ámbito del Crítico (ADR 0011), arquitectura y memoria al día, accesibilidad, rendimiento, contrato de la API, cobertura (métricas al 100 %), auditoría de dependencias, penaltis en el marcador, demo estática sin enlaces rotos.
 - Dos revisiones a fondo (#232, #235) y unidad de las cifras en el Crítico (ADR 0012).
 
-## Decisiones del 25/12
-- `cambios_de_sistema` cuenta solo los `Tactical Shift` que cambian el dibujo, como la alerta `cambio_sistema` (ADR 0003): 1 en la final. `cambios_tacticos` los cuenta todos. D28 espera 1.
-- Tiempo de espera del LLM: 300 s por llamada, dentro del tope de 600 s por respuesta (ADR 0013, que sustituye ese punto del ADR 0004).
-- React Router 7: después de la entrega. Los avisos y su impacto real están en `docs/seguridad.md`; cambiar una dependencia mayor a un mes de entregar no compensa.
-- ADR 0010, 0011 y 0012 aceptados: están fusionados, probados y en uso.
+## Decisiones pendientes de Alberto
+- [ ] `cambios_de_sistema` cuenta los `Tactical Shift` (3 en la final) aunque solo 1 cambia el dibujo; la pregunta D28 espera 3.
+- [ ] `PIZARRA_LLM_TIMEOUT` es 300 s y el ADR 0004 (aceptado) dice 120 s: ADR nuevo o volver a 120.
+- [ ] React Router 7 para cerrar los avisos de `npm audit` (`docs/seguridad.md`).
+- [ ] Aceptar los ADR 0011 y 0012 (ahora «Propuesto»).
 
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
