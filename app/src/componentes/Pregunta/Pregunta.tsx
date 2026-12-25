@@ -45,7 +45,7 @@ const CONSULTAS: Record<string, string> = {
   resumen_partido: 'los totales del partido',
   goles_y_ocasiones: 'los goles y las ocasiones',
   estadisticas_jugadores: 'las estadísticas de los jugadores',
-  cambios_tacticos: 'los cambios de sistema',
+  cambios_tacticos: 'los cambios tácticos',
   alineaciones: 'las alineaciones',
   metricas_partido: 'la presión y las formaciones',
   metricas_tramos: 'el dominio por tramos',
