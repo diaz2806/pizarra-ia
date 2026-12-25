@@ -171,14 +171,14 @@ function Texto({ seleccion, vista }: { seleccion: string; vista: Vista }) {
   if (markdown.trim() === '') return <Hueco estado="vacio" texto={textos.vacio} />
 
   return (
-    <article className={`panel ${informe.informe}`}>
+    <article className={`panel ${informe.informe} ${estilos.texto}`}>
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
           // El título de la pantalla ya es el nombre de la selección.
           h1: () => null,
           table: ({ children }) => (
-            <div className={informe.tabla}>
+            <div className={estilos.tabla}>
               <table>{children}</table>
             </div>
           ),

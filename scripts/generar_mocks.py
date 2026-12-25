@@ -20,16 +20,19 @@ sys.path.insert(0, str(RAIZ))
 import pandas as pd  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 
-from pizarra.agentes.analista import Analista  # noqa: E402
-from pizarra.agentes.informe import datos_informe, generar_informe  # noqa: E402
+from pizarra.agentes.analista import MAX_REESCRITURAS, Analista  # noqa: E402
+from pizarra.agentes.informe import _numero, datos_informe, generar_informe  # noqa: E402
+from pizarra.agentes.informe_seleccion import generar_informe_seleccion  # noqa: E402
 from pizarra.agentes.llm import LLMFalso, LlamadaHerramienta, RespuestaLLM  # noqa: E402
 from pizarra.agentes.observador import Observador, xt_de_eventos  # noqa: E402
+from pizarra.agentes.rival import preparar_rival  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 from pizarra.gold import modelo  # noqa: E402
 from pizarra.ingesta import pipeline  # noqa: E402
 from pizarra.ingesta.bronze import ruta_bronze  # noqa: E402
+from pizarra.ingesta import subida  # noqa: E402
 from pizarra.ingesta.silver import partido_silver  # noqa: E402
-from pizarra.metricas.calcular import cargar_rejilla  # noqa: E402
+from pizarra.metricas.calcular import cargar_estilos, cargar_rejilla  # noqa: E402
 from pizarra.metricas.xt import rejilla_xt  # noqa: E402
 from pizarra.replay.fuente import ReplaySource  # noqa: E402
 
@@ -201,6 +204,66 @@ def ejemplo_como_funciona(consultas):
     }
 
 
+SELECCIONES = ("Spain", "England")
+# Con las dos selecciones de la final no hay torneo que agrupar en `ESTILOS_K` (3) estilos:
+# se agrupan en dos. Es una decisión solo de los datos de ejemplo.
+ESTILOS_K_EJEMPLO = 2
+
+
+def selecciones(engine, consultas):
+    """Estilo, informe y «Preparar rival» de España e Inglaterra, de la fixture (T2503).
+
+    Mismas funciones que la API: `Consultas.estilo_juego`, `generar_informe_seleccion` y
+    `preparar_rival`, con el LLM falso. Lo que la fixture no puede dar se calcula igual
+    sobre lo que hay: `media_torneo` y `rango_torneo` son solo de las dos selecciones de la
+    final (no de las 24), los rasgos son los de ese único partido, `partidos` vale 1 y
+    `similares` sale vacío si cada una queda en su grupo.
+    """
+    cargar_estilos(engine, k=ESTILOS_K_EJEMPLO)
+    resultado = {}
+    for nombre in SELECCIONES:
+        estilo = consultas.estilo_juego(nombre)
+        assert estilo["datos"], f"Sin estilo de {nombre} en el Gold de ejemplo"
+        informe = generar_informe_seleccion(nombre, Analista(LLMFalso(), consultas), consultas)
+        ppda = consultas.metricas_partido(FINAL, nombre)["datos"][0]["ppda"]
+        # El LLM falso recomienda con una cifra que sí está en los datos de la ficha.
+        recomendacion = (
+            f"- Presionar alto en la salida de balón (su PPDA medio es {_numero(ppda, 2)})."
+        )
+        rival = preparar_rival(
+            nombre, Analista(LLMFalso([recomendacion]), consultas), consultas
+        )
+        assert "Recomendación rechazada" not in rival, rival
+        resultado[nombre] = {"informe": informe, "rival": rival, "estilo": estilo}
+    return resultado
+
+
+def comprobar():
+    """`/api/mi-partido/comprobar` con la fixture de StatsBomb y la de Wyscout (T2503)."""
+    wyscout = FIXTURES / "wyscout_partido"
+    return {
+        "statsbomb": subida.comprobar_subido(
+            (FIXTURES / f"eventos_{FINAL}.json").read_bytes(),
+            alineaciones=(FIXTURES / f"alineaciones_{FINAL}.json").read_bytes(),
+        ),
+        "wyscout": subida.comprobar_subido(
+            (wyscout / "eventos.json").read_bytes(),
+            partido=(wyscout / "partido.json").read_bytes(),
+            jugadores=(wyscout / "jugadores.json").read_bytes(),
+        ),
+    }
+
+
+def explicacion_rechazada(consultas, alerta):
+    """Una explicación con una cifra que no está en los datos: el Crítico la rechaza."""
+    # El Analista reescribe si el Crítico rechaza: el modelo falso insiste en cada intento.
+    texto = "Con el cambio de sistema, el PPDA de la selección bajó a 6,2."
+    llm = LLMFalso([texto] * (MAX_REESCRITURAS + 1))
+    respuesta = Analista(llm, consultas).explicar(alerta, FINAL)
+    assert not respuesta.verificada and "6,2" in respuesta.veredicto.cifras_sin_respaldo
+    return asdict(respuesta)
+
+
 def main():
     DESTINO.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as base:
@@ -259,10 +322,13 @@ def main():
         mensajes, alertas = replay(base)
         guardar("replay.json", mensajes)
         gol = next(alerta for alerta in alertas if alerta.tipo == "gol")
+        guardar("selecciones.json", selecciones(engine, consultas))
+        guardar("comprobar.json", comprobar())
         guardar(
             "respuestas.json",
             {
                 "explicar": asdict(analista.explicar(gol, FINAL)),
+                "rechazada": explicacion_rechazada(consultas, gol),
                 "pregunta": asdict(analista.responder("¿Cómo fue el partido?", FINAL)),
                 "ejemplo": ejemplo_como_funciona(consultas),
             },

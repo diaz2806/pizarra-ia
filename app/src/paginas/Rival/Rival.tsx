@@ -110,13 +110,13 @@ function Ficha({ rival }: { rival: string }) {
     return <Hueco estado="vacio" texto="Todavía no hay ficha para preparar este rival." />
 
   return (
-    <article className={`panel ${informe.informe}`}>
+    <article className={`panel ${informe.informe} ${estilos.texto}`}>
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
           h1: () => null,
           table: ({ children }) => (
-            <div className={informe.tabla}>
+            <div className={estilos.tabla}>
               <table>{children}</table>
             </div>
           ),

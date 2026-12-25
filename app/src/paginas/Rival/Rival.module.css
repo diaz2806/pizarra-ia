@@ -91,6 +91,11 @@
   white-space: nowrap;
 }
 
+/* La ficha en Markdown: las fuentes largas se parten en vez de ensanchar la página. */
+.texto {
+  overflow-wrap: anywhere;
+}
+
 .oculto {
   position: absolute;
   width: 1px;
@@ -108,5 +113,11 @@
 
   .comparativa {
     padding: var(--espacio-lg);
+  }
+
+  .texto a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
