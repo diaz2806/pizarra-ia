@@ -44,7 +44,7 @@ from pizarra.agentes.informe_seleccion import _buscar, generar_informe_seleccion
 from pizarra.agentes.llm import crear_llm
 from pizarra.agentes.observador import Observador
 from pizarra.agentes.rival import preparar_rival
-from pizarra.api.proactivo import Explicador, clave_alerta
+from pizarra.api.proactivo import Explicador, alerta_pedida, clave_alerta
 from pizarra.api.respuestas import Respuestas
 from pizarra.consultas import Consultas
 from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan
@@ -717,8 +717,9 @@ def _emitir(eventos, fuente, partido_id=None, explicador=None, rejilla=None):
         for alerta in list(pendientes):
             if (respuesta := explicador.lista(partido_id, alerta)) is not None:
                 pendientes.remove(alerta)
-                pedida = {c: getattr(alerta, c) for c in ("minuto", "segundo", "tipo", "seleccion")}
-                yield _mensaje("explicacion", {"alerta": pedida, "respuesta": respuesta})
+                yield _mensaje(
+                    "explicacion", {"alerta": alerta_pedida(alerta), "respuesta": respuesta}
+                )
     yield _mensaje("fin", {})
 
 

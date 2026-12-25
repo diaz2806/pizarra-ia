@@ -105,8 +105,38 @@ Hecha por Claude con todas las capturas (188) de `pre-deploy` tras el lote 12, e
 | Resuelto | «datos de el torneo» en el texto vacío de la pregunta del torneo | todos | `inicio-tableta-completa` |
 | Visto, sin cambio | Modo televisión: campo a toda la altura y controles en su franja (T1201), también a 1920 × 1080 | escritorio | `partido-tele-escritorio-fhd` |
 | Visto, sin cambio | Goleadores en una línea en el móvil (T1202) | móvil | `inicio-movil` |
-| Abierto (baja) | Las capturas `partido-momentum` y `partido-pregunta` salen con la capa «Amenaza» porque el paso anterior de `captura.mjs` la deja elegida (se recuerda por visitante). Es del guion de capturas, no de la app | escritorio | `partido-momentum-escritorio` |
+| Cerrado (25/12) | Las capturas `partido-momentum` y `partido-pregunta` salían con la capa «Amenaza»; en la pasada del 25/12 salen con «Jugadas» (el guion ya no deja elegida la otra capa) | escritorio | `partido-momentum-escritorio` |
 | Cerrado (T1803) | El radar de la selección era pequeño en escritorio frente a sus tarjetas de cifras; ahora va encima de ellas, a todo el ancho (hasta 560 px) | escritorio | `seleccion-escritorio` |
+
+## Pasada del lote 26 (T261225-ah4j, 25/12/2026)
+
+Hecha con `npm run captura` (termina con código 0, sin fallos automáticos; balón a ×30 a 60 fps en
+1440 y 1024 px, y a ratos 40 fps en 390 px según la carga de la máquina; informe impreso: 2 hojas A4) sobre `pre-deploy` en #247. Las capturas no se
+versionan.
+
+| Punto | Resultado | Notas |
+| --- | --- | --- |
+| Marcador con tanda, móvil | ok | «1 – 1 (4–5 pen.)» y «Resultado final» caben en 390 px (`partido-tanda-movil`) |
+| Marcador con tanda, escritorio y modo televisión | ok | `partido-tanda-escritorio`, `partido-tele-*`; sin hallazgos nuevos |
+| «Comparar con…» | ok | botón secundario con icono, 44 px, junto a «Volver al partido» (`jugador-mapa-calor-movil`) |
+| Subtítulos de tarjeta en móvil | ok | bajo el título, sin recortes (`jugador-movil`, `comparar-movil`) |
+| «Un ejemplo de verdad» a 390 px | ok | los cuatro pasos se leen y no desbordan (`como-funciona-movil-completa`) |
+| «Un ejemplo de verdad» con `prefers-reduced-motion` | ok | `ComoFunciona.module.css` deja `.paso`, nodos, agentes, caja y flecha quietos y visibles |
+| `compartir-respuesta-*.png` | fallo, corregido | La tarjeta ponía «Spain 2-1 England» (nombres en inglés) y el texto de la respuesta no tenía límite. Ahora usa `nombreSeleccion` y `recortarParaTarjeta` (420 caracteres, corta en palabra entera y añade «…»); `compartir-test.mjs` lo prueba |
+| PDF de la final | ok | `informe-pdf.mjs`: 2 hojas A4 |
+| Mapa de calor con pocas acciones | ok | con una acción, la celda más caliente es la suya (`densidad.test.mjs`); `jugador-mapa-calor-movil` se lee |
+| Tiros sin xG | pendiente | La captura `mi-partido-wyscout-sin-xg-movil-completa` solo enseña la pantalla de Partido (sin tiros a la vista); el mapa de tiros con tiros sin xG no se ha mirado en esta pasada |
+| Carrusel de Inicio | ok | pausa visible y puntos de posición (`inicio-movil`) |
+| Selección y Preparar rival con teclado | pendiente | Solo se ha visto el diseño (`preparar-movil`: selectores nativos, la tabla cabe en 390 px). No se ha recorrido con Tab/flechas ni con un lector de pantalla |
+| `ExplicacionReplay.alerta` trae `periodo` | fallo, corregido | La API mandaba solo minuto, segundo, tipo y selección, así que la app volvía a la clave vieja y dos alertas del mismo minuto en partes distintas compartían explicación. `alerta_pedida` (`proactivo.py`) añade `periodo` y `test_api.py` lo comprueba. El exportador de la demo usa el replay de la API, así que la hereda |
+| Momentum | ok | fila al día: la captura sale con «Jugadas» y la alerta del 8' marcada en el gráfico (`partido-momentum-escritorio`) |
+
+Pendientes de esta pasada:
+
+| Estado | Hallazgo | Tamaño | Captura |
+| --- | --- | --- | --- |
+| Abierto (baja) | En Momentum, el rótulo de la alerta («8' · España lleva 5 minutos amenazando…») se superpone con la cifra del tramo (95 %) | escritorio | `partido-momentum-escritorio` |
+| Abierto (baja) | Las demos con datos de ejemplo traen «Respuesta del modelo falso» en las tarjetas de compartir y en el Vestuario: es del mock, no de la app | todos | `compartir-respuesta-390` |
 
 ## Resultado de las comprobaciones automáticas
 

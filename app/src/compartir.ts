@@ -4,6 +4,22 @@ import { toBlob } from 'html-to-image'
 export const ANCHO_IMAGEN = 1080
 export const ALTO_IMAGEN = 1350
 
+/** Lo que cabe de la respuesta en la tarjeta (unas 11 líneas de 38 px; ver `.tarjetaTexto`). */
+export const MAX_CARACTERES_TARJETA = 420
+
+/**
+ * Recorta el texto de la tarjeta sin partir una palabra y con «…» al final, para que no
+ * se corte a mitad de frase por el borde de la imagen. Si cabe, lo deja igual.
+ */
+export function recortarParaTarjeta(texto: string, maximo = MAX_CARACTERES_TARJETA): string {
+  const limpio = texto.trim()
+  if (limpio.length <= maximo) return limpio
+  const corte = limpio.slice(0, maximo - 1)
+  const espacio = corte.lastIndexOf(' ')
+  const entero = espacio > maximo * 0.6 ? corte.slice(0, espacio) : corte
+  return `${entero.replace(/[\s.,;:]+$/, '')}…`
+}
+
 /** Nombre del fichero: `tacticfox-<pregunta en minúsculas y con guiones>.png`. */
 export function nombreFichero(pregunta: string): string {
   const base = pregunta

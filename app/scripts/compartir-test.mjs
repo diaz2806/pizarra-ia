@@ -3,7 +3,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ALTO_IMAGEN, ANCHO_IMAGEN, nombreFichero } from '../src/compartir.ts'
+import { ALTO_IMAGEN, ANCHO_IMAGEN, MAX_CARACTERES_TARJETA, nombreFichero, recortarParaTarjeta } from '../src/compartir.ts'
+
+test('un texto corto cabe en la tarjeta tal cual', () => {
+  assert.equal(recortarParaTarjeta('  España presionó más.  '), 'España presionó más.')
+})
+
+test('un texto largo se recorta en una palabra entera y con puntos suspensivos', () => {
+  const largo = 'palabra '.repeat(200)
+  const recortado = recortarParaTarjeta(largo)
+  assert.ok(recortado.length <= MAX_CARACTERES_TARJETA)
+  assert.ok(recortado.endsWith('palabra…'))
+})
+
+test('un texto largo sin espacios también se recorta', () => {
+  const recortado = recortarParaTarjeta('x'.repeat(1000))
+  assert.equal(recortado.length, MAX_CARACTERES_TARJETA)
+})
 
 test('la imagen es vertical, 1080 × 1350', () => {
   assert.equal(ANCHO_IMAGEN, 1080)
