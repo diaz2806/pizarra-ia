@@ -17,7 +17,7 @@ sí solo de lo relevante. Cada afirmación se apoya en un dato verificable.
 > Capstone Project del curso «Desarrollador 10x con IA» (IIA). En construcción.
 
 Más a fondo: [arquitectura](docs/arquitectura.md), [API](docs/api.md),
-[accesibilidad](docs/accesibilidad.md), [cobertura de tests](docs/cobertura.md), [evaluación de diciembre](docs/evaluacion-diciembre.md)
+[accesibilidad](docs/accesibilidad.md), [rendimiento](docs/rendimiento.md), [cobertura de tests](docs/cobertura.md), [evaluación de diciembre](docs/evaluacion-diciembre.md)
 y [formato de «Mi partido»](docs/formato-mi-partido.md).
 
 ## Pruébalo en 2 minutos
@@ -98,7 +98,9 @@ flowchart LR
   modelo Gold (0002), reglas del Observador (0003), LLM local con Ollama (0004), API y
   frontend (0005), xT entrenado con Wyscout (0006), RAG con pgvector (0007), la alerta
   `amenaza_sostenida` (0008), la demo estática (0009), partidos subidos (0010), ámbito y
-  unidad de las cifras en el Crítico (0011 y 0012) y tiempo de espera del LLM (0013).
+  unidad de las cifras en el Crítico (0011 y 0012), tiempo de espera del LLM (0013) y
+  «Mi partido» con Wyscout, comprobación previa y rangos de ids (0014, que sustituye esos
+  puntos del 0010).
 
 ## Arrancar paso a paso
 
@@ -179,6 +181,19 @@ npm run dev        # http://localhost:5173
 
 Sin más configuración usa datos de ejemplo. Los comandos, la conexión con la API y las
 capturas están en [`app/README.md`](app/README.md).
+
+- **Marcador con tanda:** si un partido se decidió por penaltis, el marcador enseña aparte
+  los goles de la tanda (`penaltis_local` y `penaltis_visitante` de `GET /api/partidos/{id}`),
+  que no suman al resultado ni a ninguna métrica.
+- **Foco al navegar:** al cambiar de página, el foco va al título (`useFocoEnTitulo`, en
+  `App.tsx`), para que un lector de pantalla y el teclado empiecen por ahí. Se desactiva con
+  el primer clic o tecla.
+- **Informe en PDF:** en el informe, «Descargar PDF» abre el diálogo de impresión del
+  navegador (`window.print()`): la final sale en 2 hojas A4 (`docs/revision-visual.md`).
+- **Rendimiento:** en móvil con la CPU ×4, Inicio, Partido y Jugador cargan con un LCP de
+  640 a 732 ms (umbral 2,5 s) y un CLS de 0,027 como máximo (umbral 0,1); el balón del replay
+  va a 60 fps a ×30. Cifras y cómo medirlas (`npm --prefix app run rendimiento`) en
+  [`docs/rendimiento.md`](docs/rendimiento.md).
 
 ## Demo
 
@@ -530,8 +545,9 @@ in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0
   23/12 el modelo de 4B no lo usó al preguntar por otros partidos desde la final; ahora esas
   preguntas se enrutan en código como del torneo. `nomic-embed-text` funciona mejor en inglés.
 - El Crítico comprueba que cada cifra exista en lo consultado, de qué selección es, de qué
-  parte si la pregunta nombra una (ADR 0011) y su unidad si el texto la escribe («15 goles»,
-  ADR 0012). No entiende el texto: una cifra real usada en otro sentido sin unidad escrita
+  parte si la pregunta nombra una (ADR 0011, con una **lista blanca**: solo respalda lo
+  consultado con ese `periodo`, un tramo de esa parte o una fila que diga su parte, y ante la
+  duda no respalda) y su unidad si el texto la escribe («15 goles», ADR 0012). No entiende el texto: una cifra real usada en otro sentido sin unidad escrita
   («marcó 15») puede pasar.
 
 - Los momentos clave están hechos a mano solo para la final (partido 3943043); las

@@ -4,22 +4,25 @@ Cuatro vistas del sistema, cada una con su diagrama: de dónde salen los datos, 
 
 Regla que atraviesa los cuatro apartados: **las cifras se calculan en código y salen de Gold; el LLM solo las interpreta y el Crítico comprueba cada una** (`AGENTS.md`).
 
-Estado de lo que se cuenta (comprobado en `pre-deploy` el 24/12/2026):
+Estado de lo que se cuenta (`pre-deploy`, repasado el 26/12/2026):
 
 | Pieza | Estado |
 | --- | --- |
 | Pipeline Bronze → Silver → Gold, métricas, xT con Wyscout, RAG | Hecho |
-| Subir un partido en formato StatsBomb o Wyscout («Mi partido»), con comprobación previa | Hecho (ADR 0010) |
+| Subir un partido en formato StatsBomb o Wyscout («Mi partido»), con comprobación previa | Hecho (ADR 0010 y 0014) |
 | Adaptador de Wyscout a eventos de StatsBomb (`pizarra/ingesta/adaptadores/wyscout.py`) | Hecho y conectado a `POST /api/mi-partido` con `formato=wyscout` (ids en rango propio, propia puerta, sin xG) |
-| Ámbito (`periodo`) en el Crítico | Hecho: `verificar(..., ambito=)` y el Analista lo calcula y lo pasa (ADR 0011) |
+| Ámbito (`periodo`) en el Crítico | Hecho: `verificar(..., ambito=)` y el Analista lo calcula y lo pasa. Es una **lista blanca**: solo respalda una cifra de una parte lo consultado con ese `periodo`, un tramo de esa parte o una fila que diga su parte (ADR 0011) |
 | Unidad de la cifra en el Crítico | Hecho: «0 goles» solo se respalda con un dato de goles (ADR 0012) |
+| Tanda de penaltis | Hecho: el `periodo` 5 queda fuera de métricas, tiros, xT y estilos; `Consultas.partido()` cuenta aparte `penaltis_local` y `penaltis_visitante` y el marcador de la app los muestra |
+| Lote 20 de la app | Hecho: compartir una respuesta verificada como imagen, mapa de calor en la página de jugador, transiciones y «Dato del torneo» en Inicio |
+| Rendimiento y cobertura | Medidos: LCP de 640 a 732 ms y CLS máximo de 0,027 en móvil con CPU ×4 ([`rendimiento.md`](rendimiento.md)); 98 % de cobertura en `pizarra/` y 100 % en `pizarra/metricas/`, con umbral en el CI ([`cobertura.md`](cobertura.md)) |
 | Demo estática en GitHub Pages | Hecho en el repo (exportador, `scripts/publicar_demo.ps1`); Pages se activa a mano |
 
 ---
 
 ## 1. Datos
 
-**ADR:** [0001](adr/0001-datos-statsbomb-euro-2024.md) (fuente), [0002](adr/0002-modelo-gold.md) (Gold), [0006](adr/0006-xt-entrenado-con-wyscout.md) (xT con Wyscout), [0007](adr/0007-rag-con-pgvector.md) (RAG), [0010](adr/0010-partidos-subidos.md) (partidos subidos).
+**ADR:** [0001](adr/0001-datos-statsbomb-euro-2024.md) (fuente), [0002](adr/0002-modelo-gold.md) (Gold), [0006](adr/0006-xt-entrenado-con-wyscout.md) (xT con Wyscout), [0007](adr/0007-rag-con-pgvector.md) (RAG), [0010](adr/0010-partidos-subidos.md) y [0014](adr/0014-partidos-subidos-wyscout-y-comprobacion.md) (partidos subidos; el 0014 sustituye los puntos de formato e ids del 0010).
 **Ficheros clave:** `dags/pizarra_ingesta.py`, `pizarra/ingesta/` (`bronze.py`, `silver.py`, `esquemas.py`, `gold.py`, `pipeline.py`, `wyscout.py`, `subida.py`), `pizarra/gold/modelo.py`, `pizarra/gold/metricas.py`, `pizarra/metricas/`, `pizarra/rag.py`.
 
 Los 51 partidos de la Euro 2024 (StatsBomb Open Data, competición 55, temporada 282) pasan por el DAG `pizarra_ingesta` de Airflow: Bronze (JSON crudo en `data/bronze/`), Silver (aplanado y validado con Pandera) y Gold (esquema `gold` de PostgreSQL). Wyscout 2017/18 no entra en el flujo de los partidos: solo entrena la rejilla de xT, una vez. Un partido subido por el usuario sigue el mismo camino desde Silver, sin pasar por Airflow.
@@ -74,7 +77,7 @@ Notas:
 - **Medallón:** `bronze` → `silver` → `gold` → `metricas` van por partido (grupo mapeado); `estilos` mira todo el torneo, `comprobar_calidad` exige los 51 partidos y `indexar_rag` va al final porque necesita métricas y estilos.
 - **Tablas de Gold:** las seis de `pizarra/gold/modelo.py`, las de métricas y la rejilla de `pizarra/gold/metricas.py` y `fragmento` de `pizarra/rag.py`.
 - **RAG:** `gold.fragmento` guarda fichas de partido (escritas por código desde Gold) e informes verificados, con su embedding; en PostgreSQL la búsqueda usa pgvector (`<=>`). La imagen del `docker-compose.yml` es `pgvector/pgvector:pg16`.
-- **Partidos subidos:** van a las mismas tablas con `gold.partido.origen = 'subido'` (ids desde 2.000.000.000) y no cuentan en las cifras del torneo. Formatos admitidos: StatsBomb y Wyscout (`docs/formato-mi-partido.md`); Wyscout pasa por su adaptador a eventos de StatsBomb. Antes de subir, `POST /api/mi-partido/comprobar` lee el fichero sin guardarlo y dice qué métricas se podrán calcular. Escribir en Gold necesita `PIZARRA_DB_URL_ESCRITURA` (el usuario de lectura no puede).
+- **Partidos subidos:** van a las mismas tablas con `gold.partido.origen = 'subido'` (ids de partido desde 2.000.000.000; los ids de equipo y de jugador de Wyscout se desplazan 1.000.000.000 y los de evento se renumeran) y no cuentan en las cifras del torneo. Formatos admitidos: StatsBomb y Wyscout (`docs/formato-mi-partido.md`); Wyscout pasa por su adaptador a eventos de StatsBomb. Antes de subir, `POST /api/mi-partido/comprobar` lee el fichero sin guardarlo y dice qué métricas se podrán calcular. Escribir en Gold necesita `PIZARRA_DB_URL_ESCRITURA` (el usuario de lectura no puede) y la API solo acepta subir y borrar desde la propia app (CSRF).
 
 ---
 
@@ -85,7 +88,7 @@ Notas:
 
 - **Observador (reglas, sin LLM):** sigue el partido evento a evento y emite `Alerta` con las cifras que la justifican. Ocho tipos: `gol` (también goles en propia puerta), `penalti`, `ocasion` (xG ≥ 0,3), `expulsion`, `cambio_sistema`, `racha_tiros`, `cambio_dominio` (field tilt) y `amenaza_sostenida` (xT).
 - **Analista (LLM):** interpreta. Consulta Gold solo a través de las herramientas de `pizarra/herramientas.py`, el catálogo único que también publica el servidor MCP `pizarra-mcp`. Modelo local con Ollama por defecto; `anthropic` como alternativa.
-- **Crítico (sin LLM):** `verificar` comprueba que cada cifra del texto está en los datos consultados, que las selecciones nombradas son las permitidas y, con `ambito={"periodo": 1 | 2}`, que la cifra vale para esa parte. Lo que no respalda va a `cifras_sin_respaldo` o `cifras_fuera_de_ambito`.
+- **Crítico (sin LLM):** `verificar` comprueba que cada cifra del texto está en los datos consultados, que las selecciones nombradas son las permitidas y, con `ambito={"periodo": 1 | 2}`, que la cifra vale para esa parte (lista blanca) y, si el texto escribe su unidad («15 goles»), que es de esa magnitud. Lo que no respalda va a `cifras_sin_respaldo` o `cifras_fuera_de_ambito`.
 
 ```mermaid
 flowchart TD
