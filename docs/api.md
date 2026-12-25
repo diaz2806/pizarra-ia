@@ -41,6 +41,28 @@ entrada de `matches`) y `jugadores` (`players`); pasan por `de_wyscout` y despu�
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `POST /api/mi-partido/comprobar`
+
+Comprueba los ficheros de un partido propio sin guardar nada (T2102).
+
+Detecta el formato (StatsBomb o Wyscout) y devuelve `{formato, equipos, eventos,
+metricas}`, con cada métrica `calculable` o no y su `motivo`. No escribe en Gold
+ni en disco; un fichero que no vale es un 422.
+
+**Cuerpo** (obligatorio)
+
+- `multipart/form-data`: `Body_comprobar_partido_api_mi_partido_comprobar_post`
+  - `eventos`: texto (obligatorio)
+  - `alineaciones`: texto o nulo (opcional)
+  - `partido`: texto o nulo (opcional)
+  - `jugadores`: texto o nulo (opcional)
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `DELETE /api/mi-partido/{partido_id}`
 
 Borra un partido subido. Los de la Euro no se pueden borrar.
