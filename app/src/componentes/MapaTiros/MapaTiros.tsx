@@ -49,7 +49,9 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
 
   const titulo = (
     <div className="con-fuente">
-      <h2>Mapa de tiros</h2>
+      <h2>
+        Mapa de tiros<span className="sub">todo el partido</span>
+      </h2>
       {datos && <ChipFuente fuente={datos.fuente} />}
     </div>
   )

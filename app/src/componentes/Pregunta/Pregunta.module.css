@@ -278,10 +278,36 @@
 }
 
 .tarjetaMarca {
+  display: flex;
+  align-items: center;
+  gap: 20px;
   font: 700 56px/1 var(--cond);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--amarilla);
+  color: var(--cal);
+}
+
+.tarjetaMarca img {
+  border-radius: 12px;
+}
+
+.tarjetaFox {
+  color: var(--zorro);
+}
+
+/* La pregunta y la respuesta van centradas en el hueco: con una respuesta corta no
+   queda un vacío de 700 px encima del sello. */
+.tarjetaCuerpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  min-height: 0;
+}
+
+.tarjetaPie {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
 .tarjetaPartido {
@@ -289,6 +315,11 @@
   align-items: center;
   gap: 16px;
   font: 700 44px/1.2 var(--cond);
+}
+
+.tarjetaPartido small {
+  color: var(--cal-tenue);
+  font-size: 34px;
 }
 
 .tarjetaPartido svg {
@@ -301,18 +332,24 @@
 }
 
 .tarjetaTexto {
-  flex: 1;
   overflow: hidden;
   font-size: 38px;
   line-height: 1.4;
 }
 
 .tarjetaSello {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   align-self: flex-start;
   padding: 12px 24px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--cesped) 20%, transparent);
   font: 700 34px/1.2 var(--cond);
+}
+
+.tarjetaSello svg {
+  color: var(--cesped-claro);
 }
 
 .tarjetaFuente {

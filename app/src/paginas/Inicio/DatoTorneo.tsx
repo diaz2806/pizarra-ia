@@ -49,11 +49,14 @@ export function montarDatos(
   const datos: Dato[] = []
   const goleador = goleadores[0]
   if (goleador) {
+    // En la Euro real hubo seis empatados a 3: elegir a uno solo sería falso.
+    const empatados = goleadores.filter((g) => g.goles === goleador.goles).length
     datos.push({
       id: 'goleador',
-      etiqueta: 'Máximo goleador',
+      etiqueta: empatados > 1 ? 'Máximos goleadores' : 'Máximo goleador',
       seleccion: goleador.seleccion,
-      titular: nombreVisible(goleador),
+      titular:
+        empatados > 1 ? `${nombreVisible(goleador)} y ${empatados - 1} más` : nombreVisible(goleador),
       cifra: `${goleador.goles} ${goleador.goles === 1 ? 'gol' : 'goles'}`,
       detalle: `${nombreSeleccion(goleador.seleccion)} · xG ${numero(goleador.xg, 2)}`,
       // La página de jugador cuelga de un partido y aquí no hay ninguno: se enlaza a la tabla del torneo.
@@ -117,6 +120,9 @@ export default function DatoTorneo() {
   const goleadores = useConsulta(() => api.goleadoresTorneo(), 'torneo-goleadores')
   const [quieto] = useState(sinMovimiento)
   const [pausado, setPausado] = useState(false)
+  // Con el ratón encima o el foco dentro no rota: si no, el dato cambiaba bajo el puntero
+  // y el foco se perdía al volver a montarse el enlace.
+  const [encima, setEncima] = useState(false)
   const [actual, setActual] = useState(0)
 
   const datos =
@@ -124,7 +130,7 @@ export default function DatoTorneo() {
       ? montarDatos(ranking.datos.datos, ranking.datos.fuente, goleadores.datos.datos, goleadores.datos.fuente)
       : []
   const total = datos.length
-  const rota = !quieto && !pausado && total > 1
+  const rota = !quieto && !pausado && !encima && total > 1
 
   useEffect(() => {
     if (!rota) return
@@ -141,9 +147,20 @@ export default function DatoTorneo() {
   const dato = datos[actual % total]!
 
   return (
-    <section className={`panel ${estilos.franja}`} aria-label="Dato del torneo" data-dato-torneo>
+    <section
+      className={`panel ${estilos.franja}`}
+      aria-label="Dato del torneo"
+      data-dato-torneo
+      onMouseEnter={() => setEncima(true)}
+      onMouseLeave={() => setEncima(false)}
+      onFocus={() => setEncima(true)}
+      onBlur={(evento) => {
+        if (!evento.currentTarget.contains(evento.relatedTarget)) setEncima(false)
+      }}
+    >
       <div className={estilos.cuerpo} aria-live={rota ? 'off' : 'polite'}>
-        <Link key={dato.id} to={dato.enlace} className={`${estilos.dato} ${estilos.entra}`}>
+        <Link to={dato.enlace} className={estilos.dato}>
+          <span key={dato.id} className={`${estilos.contenido} ${estilos.entra}`}>
           <span className={estilos.etiqueta}>{dato.etiqueta}</span>
           <span className={estilos.titular}>
             <Bandera seleccion={dato.seleccion} />
@@ -151,6 +168,7 @@ export default function DatoTorneo() {
           </span>
           <span className={estilos.cifra}>{dato.cifra}</span>
           <small>{dato.detalle}</small>
+          </span>
         </Link>
         <ChipFuente fuente={dato.fuente} />
       </div>

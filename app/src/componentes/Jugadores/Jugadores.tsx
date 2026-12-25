@@ -24,7 +24,9 @@ export default function Jugadores({ partido }: { partido: Partido }) {
 
   const titulo = (
     <div className="con-fuente">
-      <h2>Quién generó más peligro</h2>
+      <h2>
+        Quién generó más peligro<span className="sub">todo el partido</span>
+      </h2>
       {datos && <ChipFuente fuente={datos.fuente} />}
     </div>
   )

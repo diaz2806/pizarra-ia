@@ -110,3 +110,16 @@
     flex: 1;
   }
 }
+
+/* En escritorio y tableta, todo en una línea: con 320 px de base la barra no cabía en la
+   columna del campo a 1024 px y el botón de pantalla completa caía solo a otra línea. */
+@media (min-width: 769px) {
+  .controles {
+    flex-wrap: nowrap;
+  }
+
+  .barra {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+}
