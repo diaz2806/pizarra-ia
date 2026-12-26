@@ -42,6 +42,13 @@ export function clienteHttp(base: string): ClienteApi {
   const json = async <T>(ruta: string, cuerpo?: unknown): Promise<T> =>
     (await pedir(ruta, cuerpo)).json() as Promise<T>
 
+  async function opcional<T>(ruta: string): Promise<T | null> {
+    const respuesta = await conRed(url(ruta))
+    if (respuesta.status === 404) return null
+    if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
+    return (await respuesta.json()) as T
+  }
+
   async function preguntarEnFlujo(
     peticion: Promise<Response>,
     alProgreso?: (paso: PasoAnalista) => void,
@@ -66,6 +73,10 @@ export function clienteHttp(base: string): ClienteApi {
     xtJugadores: (id) => json(`/${id}/xt-jugadores`),
     xtZonas: (id) => json(`/${id}/xt-zonas`),
     jugador: (id, jugadorId) => json(`/${id}/jugadores/${jugadorId}`),
+    // 404 = sin datos 360 de eso: se enseña como ausencia, no como error.
+    foto360: (id, eventoId) => opcional(`/${id}/foto-360/${encodeURIComponent(eventoId)}`),
+    rivalesSuperados: (id) => opcional(`/${id}/rivales-superados`),
+    presionAlRecibir: (id) => opcional(`/${id}/presion-al-recibir`),
     replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
       const flujo = new EventSource(url(`/${id}/replay?velocidad=${velocidad}&desde=${desde}`))
       const evento = (mensaje: MessageEvent<string>) => alEvento(JSON.parse(mensaje.data))

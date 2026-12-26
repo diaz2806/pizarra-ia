@@ -1,6 +1,12 @@
 import { useParams } from 'react-router-dom'
 
-import { api, type Consulta, type Fuente, type JugadorEnPartido } from '../../api'
+import {
+  api,
+  type Consulta,
+  type Fuente,
+  type JugadorEnPartido,
+  type Partido as DatosPartido,
+} from '../../api'
 import ComparaCon from '../../componentes/ComparaCon/ComparaCon'
 import TarjetaCifra from '../../componentes/TarjetaCifra/TarjetaCifra'
 import Hueco from '../../componentes/Hueco/Hueco'
@@ -71,12 +77,70 @@ export default function Jugador() {
       </div>
       <Cabecera jugador={jugador.datos} color={color} />
       <Cifras jugador={jugador} />
+      <Cifras360 partido={partido} jugadorId={jugadorId} />
       <Mapa jugador={jugador.datos} color={color} fuente={jugador.fuente} />
     </main>
   )
 }
 
 const Tarjeta = TarjetaCifra
+
+/**
+ * Las cifras 360 (ADR 0018): rivales superados por pase y presión al recibir. Son opcionales:
+ * en un partido sin datos 360 (subido) o si la API falla, la sección no sale y el resto de la
+ * página sigue igual. Solo cuentan lo que se ve en cámara.
+ */
+function Cifras360({ partido, jugadorId }: { partido: DatosPartido; jugadorId: number }) {
+  const subido = partido.origen === 'subido'
+  const { datos } = useConsulta(
+    async () => {
+      if (subido) return null
+      const [rivales, presion] = await Promise.all([
+        api.rivalesSuperados(partido.id),
+        api.presionAlRecibir(partido.id),
+      ])
+      return { rivales, presion }
+    },
+    subido ? '' : `360/${partido.id}`,
+  )
+  if (!datos?.rivales || !datos.presion || datos.rivales.aviso || datos.presion.aviso) return null
+  if (datos.rivales.datos.selecciones.length === 0) return null
+
+  const rivales = datos.rivales.datos.jugadores.find((j) => j.jugador_id === jugadorId)
+  const presion = datos.presion.datos.jugadores.find((j) => j.jugador_id === jugadorId)
+  const filtros = { partido_id: partido.id, jugador_id: jugadorId }
+  const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+  return (
+    <section aria-labelledby="cifras-360">
+      <h2 id="cifras-360" className="solo-lectores">
+        Cifras con datos 360
+      </h2>
+      <ul className={estilos.tarjetas360} data-tarjetas data-tarjetas-360>
+        <Tarjeta
+          nombre="Rivales superados por pase"
+          valor={rivales?.por_pase != null ? coma(rivales.por_pase) : '—'}
+          nota={
+            rivales
+              ? `${plural(rivales.rivales_superados, 'rival', 'rivales')} en ${plural(rivales.pases, 'pase medible', 'pases medibles')}`
+              : 'Sin pases medibles en cámara'
+          }
+          fuente={{ ...datos.rivales.fuente, filtros }}
+        />
+        <Tarjeta
+          nombre="Presión al recibir"
+          valor={presion ? coma(presion.presion_media) : '—'}
+          nota={
+            presion
+              ? `Rivales a menos de 5 m, en ${plural(presion.recepciones, 'recepción', 'recepciones')}`
+              : 'Sin recepciones medibles en cámara'
+          }
+          fuente={{ ...datos.presion.fuente, filtros }}
+        />
+      </ul>
+      <p className={estilos.aviso360}>Solo cuenta lo que se ve en la cámara de la tele.</p>
+    </section>
+  )
+}
 
 /** Las cifras llegan calculadas por la API: aquí solo se escriben. */
 function Cifras({ jugador }: { jugador: Consulta<JugadorEnPartido> }) {

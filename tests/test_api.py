@@ -561,6 +561,8 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/tiros",
         "/api/partidos/{partido_id}/xt-jugadores",
         "/api/partidos/{partido_id}/xt-zonas",
+        "/api/partidos/{partido_id}/rivales-superados",
+        "/api/partidos/{partido_id}/presion-al-recibir",
         "/api/partidos/{partido_id}/foto-360/{evento_id}",
         "/api/partidos/{partido_id}/fotos-360",
         "/api/partidos/{partido_id}/jugadores/{jugador_id}",

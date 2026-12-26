@@ -358,8 +358,97 @@
   border-radius: 50%;
 }
 
+/* La «Vista 360» (ADR 0018): jugadores visibles, aro del actor y lo que la cámara no abarca. */
+.jugador360 {
+  r: 1.5;
+  stroke: var(--estadio);
+  stroke-width: 0.3;
+}
+
+.portero360 {
+  r: 1.8;
+  stroke: var(--cal);
+  stroke-width: 0.6;
+}
+
+.actor360 {
+  r: 3;
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.55;
+}
+
+.fueraDeCamara {
+  fill: var(--estadio);
+  fill-opacity: 0.55;
+}
+
+.dentroDeCamara {
+  fill: var(--cal);
+  fill-opacity: 0.05;
+  stroke: var(--cal);
+  stroke-dasharray: 1.2 1;
+  stroke-opacity: 0.35;
+  stroke-width: 0.25;
+}
+
+/* Entre una foto y la siguiente: la nueva aparece mientras la anterior se desvanece. */
+.fotoEntra {
+  animation: entraFoto 0.25s ease-out;
+}
+
+.fotoSale {
+  animation: saleFoto 0.25s ease-in forwards;
+}
+
+.fotoAtenuada {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+
+@keyframes entraFoto {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes saleFoto {
+  to {
+    opacity: 0;
+  }
+}
+
+/* «Sin imagen 360 en este momento»: arriba, para no tapar el juego. */
+.nota360 {
+  position: absolute;
+  top: var(--espacio-sm);
+  left: 50%;
+  width: max-content;
+  max-width: 90%;
+  margin: 0;
+  padding: var(--espacio-xs) var(--espacio-md);
+  background: var(--grada);
+  border-radius: var(--radio-dato);
+  font-size: var(--texto-sm);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
 /* Sin movimiento: las marcas aparecen ya dibujadas (base.css también lo fuerza). */
 @media (prefers-reduced-motion: reduce) {
+  .fotoEntra {
+    animation: none;
+  }
+
+  /* Sin fundido no hay dos fotos a la vez: la nueva sustituye a la anterior. */
+  .fotoSale {
+    display: none;
+  }
+
+  .fotoAtenuada {
+    transition: none;
+  }
+
   .pase,
   .fallado,
   .anillo,
@@ -402,6 +491,18 @@
 
   .jugador {
     r: 4.8;
+  }
+
+  .jugador360 {
+    r: 2.1;
+  }
+
+  .portero360 {
+    r: 2.5;
+  }
+
+  .actor360 {
+    r: 4.1;
   }
 
   .dorsal {

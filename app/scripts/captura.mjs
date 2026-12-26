@@ -82,6 +82,71 @@ async function atajos(pagina, fallos) {
   await pagina.evaluate(() => document.activeElement?.blur())
 }
 
+// La «Vista 360» (T3204, ADR 0018): el interruptor pinta la foto del evento actual (compañeros y
+// rivales con su color, un solo actor, el área visible), un evento sin foto deja la última con
+// menos opacidad y la nota, y con `prefers-reduced-motion` no hay fundido. Se mueve el replay
+// hacia atrás de minuto en minuto y, al acabar, se devuelve al minuto de partida.
+async function vista360(pagina, capturar) {
+  const donde = `${pagina.viewportSize().width} px`
+  const interruptor = pagina.getByRole('group', { name: 'Vista 360' }).getByRole('button', { name: 'Vista 360' })
+  if ((await interruptor.count()) !== 1) throw new Error(`Vista 360 (${donde}): falta el interruptor`)
+  if ((await pagina.locator('[data-vista360]').count()) !== 0) throw new Error(`Vista 360 (${donde}): se pinta sin pulsar el interruptor`)
+  let atras = 0
+  const retroceder = async () => {
+    await pagina.evaluate(() => document.activeElement?.blur())
+    await pagina.keyboard.press('ArrowLeft')
+    atras += 1
+  }
+  await interruptor.click()
+  if ((await interruptor.getAttribute('aria-pressed')) !== 'true') throw new Error(`Vista 360 (${donde}): el interruptor no queda pulsado`)
+
+  const foto = pagina.locator('[data-foto-360]:not([data-atenuada])')
+  const hay = async () => {
+    try {
+      await foto.last().waitFor({ state: 'attached', timeout: 700 })
+      return true
+    } catch {
+      return false
+    }
+  }
+  for (let i = 0; i < 20 && !(await hay()); i += 1) await retroceder()
+  if (!(await hay())) throw new Error(`Vista 360 (${donde}): ninguna foto en 20 minutos`)
+  const nueva = foto.last()
+  const lados = (lado) => nueva.locator(`[data-lado=${lado}]`).count()
+  if ((await lados('companero')) < 5 || (await lados('rival')) < 5) throw new Error(`Vista 360 (${donde}): faltan compañeros o rivales`)
+  if ((await nueva.locator('circle[class*="actor360"]').count()) !== 1) throw new Error(`Vista 360 (${donde}): no hay exactamente un actor resaltado`)
+  if ((await nueva.locator('path[class*="fueraDeCamara"]').count()) !== 1) throw new Error(`Vista 360 (${donde}): falta el área visible`)
+  const colores = await nueva.locator('[data-lado] circle[fill]').evaluateAll((cs) => new Set(cs.map((c) => c.getAttribute('fill'))).size)
+  if (colores !== 2) throw new Error(`Vista 360 (${donde}): los dos equipos no tienen dos colores (${colores})`)
+  await capturar('360')
+
+  // Fundido: con movimiento la foto entra con animación; con `prefers-reduced-motion`, sin ella.
+  const animacion = () => pagina.locator('[data-foto-360]').last().evaluate((g) => getComputedStyle(g).animationName)
+  if ((await animacion()) === 'none') throw new Error(`Vista 360 (${donde}): la transición entre fotos no se anima`)
+  await pagina.emulateMedia({ reducedMotion: 'reduce' })
+  await retroceder()
+  await pagina.waitForTimeout(700)
+  const quieta = await pagina.locator('[data-foto-360]:not([data-atenuada])').count()
+  if (quieta > 0 && (await animacion()) !== 'none') throw new Error(`Vista 360 (${donde}): con reduced-motion la foto se anima`)
+  await pagina.emulateMedia({ reducedMotion: 'no-preference' })
+
+  // Un evento sin foto: queda la última, con menos opacidad, y la nota.
+  const nota = pagina.locator('[data-sin-360]')
+  for (let i = 0; i < 30 && (await nota.count()) === 0; i += 1) {
+    await retroceder()
+    await pagina.waitForTimeout(450)
+  }
+  if ((await nota.count()) === 0) throw new Error(`Vista 360 (${donde}): un evento sin foto no enseña la nota`)
+  if (!(await nota.textContent())?.includes('Sin imagen 360 en este momento')) throw new Error(`Vista 360 (${donde}): la nota dice otra cosa`)
+  if ((await pagina.locator('[data-foto-360][data-atenuada]').count()) !== 1) throw new Error(`Vista 360 (${donde}): sin foto no se queda la última atenuada`)
+  await capturar('360-sin-imagen')
+
+  await interruptor.click()
+  if ((await pagina.locator('[data-vista360]').count()) !== 0) throw new Error(`Vista 360 (${donde}): sigue pintada con el interruptor apagado`)
+  await pagina.evaluate(() => document.activeElement?.blur())
+  for (let i = 0; i < atras; i += 1) await pagina.keyboard.press('ArrowRight')
+}
+
 // Recorre el replay de la final: un momento con pases, el instante del primer gol y,
 // al terminar, las capas Tiros y Red de pases.
 async function replay(pagina, capturar) {
@@ -181,6 +246,8 @@ async function replay(pagina, capturar) {
   await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))
   await pagina.locator('[data-gol-activo]').waitFor({ state: 'detached', timeout: 5000 })
 
+  await vista360(pagina, capturar)
+
   await minuto('ArrowRight', 60)
   const final = await marcador()
   if (final !== 'España 2, Inglaterra 1') throw new Error(`El replay acaba en «${final}»`)
@@ -218,8 +285,17 @@ async function paginaJugador(pagina, capturar) {
   const titulo = await pagina.locator('h1').first().textContent()
   if (!titulo?.includes('Oyarzabal')) throw new Error(`La página de jugador enseña «${titulo}»`)
   const tarjetas = pagina.getByRole('heading', { level: 3 })
-  if ((await tarjetas.count()) !== 8) throw new Error('El jugador no tiene sus 8 tarjetas de cifras')
-  if ((await pagina.getByLabel(/^Fuente: /).count()) < 9) throw new Error('Faltan los chips de fuente')
+  // 8 de cifras del partido y 2 de datos 360 (T3204): rivales superados por pase y presión al recibir.
+  if ((await tarjetas.count()) !== 10) throw new Error('El jugador no tiene sus 8 + 2 tarjetas de cifras')
+  const tarjetas360 = pagina.locator('[data-tarjetas-360]')
+  if ((await tarjetas360.getByRole('heading', { level: 3 }).count()) !== 2) throw new Error('Faltan las tarjetas de datos 360')
+  for (const nombre of ['Rivales superados por pase', 'Presión al recibir']) {
+    if ((await tarjetas360.getByRole('heading', { name: nombre }).count()) !== 1) throw new Error(`Falta la tarjeta «${nombre}»`)
+  }
+  if ((await tarjetas360.getByLabel(/^Fuente: /).count()) !== 2) throw new Error('Las tarjetas 360 no llevan su ⓘ')
+  await tarjetas360.scrollIntoViewIfNeeded()
+  await capturar('360', true)
+  if ((await pagina.getByLabel(/^Fuente: /).count()) < 11) throw new Error('Faltan los chips de fuente')
 
   const mapa = pagina.getByRole('img', { name: /^Mapa de acciones de .*Oyarzabal/ })
   await mapa.waitFor({ timeout: 5000 })

@@ -64,6 +64,7 @@ MAX_PREGUNTA = 500
 MAX_SELECCION = 60  # caracteres del nombre o id de una selección
 FORMATOS_SUBIDA = ("statsbomb", "wyscout")  # `formato` de POST /api/mi-partido
 MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
+MAX_JUGADORES_360 = 100  # jugadores de un partido (con suplentes caben de sobra)
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
 CAMPOS_EVENTO = {
@@ -79,6 +80,8 @@ CAMPOS_EVENTO = {
     "fin_y": "fin_y",
     "xg": "shot_statsbomb_xg",
     "resultado": "resultado",
+    # Con él la app pide la foto 360 del evento (ADR 0018); `None` si el origen no lo trae.
+    "evento_id": "id",
 }
 
 # Dónde se guardan las respuestas sobre todo el torneo (`informes/respuestas/0.json`).
@@ -483,6 +486,24 @@ def crear_app(
         """xT generado por cada selección desde cada zona (12 x 8), para la capa Amenaza."""
         partido_o_404(partido_id)
         return gold().xt_zonas(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/rivales-superados")
+    def rivales_superados(partido_id: PartidoId):
+        """Rivales superados por los pases de cada selección y jugador (ADR 0018).
+
+        Un partido sin 360 responde `datos` vacío y un `aviso`.
+        """
+        partido_o_404(partido_id)
+        return gold().rivales_superados(partido_id, limite=MAX_JUGADORES_360)
+
+    @app.get("/api/partidos/{partido_id}/presion-al-recibir")
+    def presion_al_recibir(partido_id: PartidoId):
+        """Presión al recibir de cada selección y jugador (ADR 0018).
+
+        Un partido sin 360 responde `datos` vacío y un `aviso`.
+        """
+        partido_o_404(partido_id)
+        return gold().presion(partido_id, limite=MAX_JUGADORES_360)
 
     @app.get("/api/partidos/{partido_id}/foto-360/{evento_id}")
     def foto_360(

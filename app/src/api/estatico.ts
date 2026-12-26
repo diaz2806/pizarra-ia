@@ -121,6 +121,16 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     xtJugadores: (id) => json(delPartido(id, '/xt-jugadores')),
     xtZonas: (id) => json(delPartido(id, '/xt-zonas')),
     jugador: (id, jugadorId) => json(delPartido(id, `/jugadores/${jugadorId}`)),
+    // La demo solo guarda las fotos de las alertas y los momentos clave: el resto es «sin foto».
+    async foto360(id, eventoId) {
+      return (await traer(`${delPartido(id, `/foto-360/${encodeURIComponent(eventoId)}`)}`))?.json() ?? null
+    },
+    async rivalesSuperados(id) {
+      return (await traer(delPartido(id, '/rivales-superados')))?.json() ?? null
+    },
+    async presionAlRecibir(id) {
+      return (await traer(delPartido(id, '/presion-al-recibir')))?.json() ?? null
+    },
 
     replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
       let parado = false

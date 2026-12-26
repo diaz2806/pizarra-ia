@@ -289,6 +289,24 @@ Mensajes `progreso` (ver `Analista`), y al final `respuesta` o `error`.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/presion-al-recibir`
+
+Presión al recibir de cada selección y jugador (ADR 0018).
+
+Un partido sin 360 responde `datos` vacío y un `aviso`.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/red-pases/{seleccion}`
 
 Red de pases de una selección, por nombre (`Spain`) o id, con dorsales.
@@ -327,6 +345,24 @@ cuando la explicación está verificada, la manda como `explicacion`
 **Respuesta**
 
 - `200`: Successful Response
+- `422`: error de validación (`HTTPValidationError`)
+
+## `GET /api/partidos/{partido_id}/rivales-superados`
+
+Rivales superados por los pases de cada selección y jugador (ADR 0018).
+
+Un partido sin 360 responde `datos` vacío y un `aviso`.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
 ## `GET /api/partidos/{partido_id}/tiros`
