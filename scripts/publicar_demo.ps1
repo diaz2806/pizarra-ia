@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Publica la demo estática de TacticFox en la rama gh-pages (GitHub Pages).
 
@@ -22,6 +22,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Raiz = Split-Path -Parent $PSScriptRoot
+# El Python del entorno del proyecto (.venv) si existe: el de Windows no tiene pandas.
+$VenvPython = Join-Path $Raiz '.venv\Scripts\python.exe'
+$Python = if (Test-Path $VenvPython) { $VenvPython } else { 'python' }
 $Rama = 'gh-pages'
 $Url = 'https://diaz2806.github.io/pizarra-ia/'
 
@@ -50,7 +53,7 @@ if (-not $Partidos) {
     Invoke-Paso 'Listando los partidos de Gold' {
         $codigo = 'from pizarra.consultas import Consultas; import os; ' +
             'print(*[p["id"] for p in Consultas(os.environ["PIZARRA_DB_URL"]).listar_partidos()["datos"]])'
-        $salida = python -c $codigo
+        $salida = & $Python -c $codigo
         Assert-Salida 'python -c (listar partidos)'
         $script:Partidos = @(("$salida").Trim() -split '\s+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
         if ($script:Partidos.Count -eq 0) {
@@ -62,7 +65,7 @@ if (-not $Partidos) {
 Invoke-Paso "2/6 Precalentando respuestas y alertas de $($Partidos.Count) partido(s) (puede tardar)" {
     foreach ($id in $Partidos) {
         Write-Host "    partido $id"
-        python scripts/precalentar.py --partido $id --alertas
+        & $Python scripts/precalentar.py --partido $id --alertas
         Assert-Salida "precalentar.py --partido $id"
     }
 }
@@ -70,7 +73,7 @@ Invoke-Paso "2/6 Precalentando respuestas y alertas de $($Partidos.Count) partid
 Invoke-Paso '3/6 Exportando la API a app/public/demo' {
     $argumentos = @('--destino', 'app/public/demo')
     foreach ($id in $Partidos) { $argumentos += @('--partido', $id) }
-    python scripts/exportar_estatico.py @argumentos
+    & $Python scripts/exportar_estatico.py @argumentos
     Assert-Salida 'exportar_estatico.py'
 }
 
