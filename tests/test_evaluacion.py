@@ -196,9 +196,9 @@ def test_momentos_clave_de_la_final(json_eventos):
         )
 
 
-def test_el_set_de_regresion_tiene_89_entradas_completas(preguntas):
-    assert len(preguntas) == 89
-    assert len({p["id"] for p in preguntas}) == 89
+def test_el_set_de_regresion_tiene_92_entradas_completas(preguntas):
+    assert len(preguntas) == 92
+    assert len({p["id"] for p in preguntas}) == 92
     tacticas = [p["pregunta"].strip() for p in preguntas if p["categoria"] == "tactica"]
     otras = {p["pregunta"].strip() for p in preguntas if p["categoria"] != "tactica"}
     assert len(set(tacticas)) == len(tacticas)
@@ -207,7 +207,7 @@ def test_el_set_de_regresion_tiene_89_entradas_completas(preguntas):
         "dato": 43,
         "malicioso": 27,
         "tactica": 12,
-        "torneo": 7,
+        "torneo": 10,
     }
     for p in preguntas:
         assert p["pregunta"].strip()

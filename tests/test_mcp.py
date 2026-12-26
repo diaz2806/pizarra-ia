@@ -41,8 +41,14 @@ LLAMADAS = {
     "estadisticas_jugadores": {"partido_id": FINAL, "jugador": "Laporte"},
     "buscar_en_informes": {"pregunta": "¿Quién presionó más?", "seleccion": "Spain"},
 }
-# Sin datos con una sola partida en Gold: los estilos agrupan varias selecciones.
-SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego"}
+# Sin datos con una sola partida en Gold: los estilos agrupan varias selecciones. Las
+# herramientas 360 (T3203) responden con un `aviso`: la fixture no carga el fichero 360.
+HERRAMIENTAS_360 = {
+    "rivales_superados": {"partido_id": FINAL},
+    "presion": {"partido_id": FINAL, "seleccion": "Spain"},
+    "linea_defensiva": {"partido_id": FINAL},
+}
+SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego"} | set(HERRAMIENTAS_360)
 
 
 @pytest.fixture(scope="module")
@@ -137,6 +143,14 @@ def test_cada_herramienta_devuelve_datos_y_fuente(servidor, nombre):
     # `lectura`, solo en las métricas que traen su interpretación calculada.
     assert {"datos", "fuente"} <= set(respuesta) <= {"datos", "fuente", "lectura"}
     assert respuesta["datos"]
+    assert respuesta["fuente"]["tabla"].startswith("gold.")
+
+
+@pytest.mark.parametrize("nombre", HERRAMIENTAS_360)
+def test_sin_360_las_herramientas_avisan_en_vez_de_dar_ceros(servidor, nombre):
+    respuesta = _llamar(servidor, nombre, HERRAMIENTAS_360[nombre])
+
+    assert "Sin datos 360" in respuesta["aviso"]
     assert respuesta["fuente"]["tabla"].startswith("gold.")
 
 

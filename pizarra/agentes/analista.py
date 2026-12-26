@@ -117,6 +117,10 @@ Cifras:
 - Lo que va más allá de este partido (otros partidos, el torneo de una selección,
   comparar partidos) se busca con `buscar_en_informes`; cita la fase y la fecha del
   partido de cada dato que saques de ahí.
+- Los rivales superados por los pases, la presión al recibir y la altura de la línea
+  defensiva (datos 360) se piden a `rivales_superados`, `presion` y `linea_defensiva`.
+  Solo cuentan lo que se ve en cámara. Si la respuesta trae `aviso`, el partido no tiene
+  datos 360: dilo sin dar ninguna cifra.
 - Las cifras de `xt_selecciones`, `xt_jugadores` y `metricas_partido` son de todo el
   partido: nunca las presentes como de una parte o de un tramo. Para «la segunda parte»,
   `resumen_partido` con `periodo` 2.
