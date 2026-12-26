@@ -844,3 +844,51 @@ def test_una_pregunta_con_las_dos_selecciones_del_partido_sigue_siendo_del_parti
 
     primero = llm.peticiones[0]["mensajes"][0]["texto"]
     assert primero.startswith(f"Pregunta sobre el partido con partido_id {FINAL}")
+
+
+def test_un_gol_sin_explicacion_verificada_usa_la_plantilla(consultas):
+    alerta = Alerta(
+        46, 9, "gol", "Spain", "Gol de Spain",
+        {"evento_id": "abc", "jugador": "Nicholas Williams Arthuer", "xg": 0.0793},
+    )
+    # El modelo se inventa una cifra en todas las pasadas.
+    llm = LLMFalso(["España marcó tras 23 pases."] * 10)
+
+    respuesta = Analista(llm, consultas).explicar(alerta, FINAL)
+
+    assert respuesta.verificada and respuesta.respaldo
+    assert respuesta.texto == (
+        "Gol de Nicholas Williams Arthuer para España en el minuto 46. El tiro tenía "
+        "un xG de 0,08: una ocasión difícil según el modelo de StatsBomb."
+    )
+    assert respuesta.fuentes[0]["tabla"] == "alerta del Observador"
+
+
+@pytest.mark.parametrize(
+    ("tipo", "datos", "esperado"),
+    [
+        ("gol", {"autogol": True, "jugador": "X"}, "Gol en propia puerta a favor de España en el minuto 30."),
+        ("penalti", {"jugador": "Harry Kane", "resultado": "Goal", "xg": 0.78},
+         "Penalti para España en el minuto 30, lanzado por Harry Kane. Lo marcó."),
+        ("expulsion", {"jugador": "Robin Le Normand", "tarjeta": "Second Yellow"},
+         "Expulsión de Robin Le Normand (España) en el minuto 30 por segunda amarilla. "
+         "Su selección se queda con uno menos."),
+    ],
+)
+def test_plantillas_de_respaldo_verificadas(consultas, tipo, datos, esperado):
+    alerta = Alerta(30, 0, tipo, "Spain", "", {"evento_id": "e", **datos})
+    llm = LLMFalso(["Hubo 99 ocasiones."] * 10)
+
+    respuesta = Analista(llm, consultas).explicar(alerta, FINAL)
+
+    assert respuesta.respaldo and respuesta.verificada
+    assert respuesta.texto == esperado
+
+
+def test_una_lectura_tactica_no_tiene_plantilla(consultas):
+    alerta = Alerta(30, 0, "cambio_dominio", "Spain", "", {"subida": 30})
+    llm = LLMFalso(["Hubo 99 ocasiones."] * 10)
+
+    respuesta = Analista(llm, consultas).explicar(alerta, FINAL)
+
+    assert not respuesta.verificada and not respuesta.respaldo
