@@ -13,7 +13,7 @@ COLUMNAS = {
     "evento": {
         "id", "partido_id", "indice", "periodo", "minuto", "segundo", "tipo", "subtipo",
         "seleccion_id", "jugador_id", "receptor_id", "x", "y", "fin_x", "fin_y", "fin_z",
-        "xg", "resultado",
+        "xg", "xg_propio", "resultado",
     },
     "alineacion": {
         "partido_id", "jugador_id", "seleccion_id", "formacion", "posicion", "dorsal",

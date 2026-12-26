@@ -42,9 +42,11 @@ export function filasCaraACara(partido: Partido, metricas: Pick<Metricas, 'resum
 
   // Con tiros pero sin xG en ninguna selección: los datos de origen no lo traen (Wyscout).
   const sinXg = filas.length > 0 && filas.every((f) => f.xg === null)
+  // Si algún tiro usa el xG del modelo propio (ADR 0017), la etiqueta lo dice.
+  const propio = filas.some((f) => f.fuente_xg === 'propio')
   return [
     {
-      ...fila('xG', campo('xg'), decimal),
+      ...fila(propio ? 'xG propio' : 'xG', campo('xg'), decimal),
       ...(sinXg && { nota: SIN_XG }),
     },
     fila('Tiros', campo('tiros'), entero),

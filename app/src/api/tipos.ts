@@ -101,6 +101,8 @@ export interface ResumenSeleccion {
   tiros_a_puerta: number
   /** `null` si los datos de origen no traen xG (Wyscout): no es un 0. */
   xg: number | null
+  /** `propio` si algún tiro usa el xG del modelo de TacticFox (ADR 0017). */
+  fuente_xg?: 'statsbomb' | 'propio' | null
   pases: number
   pases_completados: number
   pases_ultimo_tercio: number
@@ -176,8 +178,12 @@ export interface TiroDePartido {
   /** Campo de 120 × 80 de StatsBomb; cada selección ataca hacia x = 120. */
   x: number | null
   y: number | null
-  /** `null` si StatsBomb no lo da. */
+  /** El de StatsBomb; `null` si no lo da (Wyscout). */
   xg: number | null
+  /** El del modelo propio de TacticFox (ADR 0017); `null` si no hay modelo. */
+  xg_propio?: number | null
+  /** De dónde sale el xG que se usa si no se elige: `statsbomb`, `propio` o `null`. */
+  fuente_xg?: 'statsbomb' | 'propio' | null
   resultado: string | null
   es_gol: boolean
   penalti: boolean
@@ -234,8 +240,10 @@ export interface EstadisticasJugador {
   tiros: number
   tiros_a_puerta: number
   goles: number
-  /** Nulo si tiró y ningún tiro trae xG (Wyscout). */
+  /** Nulo si tiró y ningún tiro trae xG (Wyscout sin modelo propio). */
   xg: number | null
+  /** `propio` si algún tiro usa el xG del modelo de TacticFox (ADR 0017). */
+  fuente_xg?: 'statsbomb' | 'propio' | null
   regates_completados: number
   recuperaciones: number
   intercepciones: number

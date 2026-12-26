@@ -73,6 +73,26 @@ def _respuesta(datos, *tablas, **filtros):
     }
 
 
+def _xg_efectivo(evento):
+    """xG de un tiro: el de StatsBomb y, si no hay, el propio (ADR 0017)."""
+    return func.coalesce(evento.xg, evento.xg_propio)
+
+
+def _fuente_xg(tiros_propios, tiros_con_xg):
+    """`"propio"` si algún tiro usa el xG propio, `"statsbomb"` si no y hay xG, y `None`
+    si no hay xG de ningún tipo."""
+    if tiros_propios:
+        return "propio"
+    return "statsbomb" if tiros_con_xg else None
+
+
+def _fuente_tiro(tiro):
+    """`fuente_xg` de un tiro con `xg` (efectivo) y `xg_statsbomb`; `None` sin xG."""
+    if tiro["xg"] is None:
+        return None
+    return "statsbomb" if tiro["xg_statsbomb"] is not None else "propio"
+
+
 def _simplificar(texto):
     """Sin tildes ni mayúsculas, para comparar nombres."""
     descompuesto = unicodedata.normalize("NFKD", texto or "")
@@ -296,7 +316,10 @@ class Consultas:
 
         - `acierto_pase`: % de `pases_completados` sobre `pases` (nulo sin pases).
         - `xg`: suma del xG de sus tiros; nulo si tiene tiros y ninguno trae xG (un partido
-          de Wyscout no lo trae: no es un 0, es que no hay dato).
+          de Wyscout no lo trae: no es un 0, es que no hay dato). Es el xG de StatsBomb
+          y, en un tiro que no lo tiene, el `xg_propio` del modelo de TacticFox.
+        - `fuente_xg`: `"propio"` si algún tiro usa el xG propio, `"statsbomb"` si no,
+          nulo si no hay xG de ningún tipo.
         - `pases_ultimo_tercio`: pases completados que salen desde `x` >= 80, como en
           `dominio_por_tramos`.
         - `field_tilt`: % de `pases_ultimo_tercio` de la selección sobre el de ambas, en
@@ -332,8 +355,9 @@ class Consultas:
                 tiro,
                 func.lower(evento.resultado).in_(["goal", "saved", "saved to post"]),
             ),
-            "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
-            "tiros_con_xg": contar(tiro, evento.xg.is_not(None)),
+            "xg": func.sum(case((tiro, _xg_efectivo(evento)), else_=0.0)),
+            "tiros_con_xg": contar(tiro, _xg_efectivo(evento).is_not(None)),
+            "tiros_xg_propio": contar(tiro, evento.xg.is_(None), evento.xg_propio.is_not(None)),
             "pases": contar(pase),
             "pases_completados": contar(pase, evento.resultado.is_(None)),
             "pases_ultimo_tercio": contar(
@@ -387,6 +411,7 @@ class Consultas:
         for fila in datos:
             con_xg = fila.pop("tiros_con_xg")
             fila["xg"] = round(float(fila["xg"]), 2) if con_xg or not fila["tiros"] else None
+            fila["fuente_xg"] = _fuente_xg(fila.pop("tiros_xg_propio"), con_xg)
             fila["cambios_de_sistema"] = por_seleccion.get(fila["seleccion_id"], 0)
             fila["cambios_de_sistema_partido"] = sum(por_seleccion.values())
             fila["cambios_tacticos"] = tacticos.get(fila["seleccion_id"], 0)
@@ -438,7 +463,8 @@ class Consultas:
                 evento.jugador_id,
                 jugador.c.nombre.label("jugador"),
                 jugador.c.apodo,
-                evento.xg,
+                _xg_efectivo(evento).label("xg"),
+                evento.xg.label("xg_statsbomb"),
                 evento.resultado,
                 evento.subtipo,
             )
@@ -470,6 +496,7 @@ class Consultas:
                         "jugador": tiro["jugador"],
                         "apodo": tiro["apodo"],
                         "xg": round(tiro["xg"] or 0.0, 2),
+                        "fuente_xg": _fuente_tiro(tiro),
                         "resultado": tiro["resultado"],
                         "penalti": tiro["subtipo"] == "Penalty",
                         "es_gol": es_gol,
@@ -488,6 +515,7 @@ class Consultas:
                 "apodo": tiro["apodo"],
                 "en_propia_puerta": tiro["tipo"] == "Own Goal For",
                 "xg": round(tiro["xg"], 2) if tiro["xg"] is not None else None,
+                "fuente_xg": _fuente_tiro(tiro),
                 "penalti": tiro["subtipo"] == "Penalty",
                 "asistente": None,
                 "marcador": (
@@ -731,8 +759,9 @@ class Consultas:
         Para el mapa de tiros. Cada tiro trae `minuto`, `segundo`, `periodo`,
         `seleccion`, `jugador`, `apodo` (el `player_nickname` de StatsBomb o `None`), `x` e
         `y` (campo de 120×80 de StatsBomb, atacando hacia
-        la derecha), `xg` (`None` si StatsBomb no lo da), `resultado`, `es_gol` y
-        `penalti`. Sin la tanda de penaltis. Los goles en propia puerta no son tiros y
+        la derecha), `xg` (el de StatsBomb; `None` si no lo da), `xg_propio` (el del
+        modelo de TacticFox, `None` sin modelo), `fuente_xg` (`"statsbomb"`, `"propio"`
+        si solo hay el propio, o `None`), `resultado`, `es_gol` y `penalti`. Sin la tanda de penaltis. Los goles en propia puerta no son tiros y
         no salen.
         """
         self._comprobar_partido(partido_id)
@@ -748,6 +777,7 @@ class Consultas:
                 evento.x,
                 evento.y,
                 evento.xg,
+                evento.xg_propio,
                 evento.resultado,
                 evento.subtipo,
             )
@@ -774,6 +804,14 @@ class Consultas:
                 "x": fila["x"],
                 "y": fila["y"],
                 "xg": round(fila["xg"], 2) if fila["xg"] is not None else None,
+                "xg_propio": (
+                    round(fila["xg_propio"], 2) if fila["xg_propio"] is not None else None
+                ),
+                "fuente_xg": (
+                    "statsbomb"
+                    if fila["xg"] is not None
+                    else "propio" if fila["xg_propio"] is not None else None
+                ),
                 "resultado": fila["resultado"],
                 "es_gol": fila["resultado"] == "Goal",
                 "penalti": fila["subtipo"] == "Penalty",
@@ -852,8 +890,9 @@ class Consultas:
                 func.lower(evento.resultado).in_(["goal", "saved", "saved to post"]),
             ),
             "goles": contar(tiro, evento.resultado == "Goal"),
-            "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
-            "tiros_con_xg": contar(tiro, evento.xg.is_not(None)),
+            "xg": func.sum(case((tiro, _xg_efectivo(evento)), else_=0.0)),
+            "tiros_con_xg": contar(tiro, _xg_efectivo(evento).is_not(None)),
+            "tiros_xg_propio": contar(tiro, evento.xg.is_(None), evento.xg_propio.is_not(None)),
             "regates_completados": contar(
                 evento.tipo == "Dribble", evento.resultado == "Complete"
             ),
@@ -898,6 +937,7 @@ class Consultas:
             fila["xg"] = (
                 round(float(fila["xg"] or 0.0), 2) if con_xg or not fila["tiros"] else None
             )
+            fila["fuente_xg"] = _fuente_xg(fila.pop("tiros_xg_propio"), con_xg)
         if jugador is not None:
             if isinstance(jugador, int) or str(jugador).isdigit():
                 filas = [f for f in filas if f["jugador_id"] == int(jugador)]

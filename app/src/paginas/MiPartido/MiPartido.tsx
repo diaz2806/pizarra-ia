@@ -164,9 +164,9 @@ const FORMATOS: Record<
   },
 }
 
-/** Lo que dice el aviso de Wyscout: sus tiros no traen xG. */
+/** Lo que dice el aviso de Wyscout: sus tiros no traen xG; el modelo propio lo cubre si está entrenado. */
 export const AVISO_WYSCOUT =
-  'Wyscout no trae xG: los tiros del partido saldrán sin xG («sin xG en los datos de origen»), no con un 0. El resto de métricas, sí.'
+  'Wyscout no trae xG: los tiros del partido usan el xG propio (modelo de TacticFox) si está entrenado; si no, saldrán sin xG («sin xG en los datos de origen»), no con un 0. El resto de métricas, sí.'
 
 type Clave = 'eventos' | 'alineaciones' | 'partido' | 'jugadores'
 type Comprobador = (texto: string, bytes?: number) => string | null

@@ -114,7 +114,8 @@ HERRAMIENTAS = [
     _herramienta(
         "resumen_partido",
         "Totales de cada selección en un partido, ya calculados: `goles`, `tiros`, "
-        "`tiros_a_puerta` (gol o parada), `xg` (goles esperados), `pases`, "
+        "`tiros_a_puerta` (gol o parada), `xg` (goles esperados; si StatsBomb no lo da, "
+        "el del modelo propio, y `fuente_xg` dice `propio`: entonces di «xG propio»), `pases`, "
         "`pases_completados`, `corners`, `faltas_cometidas`, `tarjetas_amarillas` y "
         "`tarjetas_rojas` (una doble amarilla cuenta en las dos), `fueras_de_juego`, "
         "`sustituciones`, `cambios_de_sistema` (cambios tácticos que cambian el dibujo; "
@@ -145,7 +146,8 @@ HERRAMIENTAS = [
         "goles_y_ocasiones",
         "Goles y ocasiones de un partido, ya calculados. `goles`, en orden de juego: "
         "`minuto`, `periodo`, `seleccion`, `jugador` y `apodo` (quien marcó; en un gol "
-        "en propia puerta, `en_propia_puerta` y el jugador rival que la mete), `xg`, "
+        "en propia puerta, `en_propia_puerta` y el jugador rival que la mete), `xg` "
+        "(con `fuente_xg`: si es `propio`, di «xG propio»), "
         "`penalti`, `asistente` (último pase al goleador justo antes; nulo si no lo "
         "hubo), `marcador` tras el gol (local-visitante) y `gol_de_la_victoria` (el que "
         "dio al ganador la ventaja que ya no perdió). `ocasiones`: los tiros de más xG, "
@@ -160,7 +162,8 @@ HERRAMIENTAS = [
         "estadisticas_jugadores",
         "Totales de cada jugador en un partido, ya calculados, de más a menos según "
         "`ordenar_por`: `pases`, `pases_completados`, `pases_ultimo_tercio`, `tiros`, "
-        "`tiros_a_puerta`, `goles`, `xg`, `regates_completados`, `recuperaciones`, "
+        "`tiros_a_puerta`, `goles`, `xg` (con `fuente_xg`; si es `propio`, di «xG propio»), "
+        "`regates_completados`, `recuperaciones`, "
         "`intercepciones`, `presiones`, `faltas_cometidas` y `faltas_recibidas`. Úsala "
         "para cualquier pregunta sobre lo que hizo un jugador o sobre quién hizo más de "
         f"algo. Máximo {MAX_JUGADORES} filas; si `fuente.truncado`, faltan.",

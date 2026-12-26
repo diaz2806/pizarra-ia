@@ -75,6 +75,24 @@ def test_un_partido_de_wyscout_no_trae_xg_y_la_api_lo_manda_como_null(cliente):
     assert all("tiros_con_xg" not in fila for fila in resumen)
 
 
+class _ModeloFijo:
+    """Un modelo de xG de mentira: 0,2 en cada tiro."""
+
+    def predecir(self, variables):
+        return [0.2] * len(variables)
+
+
+def test_un_partido_de_wyscout_con_modelo_tiene_xg_propio(cliente, monkeypatch):
+    monkeypatch.setattr("pizarra.metricas.xg.cargar_modelo", lambda *a, **k: _ModeloFijo())
+    partido_id = _subir(cliente).json()["partido_id"]
+    resumen = cliente.get(f"/api/partidos/{partido_id}/metricas").json()["resumen"]["datos"]
+    assert all(fila["fuente_xg"] == "propio" for fila in resumen)
+    assert all(fila["xg"] == pytest.approx(0.2 * fila["tiros"], abs=0.01) for fila in resumen)
+    tiros = cliente.get(f"/api/partidos/{partido_id}/tiros").json()["datos"]
+    assert tiros and all(t["xg"] is None and t["xg_propio"] == 0.2 for t in tiros)
+    assert all(t["fuente_xg"] == "propio" for t in tiros)
+
+
 def test_sin_formato_sigue_siendo_statsbomb(cliente):
     # Los ficheros de Wyscout no valen como StatsBomb: lo rechaza el validador, en español.
     respuesta = cliente.post(
