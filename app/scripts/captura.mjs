@@ -1169,6 +1169,29 @@ async function momentoEnlazado(navegador, url, etiqueta, fallos) {
   await pagina.close()
 }
 
+// T2702 · Con `?minuto=43` el marcador no enseña el resultado final ni un segundo: al primer
+// pintado ya está en 0–0 con el esqueleto del reloj. Captura `partido-minuto-primer-pintado`.
+// Sin `minuto`, enseña 2–1 con los goleadores de los tiros.
+async function marcadorAlAbrir(navegador, base, fallos) {
+  const pagina = await navegador.newPage({ viewport: PANTALLAS.escritorio })
+  try {
+    await pagina.goto(`${base}/partido/3943043?minuto=43`, { waitUntil: 'domcontentloaded' })
+    const marcador = pagina.getByRole('region', { name: 'Marcador' })
+    await marcador.waitFor({ timeout: 30_000 })
+    const titulo = await marcador.locator('h1').textContent()
+    await pagina.screenshot({ path: `${destino}partido-minuto-primer-pintado.png` })
+    if (titulo !== 'España 0, Inglaterra 0')
+      fallos.push(`marcador con ?minuto=: al primer pintado dice «${titulo}», no 0–0`)
+    await pagina.goto(`${base}/partido/3943043`, { waitUntil: 'networkidle' })
+    await pagina.getByRole('region', { name: 'Marcador' }).locator('li').first().waitFor({ timeout: 10_000 })
+    const goleadores = await pagina.getByRole('region', { name: 'Marcador' }).locator('li').count()
+    if (goleadores !== 3) fallos.push(`marcador sin replay: ${goleadores} goleadores, esperaba 3`)
+  } catch (error) {
+    fallos.push(`marcador al abrir: ${error.message}`)
+  }
+  await pagina.close()
+}
+
 // Modo televisión (T1003): F lo activa (Playwright no entra en pantalla completa real: vale el
 // respaldo del viewport), el rótulo de la última alerta se ve, los controles se esconden a los 3 s
 // y vuelven al mover el ratón, y Esc sale. Capturas `partido-tele-escritorio-fhd` (1920 × 1080),
@@ -1520,6 +1543,7 @@ try {
     }
     if (pantalla === 'escritorio') {
       await momentoEnlazado(navegador, `${base}/partido/3943043?minuto=73`, 'normal', fallos)
+      await marcadorAlAbrir(navegador, base, fallos)
     }
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
