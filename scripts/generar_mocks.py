@@ -483,7 +483,6 @@ def main():
         pipeline.cargar_silver(engine, base, FINAL)
         pipeline.cargar_metricas_silver(engine, base, FINAL)
         consultas = Consultas(engine)
-        analista = Analista(LLMFalso(), consultas)
 
         partidos = lista_partidos(consultas)
         guardar("partidos.json", partidos)
