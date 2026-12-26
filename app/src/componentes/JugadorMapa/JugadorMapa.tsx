@@ -152,11 +152,14 @@ export function Mapa({
   color,
   fuente,
   titulo = 'Dónde actuó',
+  escalaPropia = false,
 }: {
   jugador: JugadorEnPartido
   color: string
   fuente: Fuente
   titulo?: string
+  /** En Comparar cada mapa de calor se normaliza a su propio máximo: la leyenda lo dice. */
+  escalaPropia?: boolean
 }) {
   const idTitulo = useId()
   const { acciones, acciones_por_tipo: porTipo } = jugador
@@ -177,6 +180,8 @@ export function Mapa({
   // Mismas acciones y filtros de tipo que el mapa de acciones.
   const calor = useMemo(() => densidad(visibles), [visibles])
   const celda = ANCHO_CAMPO / calor.columnas
+  // Sin ningún tipo activo no hay nada que pintar: ni mapa ni leyenda, solo el aviso.
+  const sinFiltros = visibles.length === 0
   const nombres = Object.fromEntries(TIPOS.map(({ tipo, nombre }) => [tipo, nombre]))
   const resumen =
     `Mapa de acciones de ${jugador.jugador}: ` +
@@ -194,9 +199,12 @@ export function Mapa({
         <Hueco estado="vacio" texto="Este jugador no tiene acciones con posición en el partido." />
       ) : (
         <>
+          {sinFiltros ? (
+            <Hueco estado="vacio" texto="Activa algún tipo de acción" />
+          ) : (
           <div className={campo.marco}>
             <svg viewBox="0 0 120 80" role="img" aria-label={resumen}>
-              <Cesped />
+              <Cesped apagado={vista === 'calor'} />
               <text className={campo.sentido} x={117} y={77} textAnchor="end">
                 Ataca →
               </text>
@@ -236,6 +244,7 @@ export function Mapa({
               )}
             </svg>
           </div>
+          )}
           <div className={estilos.vistas} role="group" aria-label="Vista del mapa">
             {(['acciones', 'calor'] as const).map((v) => (
               <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}>
@@ -258,12 +267,13 @@ export function Mapa({
               </button>
             ))}
           </div>
-          <div className={campo.leyenda}>
+          <div className={campo.leyenda} hidden={sinFiltros}>
             {vista === 'calor' ? (
               <span className={estilos.escala}>
                 menos
                 <i className={estilos.degradado} />
                 más acciones
+                {escalaPropia && ' · escala propia de cada jugador'}
               </span>
             ) : (
               <>
