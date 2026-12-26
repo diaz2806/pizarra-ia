@@ -1,0 +1,10 @@
+{
+  "partido_id": 3942819,
+  "borrador": false,
+  "nota": "Completado a mano el 26/12/2026 por Alberto a partir del borrador de pizarra.evaluacion.momentos_borrador (goles, penaltis, expulsiones, tiros con xG >= 0,2 y cambios de formación). Criterio: todos los goles, cambios de sistema, ocasiones con xG >= 0,2 y expulsiones; un penalti que acaba en gol cuenta una vez, como gol. Datos: StatsBomb Open Data.",
+  "momentos": [
+    {"minuto": 6, "segundo": 41, "tipo": "gol", "seleccion": "Netherlands", "descripcion": "Gol de Xavi Simons"},
+    {"minuto": 17, "segundo": 34, "tipo": "gol", "seleccion": "England", "descripcion": "Gol de Harry Kane (penalti)"},
+    {"minuto": 90, "segundo": 0, "tipo": "gol", "seleccion": "England", "descripcion": "Gol de Ollie Watkins"}
+  ]
+}
