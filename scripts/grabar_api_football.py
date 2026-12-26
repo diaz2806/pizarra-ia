@@ -2,13 +2,13 @@
 
 Ejemplos (cada llamada gasta 1 petición del cupo diario):
 
-    python scripts/grabar_api_football.py --ultimo 541          # último partido del Real Madrid
     python scripts/grabar_api_football.py --fixture 1208397     # un partido concreto
     python scripts/grabar_api_football.py --en-directo          # lista los partidos en juego
 
 Guarda la respuesta tal cual en `tests/fixtures/api_football/`. La clave se lee de la
 variable `API_FOOTBALL_KEY` o del fichero `.env` de la raíz; nunca se escribe en la salida.
-Solo usa la biblioteca estándar.
+Solo usa la biblioteca estándar. El plan gratuito no admite el parámetro `last`, así que
+un partido terminado se graba por su id.
 """
 
 import argparse
@@ -70,7 +70,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     grupo = parser.add_mutually_exclusive_group(required=True)
     grupo.add_argument("--fixture", type=int, help="id de partido de API-Football")
-    grupo.add_argument("--ultimo", type=int, metavar="EQUIPO", help="último partido de un equipo")
     grupo.add_argument("--en-directo", action="store_true", help="partidos que se juegan ahora")
     args = parser.parse_args()
 
@@ -79,13 +78,6 @@ def main():
         for partido in datos["response"]:
             print(resumen(partido))
         return
-
-    if args.ultimo:
-        lista = pedir("fixtures", {"team": args.ultimo, "last": 1})["response"]
-        if not lista:
-            sys.exit("Ese equipo no tiene partidos recientes.")
-        args.fixture = lista[0]["fixture"]["id"]
-        print(f"Último partido: {resumen(lista[0])}")
 
     datos = pedir("fixtures", {"id": args.fixture})
     if not datos["response"]:
