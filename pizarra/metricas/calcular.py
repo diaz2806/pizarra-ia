@@ -19,6 +19,7 @@ from pizarra.metricas.formaciones import formacion_inicial
 from pizarra.metricas.presion import altura_recuperacion, ppda
 from pizarra.metricas.red_pases import red_de_pases
 from pizarra.metricas.xt import COLUMNAS, FILAS, xt_por_equipo, xt_por_jugador
+from pizarra.torneos import TORNEOS
 
 # En el orden en que se devuelven y se cargan.
 TABLAS = (
@@ -140,18 +141,17 @@ def cargar_metricas(
             _insertar(conexion, tabla, _filas(filas, mapa, partido_id=partido_id))
 
 
-def rasgos_del_torneo(engine):
+def rasgos_del_torneo(engine, origen=modelo.ORIGEN_EURO):
     """Una fila por selección con las medias por partido de los `RASGOS`, desde Gold.
 
-    Devuelve `seleccion_id`, `seleccion` (nombre), `partidos` y los `RASGOS`. El
-    `field_tilt` de un partido es la media de sus tramos; `pases`, los pases
-    completados del partido (suma de los tramos). Ordenado por `seleccion_id`.
+    Es de un solo torneo (`origen`, por defecto la Euro): cada torneo se agrupa por
+    separado (ADR 0016). Devuelve `seleccion_id`, `seleccion` (nombre), `partidos` y
+    los `RASGOS`. El `field_tilt` de un partido es la media de sus tramos; `pases`,
+    los pases completados del partido (suma de los tramos). Ordenado por `seleccion_id`.
     """
     tramo, partido = tablas.metrica_tramo.c, tablas.metrica_partido.c
-    # Solo los partidos de la Euro: los subidos (ADR 0010) no entran en los estilos.
-    de_la_euro = select(modelo.partido.c.id).where(
-        modelo.partido.c.origen == modelo.ORIGEN_EURO
-    )
+    # Solo los partidos del torneo: los subidos (ADR 0010) no entran en los estilos.
+    de_la_euro = select(modelo.partido.c.id).where(modelo.partido.c.origen == origen)
     with modelo.preparar_engine(engine).connect() as conexion:
         nombres = conexion.execute(
             select(modelo.seleccion.c.id, modelo.seleccion.c.nombre)
@@ -204,15 +204,15 @@ def rasgos_del_torneo(engine):
     )[["seleccion_id", "seleccion", "partidos", *RASGOS]]
 
 
-def calcular_estilos(engine, k=ESTILOS_K, semilla=ESTILOS_SEMILLA):
-    """Estilos de juego de las selecciones con las métricas de Gold.
+def calcular_estilos(engine, k=ESTILOS_K, semilla=ESTILOS_SEMILLA, origen=modelo.ORIGEN_EURO):
+    """Estilos de juego de las selecciones de un torneo (`origen`) con las métricas de Gold.
 
     Devuelve un DataFrame con las columnas de `estilo_seleccion`. Las selecciones sin
     todos los rasgos no se agrupan. Si hay menos de `k` selecciones agrupables,
     devuelve un DataFrame vacío (no hay torneo del que sacar estilos). Con los mismos
     datos en Gold el resultado es siempre el mismo.
     """
-    rasgos = rasgos_del_torneo(engine)
+    rasgos = rasgos_del_torneo(engine, origen)
     completas = rasgos.dropna(subset=list(RASGOS)).reset_index(drop=True)
     columnas = [columna.name for columna in tablas.estilo_seleccion.columns]
     if len(completas) < k:
@@ -229,11 +229,17 @@ def cargar_estilos(engine, k=ESTILOS_K, semilla=ESTILOS_SEMILLA):
     """Recalcula los estilos de juego y sustituye todo `estilo_seleccion`.
 
     Es de todo el torneo, no de un partido: se llama una vez, cuando todos los
-    partidos y sus métricas ya están en Gold. Borrar e insertar va en una sola
-    transacción, así que repetirlo con los mismos datos deja la misma tabla.
-    Devuelve el número de selecciones guardadas.
+    partidos y sus métricas ya están en Gold. Los estilos se calculan por torneo
+    (cada uno con sus propias selecciones y centroides, ADR 0016) y se guardan juntos.
+    Borrar e insertar va en una sola transacción, así que repetirlo con los mismos
+    datos deja la misma tabla. Devuelve el número de selecciones guardadas.
     """
-    estilos = calcular_estilos(engine, k, semilla)
+    por_torneo = [calcular_estilos(engine, k, semilla, t.origen) for t in TORNEOS]
+    por_torneo = [estilos for estilos in por_torneo if len(estilos)]
+    if por_torneo:
+        estilos = pd.concat(por_torneo, ignore_index=True)
+    else:
+        estilos = calcular_estilos(engine, k, semilla)  # vacío, con las columnas
     tabla = tablas.estilo_seleccion
     mapa = {columna.name: columna.name for columna in tabla.columns}
     with modelo.preparar_engine(engine).begin() as conexion:

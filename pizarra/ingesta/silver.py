@@ -100,10 +100,15 @@ def eventos_silver(json_eventos):
     return ESQUEMA_EVENTOS.validate(eventos)
 
 
-def partido_silver(json_partidos, match_id):
-    """DataFrame de una fila con el partido `match_id` de la lista de partidos."""
+def partido_silver(json_partidos, match_id, origen="euro2024"):
+    """DataFrame de una fila con el partido `match_id` de la lista de partidos.
+
+    `origen` (el del torneo, `pizarra.torneos`) se guarda en la columna `origen`
+    para que la carga a Gold sepa de qué torneo es.
+    """
     filas = [
         {
+            "origen": origen,
             "match_id": partido["match_id"],
             "match_date": partido["match_date"],
             "competition_stage": partido["competition_stage"]["name"],

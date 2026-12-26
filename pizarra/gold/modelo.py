@@ -21,6 +21,7 @@ ESQUEMA = "gold"
 
 # De dónde viene un partido (ADR 0010): la Euro 2024 del pipeline o uno subido.
 ORIGEN_EURO = "euro2024"
+ORIGEN_COPA_AMERICA = "copa_america2024"  # ADR 0016
 ORIGEN_SUBIDO = "subido"
 
 metadata = MetaData(schema=ESQUEMA)

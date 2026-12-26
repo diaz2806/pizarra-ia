@@ -13,7 +13,8 @@ import pandas as pd
 from sqlalchemy import func, select
 
 from pizarra.gold import modelo
-from pizarra.ingesta.bronze import COMPETICION, TEMPORADA, ruta_bronze
+from pizarra.ingesta.bronze import ruta_bronze
+from pizarra.torneos import EURO_2024, TORNEOS
 from pizarra.ingesta.gold import cargar_partido
 from pizarra.ingesta.silver import (
     alineacion_silver,
@@ -34,7 +35,7 @@ from pizarra.metricas.calcular import (
 
 # En el orden de los argumentos de `cargar_partido`.
 TABLAS_SILVER = ("partido", "eventos", "alineacion", "cambio_tactico")
-PARTIDOS_EURO_2024 = 51
+PARTIDOS_EURO_2024 = EURO_2024.partidos_esperados
 
 registro = logging.getLogger(__name__)
 
@@ -73,11 +74,19 @@ def calcular_y_cargar_metricas(engine, match_id, eventos, alineacion, cambio_tac
     )
 
 
-def transformar_partido(base, match_id):
-    """Bronze → Silver de un partido. Sobrescribe lo que hubiera en Silver."""
-    partidos = _leer_bronze(base, "partidos", f"{COMPETICION}_{TEMPORADA}")
+def transformar_partido(base, match_id, torneo=EURO_2024):
+    """Bronze → Silver de un partido del `torneo` (por defecto la Euro).
+
+    Sobrescribe lo que hubiera en Silver. El origen del torneo queda en Silver.
+    """
+    partidos = _leer_bronze(
+        base, "partidos", f"{torneo.competicion_id}_{torneo.temporada_id}"
+    )
     eventos = _leer_bronze(base, "eventos", match_id)
-    tablas = (partido_silver(partidos, match_id), *silver_de_eventos(eventos))
+    tablas = (
+        partido_silver(partidos, match_id, origen=torneo.origen),
+        *silver_de_eventos(eventos),
+    )
     for tipo, tabla in zip(TABLAS_SILVER, tablas):
         ruta = _ruta_silver(base, tipo, match_id)
         ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -89,12 +98,15 @@ def leer_eventos_silver(base, match_id):
     return pd.read_pickle(_ruta_silver(base, "eventos", match_id))
 
 
-def cargar_silver(engine, base, match_id):
-    """Silver → Gold de un partido."""
-    cargar_partido(
-        engine,
-        *(pd.read_pickle(_ruta_silver(base, tipo, match_id)) for tipo in TABLAS_SILVER),
-    )
+def cargar_silver(engine, base, match_id, torneo=EURO_2024):
+    """Silver → Gold de un partido.
+
+    El origen sale de Silver (lo guardó `transformar_partido`); si falta, el del
+    `torneo` (por defecto la Euro).
+    """
+    tablas = [pd.read_pickle(_ruta_silver(base, tipo, match_id)) for tipo in TABLAS_SILVER]
+    origen = tablas[0]["origen"].iloc[0] if "origen" in tablas[0] else torneo.origen
+    cargar_partido(engine, *tablas, origen=origen)
 
 
 def cargar_metricas_silver(engine, base, match_id):
@@ -155,17 +167,20 @@ def cargar_estilos_gold(engine):
     return cargar_estilos(engine)
 
 
-def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):
+def comprobar_calidad(engine, partidos_esperados=None, torneos=TORNEOS):
     """Falla si Gold no tiene todos los partidos, cada uno con eventos y 2 onces.
 
-    Un once son 11 titulares de una misma selección.
+    Un once son 11 titulares de una misma selección. Por defecto se comprueba el
+    número de partidos de cada torneo de `torneos` por separado (por su `origen`).
+    Con `partidos_esperados` se cuentan, en cambio, todos los partidos de Gold.
     """
     eventos = modelo.evento.c
     alineacion = modelo.alineacion.c
     with modelo.preparar_engine(engine).connect() as conexion:
-        partidos = [
-            fila[0] for fila in conexion.execute(select(modelo.partido.c.id))
-        ]
+        filas_partido = conexion.execute(
+            select(modelo.partido.c.id, modelo.partido.c.origen)
+        ).fetchall()
+        partidos = [fila[0] for fila in filas_partido]
         con_eventos = {
             fila[0]
             for fila in conexion.execute(select(eventos.partido_id).distinct())
@@ -181,8 +196,17 @@ def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):
         onces.setdefault(partido_id, []).append(jugadores)
 
     errores = []
-    if len(partidos) != partidos_esperados:
-        errores.append(f"hay {len(partidos)} partidos y deben ser {partidos_esperados}")
+    if partidos_esperados is not None:
+        if len(partidos) != partidos_esperados:
+            errores.append(f"hay {len(partidos)} partidos y deben ser {partidos_esperados}")
+    else:
+        for torneo in torneos:
+            hay = sum(1 for _, origen in filas_partido if origen == torneo.origen)
+            if hay != torneo.partidos_esperados:
+                errores.append(
+                    f"hay {hay} partidos y deben ser {torneo.partidos_esperados} "
+                    f"({torneo.nombre})"
+                )
     for partido_id in sorted(partidos):
         if partido_id not in con_eventos:
             errores.append(f"el partido {partido_id} no tiene eventos")
