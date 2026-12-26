@@ -143,7 +143,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
 
   return (
     <>
-      <Marcador partido={partido} replay={replay} />
+      <Marcador partido={partido} replay={replay} abreEnReplay={minutoPedido !== undefined} />
       {partido.datos.origen === 'subido' && (
         <p className={estilos.subido} data-subido>
           Partido subido por ti

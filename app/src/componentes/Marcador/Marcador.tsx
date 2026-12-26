@@ -1,4 +1,6 @@
-import type { Consulta, Partido } from '../../api'
+import { api, type Consulta, type Partido } from '../../api'
+import { goleadores as goleadoresDe } from '../../paginas/Inicio/cuadro'
+import { useConsulta } from '../../useConsulta'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { FASES, fechaLarga } from '../../fechas'
 import { minutoDeJuego } from '../../replay/juego'
@@ -13,7 +15,10 @@ export default function Marcador({
   partido,
   replay,
   tele = false,
+  abreEnReplay = false,
 }: {
+  /** La URL trae `?minuto=`: se pinta como en replay (0–0, esqueleto del reloj) desde el primer pintado. */
+  abreEnReplay?: boolean
   partido: Consulta<Partido>
   replay: Replay
   /** Modo televisión (T1003): el mismo rótulo, más grande y sin pegarse al borde. */
@@ -22,7 +27,10 @@ export default function Marcador({
   const { id, local, visitante, fase, fecha } = partido.datos
   const [colorLocal, colorVisitante] = coloresPartido(local, visitante)
   // Si el replay no ha llegado a empezar por un error, no se enseña un 0–0 falso.
-  const enReplay = replay.estado !== 'sin-empezar' && !(replay.cortado && !replay.reloj)
+  const enReplay =
+    (replay.estado !== 'sin-empezar' || abreEnReplay) && !(replay.cortado && !replay.reloj)
+  const tiros = useConsulta(() => api.tiros(id), `marcador-tiros:${id}`)
+  const golesFinales = tiros.datos ? goleadoresDe(tiros.datos.datos) : []
   // La cifra y el goleador esperan a la secuencia del gol (~0,9 s): el campo dibuja antes.
   const golesDe = (seleccion: string) =>
     replay.golesVisibles.filter((gol) => gol.seleccion === seleccion)
@@ -41,17 +49,36 @@ export default function Marcador({
       : undefined
   const pasa = tanda && (tanda.local > tanda.visitante ? local : visitante)
 
-  const goleadores = (goles: Jugada[]) =>
-    goles.length > 0 && (
+  const lista = (lineas: { clave: number | string; texto: string }[]) =>
+    lineas.length > 0 && (
       <ul className={estilos.goleadores}>
-        {goles.map((gol) => (
-          <li key={gol.n}>
-            {gol.tipo === 'Own Goal For' ? 'En propia puerta' : nombreCorto({ jugador: gol.jugador ?? '' })}{' '}
-            {minutoDeJuego(gol)}
-          </li>
+        {lineas.map(({ clave, texto }) => (
+          <li key={clave}>{texto}</li>
         ))}
       </ul>
     )
+  const goleadores = (goles: Jugada[]) =>
+    lista(
+      goles.map((gol) => ({
+        clave: gol.n,
+        texto: `${gol.tipo === 'Own Goal For' ? 'En propia puerta' : nombreCorto({ jugador: gol.jugador ?? '' })} ${minutoDeJuego(gol)}`,
+      })),
+    )
+  // Sin replay, los goleadores salen de los tiros; un gol en propia puerta no es un tiro y
+  // se deduce de la diferencia con el resultado.
+  const goleadoresFinales = (seleccion: string, total: number) => {
+    const suyos = golesFinales.filter((gol) => gol.seleccion === seleccion)
+    const propia = total - suyos.length
+    return lista([
+      ...suyos.map((gol, i) => ({
+        clave: `${i}-${gol.minuto}`,
+        texto: `${nombreCorto(gol)} ${minutoDeJuego({ ...gol, segundo: 0 })}`,
+      })),
+      ...(tiros.datos && propia > 0
+        ? [{ clave: 'propia', texto: propia === 1 ? 'En propia puerta' : `${propia} en propia puerta` }]
+        : []),
+    ])
+  }
 
   return (
     <section className={`${estilos.marcador} ${tele ? estilos.tele : ''}`} aria-label="Marcador">
@@ -64,7 +91,7 @@ export default function Marcador({
         <div>
           <span className={estilos.sigla}>{sigla(local)}</span>
           <span className={estilos.nombre}>{nombreSeleccion(local)}</span>
-          {goleadores(golesDe(local))}
+          {enReplay ? goleadores(golesDe(local)) : goleadoresFinales(local, partido.datos.goles_local)}
         </div>
       </div>
       <div className={estilos.centro}>
@@ -122,7 +149,9 @@ export default function Marcador({
         <div>
           <span className={estilos.sigla}>{sigla(visitante)}</span>
           <span className={estilos.nombre}>{nombreSeleccion(visitante)}</span>
-          {goleadores(golesDe(visitante))}
+          {enReplay
+            ? goleadores(golesDe(visitante))
+            : goleadoresFinales(visitante, partido.datos.goles_visitante)}
         </div>
       </div>
     </section>
