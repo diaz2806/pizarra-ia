@@ -100,7 +100,8 @@ flowchart LR
   `amenaza_sostenida` (0008), la demo estática (0009), partidos subidos (0010), ámbito y
   unidad de las cifras en el Crítico (0011 y 0012), tiempo de espera del LLM (0013) y
   «Mi partido» con Wyscout, comprobación previa y rangos de ids (0014, que sustituye esos
-  puntos del 0010).
+  puntos del 0010), modo directo con API-Football (0015), varios torneos (0016), xG
+  propio (0017) y datos 360 (0018).
 
 ## Arrancar paso a paso
 
