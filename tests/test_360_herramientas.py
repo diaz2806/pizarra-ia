@@ -370,6 +370,27 @@ def test_endpoint_fotos_360_de_un_partido_inexistente_es_404(cliente):
     assert cliente.get("/api/partidos/1/fotos-360?desde=0&hasta=1").status_code == 404
 
 
+def test_endpoint_rivales_superados_y_presion(cliente, consultas):
+    rivales = cliente.get(f"{URL}/rivales-superados")
+    presion = cliente.get(f"{URL}/presion-al-recibir")
+
+    assert rivales.status_code == 200 and presion.status_code == 200
+    assert rivales.json() == consultas.rivales_superados(FINAL, limite=100)
+    assert presion.json() == consultas.presion(FINAL, limite=100)
+
+
+def test_endpoints_de_metricas_360_de_un_partido_inexistente_son_404(cliente):
+    assert cliente.get("/api/partidos/1/rivales-superados").status_code == 404
+    assert cliente.get("/api/partidos/1/presion-al-recibir").status_code == 404
+
+
+def test_el_replay_lleva_el_id_del_evento(cliente, consultas):
+    respuesta = cliente.get(f"{URL}/replay", params={"velocidad": 1000})
+
+    assert respuesta.status_code == 200
+    assert '"evento_id":"' in respuesta.text.replace(": ", ":")
+
+
 # --- exportación estática ---
 
 

@@ -299,6 +299,8 @@ export function useReplay(id: number) {
       actual && segundos !== undefined
         ? { periodo: actual.periodo, minuto: Math.floor(segundos / 60), segundo: segundos % 60 }
         : undefined,
+    /** El último evento jugado (el «actual» de la Vista 360); `undefined` sin empezar. */
+    actual,
     /** Solo lo que aún puede verse: nunca el partido entero. */
     recientes: jugadas.slice(hasta(jugadas, t - ventana * DURA_GOL), jugados),
     /** Todos los tiros hasta ahora, sin la tanda. */

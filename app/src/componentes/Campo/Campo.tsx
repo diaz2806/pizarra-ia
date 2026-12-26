@@ -18,6 +18,8 @@ import Jugadas from './Jugadas'
 import { lados } from './lados'
 import Red, { MINIMO_ENLACE } from './Red'
 import Tiro from './Tiro'
+import { useFoto360, useTiene360 } from './useVista360'
+import Vista360 from './Vista360'
 
 const CAPAS = ['Jugadas', 'Tiros', 'Red de pases', 'Amenaza'] as const
 type Capa = (typeof CAPAS)[number]
@@ -49,6 +51,14 @@ export default function Campo({
   // Sin rejilla de xT en Gold la API devuelve `selecciones: []`: no hay nada que pintar.
   const sinAmenaza = enAmenaza && amenaza.datos && amenaza.datos.datos.selecciones.length === 0
 
+  // «Vista 360» (T3204, ADR 0018): solo si el partido tiene datos 360 y no en el modo televisión.
+  const tiene360 = useTiene360(partido) && !tele
+  const [vista360, setVista360] = useState(false)
+  const ver360 = tiene360 && vista360 && !enRed && !enAmenaza
+  const eventoActual = replay.actual
+  const foto = useFoto360(id, eventoActual ? (eventoActual.evento_id ?? null) : undefined, ver360)
+  const sinImagen360 = ver360 && eventoActual !== undefined && foto.sinImagen
+
   // Las capas que piden datos enseñan el esqueleto del campo mientras llegan y, si fallan,
   // un error con «Reintentar». El resto de avisos son solo texto.
   const capaPedida = enRed ? red : enAmenaza ? amenaza : undefined
@@ -74,7 +84,7 @@ export default function Campo({
     replay.estado !== 'sin-empezar' && replay.reloj
       ? `minuto ${minutoDeJuego(replay.reloj)}, marcador ${nombreSeleccion(local)} ${golesDe(local)}, ${nombreSeleccion(visitante)} ${golesDe(visitante)}`
       : 'el partido aún no ha empezado'
-  const resumen = `El campo, capa ${capa}: ${estado}.`
+  const resumen = `El campo, capa ${capa}${ver360 ? ' con vista 360' : ''}: ${estado}.`
 
   return (
     <>
@@ -92,6 +102,13 @@ export default function Campo({
             </button>
           ))}
         </Opciones>
+        {tiene360 && (
+          <Opciones nombre="Vista 360">
+            <button type="button" aria-pressed={vista360} onClick={() => setVista360(!vista360)}>
+              Vista 360
+            </button>
+          </Opciones>
+        )}
       </div>
 
       <div className={`${estilos.marco} ${tele ? estilos.tele : ''}`}>
@@ -103,6 +120,15 @@ export default function Campo({
           <text className={estilos.sentido} x={3} y={77}>
             ← {sigla(visitante)} ataca
           </text>
+          {/* Debajo de las jugadas: la estructura de los dos equipos y, encima, el juego. */}
+          {ver360 && (
+            <Vista360
+              foto={foto.foto}
+              anterior={foto.anterior}
+              sinImagen={sinImagen360}
+              lados={campo}
+            />
+          )}
           {capa === 'Jugadas' && <Jugadas replay={replay} lados={campo} ocultas={ocultas} />}
           {/* El balón (T803) se mueve solo, con su reloj; se aparta mientras dura la jugada del gol. */}
           {capa === 'Jugadas' && (
@@ -139,6 +165,11 @@ export default function Campo({
           </div>
         )}
         {aviso && <p className={estilos.aviso}>{aviso}</p>}
+        {sinImagen360 && (
+          <p className={estilos.nota360} role="status" data-sin-360>
+            Sin imagen 360 en este momento
+          </p>
+        )}
       </div>
 
       <div className={`${estilos.leyenda} ${tele ? estilos.teleOculto : ''}`}>
@@ -212,6 +243,21 @@ export default function Campo({
               </>
             )}
             <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: id } }} />
+            {ver360 && (
+              <>
+                <span>Aro amarillo = quien hace el evento</span>
+                <span>Borde claro = portero</span>
+                <span>Zona clara = lo que se ve en cámara</span>
+                <ChipFuente
+                  fuente={{
+                    tabla: 'gold.foto_360, gold.area_visible_360',
+                    filtros: foto.foto
+                      ? { partido_id: id, evento_id: foto.foto.evento_id }
+                      : { partido_id: id },
+                  }}
+                />
+              </>
+            )}
           </>
         )}
       </div>

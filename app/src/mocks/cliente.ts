@@ -7,14 +7,17 @@ import type {
   EstiloJuego,
   EventoReplay,
   FilaRanking,
+  Foto360,
   Goleador,
   InformeDatos,
   JugadorEnPartido,
   Metricas,
   Partido,
+  PresionAlRecibir,
   RedPases,
   PasoAnalista,
   Respuesta,
+  RivalesSuperados,
   TiroDePartido,
   XtDeJugador,
   XtZonas,
@@ -83,6 +86,168 @@ const subidos: Consulta<Partido[]> = {
 }
 /** Lo que tarda la subida de mentira (las fases de la página son orientativas). */
 const ESPERA_SUBIDA = 2400
+
+/**
+ * Datos 360 de ejemplo (ADR 0018). La fixture de la final no trae fotos 360, así que se
+ * inventan con el código, con una semilla por evento: son una muestra del formato, no
+ * posiciones reales. Con la API real o la demo salen de `gold.foto_360`.
+ */
+const idDeEjemplo = (posicion: number) => `ejemplo-${posicion}`
+/** Cada séptimo evento no tiene foto (fuera de plano): así se ve el aviso «sin imagen 360». */
+const SIN_FOTO_CADA = 7
+
+function semilla(n: number) {
+  let s = (n + 1) * 2654435761
+  return () => {
+    s = (s ^ (s >>> 15)) * 2246822519
+    s = (s ^ (s >>> 13)) * 3266489917
+    return (((s ^ (s >>> 16)) >>> 0) % 10_000) / 10_000
+  }
+}
+
+function foto360DeEjemplo(
+  mensajes: MensajeReplay[],
+  eventoId: string,
+): Consulta<Foto360> | null {
+  const posicion = Number(eventoId.replace('ejemplo-', ''))
+  const mensaje = mensajes[posicion]
+  if (mensaje?.evento !== 'evento' || posicion % SIN_FOTO_CADA === 3) return null
+  const e = mensaje.datos
+  if (e.x === null || e.y === null) return null
+  const azar = semilla(posicion)
+  const bx = e.x
+  const jugadores: Foto360['jugadores'] = [
+    { companero: true, actor: true, portero: false, x: e.x, y: e.y },
+  ]
+  // Diez compañeros y diez rivales en bloque alrededor del balón (la selección ataca hacia x = 120).
+  const lineas = [-26, -12, 0, 14]
+  for (let k = 0; k < 10; k += 1) {
+    const linea = lineas[k % 4]!
+    jugadores.push({
+      companero: true,
+      actor: false,
+      portero: false,
+      x: Math.min(112 - azar() * 8, Math.max(2, bx + linea + (azar() - 0.5) * 8)),
+      y: 6 + ((k * 9 + 5) % 68) + (azar() - 0.5) * 5,
+    })
+  }
+  for (let k = 0; k < 10; k += 1) {
+    const linea = lineas[k % 4]!
+    jugadores.push({
+      companero: false,
+      actor: false,
+      portero: false,
+      x: Math.min(112 - azar() * 8, Math.max(2, bx + 22 - linea * 0.8 + (azar() - 0.5) * 8)),
+      y: 6 + ((k * 7 + 11) % 68) + (azar() - 0.5) * 5,
+    })
+  }
+  jugadores.push({ companero: true, actor: false, portero: true, x: 5, y: 40 })
+  jugadores.push({ companero: false, actor: false, portero: true, x: 115, y: 40 })
+  const izquierda = (y: number) => bx - 40 + (y / 80) * 18
+  const derecha = (y: number) => bx + 40 - (y / 80) * 18
+  const visibles = jugadores.filter((j) => j.x >= izquierda(j.y) && j.x <= derecha(j.y))
+  const area: [number, number][] = [
+    [izquierda(0), 0],
+    [derecha(0), 0],
+    [derecha(80), 80],
+    [izquierda(80), 80],
+  ]
+  const final = partidos.datos.find((partido) => partido.id === FINAL)
+  const [local, visitante] = [final?.local_id ?? 0, final?.visitante_id ?? 0]
+  return {
+    datos: {
+      evento_id: eventoId,
+      periodo: e.periodo,
+      minuto: e.minuto,
+      segundo: e.segundo,
+      tipo: e.tipo,
+      seleccion_id: e.seleccion === 'England' ? visitante : local,
+      seleccion: e.seleccion,
+      jugadores: visibles,
+      area_visible: area,
+    },
+    fuente: {
+      tabla: 'gold.foto_360, gold.area_visible_360, gold.evento',
+      filtros: { partido_id: FINAL, evento_id: eventoId },
+    },
+  }
+}
+
+type JugadoresDeEjemplo = Record<string, Consulta<JugadorEnPartido>>
+
+const fuente360 = (...tablas: string[]) => ({
+  tabla: tablas.join(', '),
+  filtros: { partido_id: FINAL },
+})
+
+/** Cifras de ejemplo: salen del número de pases de cada jugador y de su id, no de los datos. */
+function rivalesDeEjemplo(todos: JugadoresDeEjemplo): Consulta<RivalesSuperados> {
+  const jugadores = Object.values(todos)
+    .map(({ datos: j }) => {
+      const pases = Math.round(j.estadisticas.pases_completados * 0.8)
+      const rivales = Math.round(pases * (0.6 + (j.jugador_id % 9) / 10))
+      return {
+        jugador_id: j.jugador_id,
+        jugador: j.jugador,
+        apodo: j.apodo,
+        seleccion_id: j.seleccion_id,
+        seleccion: j.seleccion,
+        pases,
+        rivales_superados: rivales,
+        por_pase: pases ? Math.round((rivales / pases) * 100) / 100 : null,
+      }
+    })
+    .sort((a, b) => b.rivales_superados - a.rivales_superados)
+  const selecciones = [...new Set(jugadores.map((j) => j.seleccion_id))].map((ident) => {
+    const suyos = jugadores.filter((j) => j.seleccion_id === ident)
+    const pases = suyos.reduce((suma, j) => suma + j.pases, 0)
+    const rivales = suyos.reduce((suma, j) => suma + j.rivales_superados, 0)
+    return {
+      seleccion_id: ident,
+      seleccion: suyos[0]!.seleccion,
+      pases,
+      rivales_superados: rivales,
+      por_pase: pases ? Math.round((rivales / pases) * 100) / 100 : null,
+    }
+  })
+  return {
+    datos: { selecciones, jugadores },
+    fuente: fuente360('gold.rivales_superados_seleccion', 'gold.rivales_superados_jugador'),
+  }
+}
+
+function presionDeEjemplo(todos: JugadoresDeEjemplo): Consulta<PresionAlRecibir> {
+  const jugadores = Object.values(todos)
+    .filter(({ datos: j }) => j.estadisticas.pases_completados > 0)
+    .map(({ datos: j }) => ({
+      jugador_id: j.jugador_id,
+      jugador: j.jugador,
+      apodo: j.apodo,
+      seleccion_id: j.seleccion_id,
+      seleccion: j.seleccion,
+      recepciones: Math.round(j.estadisticas.pases_completados * 0.7) + 1,
+      presion_media: Math.round((0.8 + (j.jugador_id % 11) / 8) * 100) / 100,
+    }))
+    .sort((a, b) => b.presion_media - a.presion_media)
+  const recepciones = jugadores.reduce((suma, j) => suma + j.recepciones, 0)
+  const media = (filas: typeof jugadores) => {
+    const total = filas.reduce((suma, j) => suma + j.recepciones, 0)
+    return {
+      recepciones: total,
+      presion_media: total
+        ? Math.round((filas.reduce((s, j) => s + j.recepciones * j.presion_media, 0) / total) * 100) / 100
+        : null,
+    }
+  }
+  const selecciones = [...new Set(jugadores.map((j) => j.seleccion_id))].map((ident) => {
+    const suyos = jugadores.filter((j) => j.seleccion_id === ident)
+    return { seleccion_id: ident, seleccion: suyos[0]!.seleccion, ...media(suyos) }
+  })
+  return {
+    datos: { partido: { ...media(jugadores), recepciones }, selecciones, jugadores },
+    fuente: fuente360('gold.presion_recibir_jugador'),
+  }
+}
 
 const clienteBase: ClienteApi = {
   async subirPartido({ local, visitante }) {
@@ -182,6 +347,27 @@ const clienteBase: ClienteApi = {
     return jugador
   },
 
+  async foto360(id, eventoId) {
+    if (id !== FINAL) return null
+    await marcasDePrueba('foto-360')
+    const { default: datos } = await import('./datos/replay.json')
+    return foto360DeEjemplo(datos as unknown as MensajeReplay[], eventoId)
+  },
+
+  async rivalesSuperados(id) {
+    if (id !== FINAL) return null
+    await marcasDePrueba('rivales-superados')
+    const { default: datos } = await import('./datos/jugadores.json')
+    return rivalesDeEjemplo(datos as unknown as Record<string, Consulta<JugadorEnPartido>>)
+  },
+
+  async presionAlRecibir(id) {
+    if (id !== FINAL) return null
+    await marcasDePrueba('presion-al-recibir')
+    const { default: datos } = await import('./datos/jugadores.json')
+    return presionDeEjemplo(datos as unknown as Record<string, Consulta<JugadorEnPartido>>)
+  },
+
   replay(id, { velocidad = 30, desde = 0 }, { alEvento, alAlerta, alExplicacion, alCerrar }) {
     let parado = false
     let espera: number | undefined
@@ -191,7 +377,12 @@ const clienteBase: ClienteApi = {
       soloLaFinal(id)
       const { explicar } = await respuestas(id)
       const { default: datos } = await import('./datos/replay.json')
-      const todos = datos as unknown as MensajeReplay[]
+      // Cada evento lleva el id con el que se pide su foto 360 (`foto360DeEjemplo`).
+      const todos = (datos as unknown as MensajeReplay[]).map((mensaje, i) =>
+        mensaje.evento === 'evento'
+          ? { ...mensaje, datos: { ...mensaje.datos, evento_id: idDeEjemplo(i) } }
+          : mensaje,
+      ) as MensajeReplay[]
       const inicio = todos.findIndex((mensaje) => mensaje.datos.minuto >= desde)
       const mensajes = inicio < 0 ? [] : todos.slice(inicio)
       const segundo = ({ datos }: MensajeReplay) => datos.minuto * 60 + datos.segundo
