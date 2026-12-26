@@ -1,0 +1,16 @@
+{
+  "partido_id": 3942226,
+  "borrador": false,
+  "nota": "Completado a mano el 26/12/2026 por Alberto a partir del borrador de pizarra.evaluacion.momentos_borrador (goles, penaltis, expulsiones, tiros con xG >= 0,2 y cambios de formación). Criterio: todos los goles, cambios de sistema, ocasiones con xG >= 0,2 y expulsiones; un penalti que acaba en gol cuenta una vez, como gol. Datos: StatsBomb Open Data.",
+  "momentos": [
+    {"minuto": 51, "segundo": 0, "tipo": "gol", "seleccion": "Spain", "descripcion": "Gol de Daniel Olmo Carvajal"},
+    {"minuto": 79, "segundo": 45, "tipo": "cambio_sistema", "seleccion": "Germany", "descripcion": "Germany cambia de sistema"},
+    {"minuto": 88, "segundo": 21, "tipo": "gol", "seleccion": "Germany", "descripcion": "Gol de Florian Wirtz"},
+    {"minuto": 93, "segundo": 48, "tipo": "ocasion", "seleccion": "Germany", "descripcion": "Tiro de Thomas Müller (xG 0.24)"},
+    {"minuto": 90, "segundo": 0, "tipo": "cambio_sistema", "seleccion": "Germany", "descripcion": "Germany cambia de sistema (inicio de la prórroga)"},
+    {"minuto": 102, "segundo": 8, "tipo": "cambio_sistema", "seleccion": "Spain", "descripcion": "Spain cambia de sistema"},
+    {"minuto": 118, "segundo": 53, "tipo": "gol", "seleccion": "Spain", "descripcion": "Gol de Mikel Merino Zazón"},
+    {"minuto": 121, "segundo": 55, "tipo": "ocasion", "seleccion": "Spain", "descripcion": "Tiro de Ferrán Torres García (xG 0.29)"},
+    {"minuto": 124, "segundo": 55, "tipo": "expulsion", "seleccion": "Spain", "descripcion": "Expulsión de Daniel Carvajal Ramos"}
+  ]
+}
