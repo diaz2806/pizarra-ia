@@ -542,6 +542,8 @@ def _borrar_de_gold(engine, partido_id):
             tablas_metricas.red_pases_arista,
             tablas_metricas.xt_jugador,
             tablas_metricas.xt_seleccion,
+            modelo.foto_360,
+            modelo.area_visible_360,
             modelo.cambio_tactico,
             modelo.alineacion,
             modelo.evento,
