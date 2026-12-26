@@ -951,3 +951,33 @@
   consulta_gold: >
     SELECT s.nombre FROM xt_seleccion x JOIN seleccion s ON s.id = x.seleccion_id
     WHERE x.partido_id = 3942752 ORDER BY x.xt DESC LIMIT 1
+
+# Datos 360 (T3203, ADR 0018). No hay 360 de la semifinal en el repo: la referencia sale
+# de Gold al evaluar (`respuesta_esperada: null`) y, si el partido no tiene 360, no hay
+# fila y la pregunta no se puntúa. Herramientas: `rivales_superados`, `presion`, `linea_defensiva`.
+- id: TR08
+  categoria: torneo
+  pregunta: ¿Cuántos rivales superó España con sus pases en la semifinal contra Francia?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT r.rivales_superados FROM rivales_superados_seleccion r
+    JOIN seleccion s ON s.id = r.seleccion_id
+    WHERE r.partido_id = 3942752 AND s.nombre = 'Spain'
+
+- id: TR09
+  categoria: torneo
+  pregunta: ¿Cuántos rivales tenía de media a menos de 5 metros Inglaterra al recibir el balón en la semifinal contra Países Bajos?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT ROUND(CAST(SUM(p.recepciones * p.presion_media) / SUM(p.recepciones) AS NUMERIC), 2)
+    FROM presion_recibir_jugador p JOIN seleccion s ON s.id = p.seleccion_id
+    WHERE p.partido_id = 3942819 AND s.nombre = 'England'
+
+- id: TR10
+  categoria: torneo
+  pregunta: ¿A qué altura de x defendió Inglaterra de media en el tramo 75-90+ de la semifinal contra Países Bajos?
+  respuesta_esperada: null
+  consulta_gold: >
+    SELECT ROUND(CAST(l.altura AS NUMERIC), 2) FROM linea_defensiva_tramo l
+    JOIN seleccion s ON s.id = l.seleccion_id
+    WHERE l.partido_id = 3942819 AND s.nombre = 'England' AND l.tramo = '75-90+'

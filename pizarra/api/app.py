@@ -484,6 +484,35 @@ def crear_app(
         partido_o_404(partido_id)
         return gold().xt_zonas(partido_id)
 
+    @app.get("/api/partidos/{partido_id}/foto-360/{evento_id}")
+    def foto_360(
+        partido_id: PartidoId,
+        evento_id: Annotated[str, ParametroRuta(min_length=1, max_length=36)],
+    ):
+        """Foto 360 de un evento: jugadores visibles (sin nombre) y área visible."""
+        partido_o_404(partido_id)
+        try:
+            return gold().foto_360(partido_id, evento_id)
+        except ValueError:
+            raise HTTPException(404, "No hay foto 360 de ese evento") from None
+
+    @app.get("/api/partidos/{partido_id}/fotos-360")
+    def fotos_360(
+        partido_id: PartidoId,
+        desde: Annotated[int, Query(ge=0, le=200)],
+        hasta: Annotated[int, Query(ge=0, le=200)],
+    ):
+        """Fotos 360 de los eventos entre los minutos `desde` y `hasta` (incluidos).
+
+        Como mucho 10 minutos de diferencia. Un partido sin 360 responde `datos` vacío
+        y un `aviso`.
+        """
+        partido_o_404(partido_id)
+        try:
+            return gold().fotos_360(partido_id, desde, hasta)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+
     @app.get("/api/partidos/{partido_id}/jugadores/{jugador_id}")
     def jugador_en_partido(partido_id: PartidoId, jugador_id: JugadorId):
         """Un jugador en el partido: minutos, cifras, xT y sus acciones con posición."""

@@ -16,6 +16,12 @@ Formato de lo exportado (lo lee el cliente estático de la app):
   con lo que emite `/replay` (eventos y alertas), más las ``explicacion`` verificadas
   que haya en la caché. Los eventos van con sus minutos y segundos: los tiempos de la
   reproducción los pone el cliente.
+- ``api/partidos/<id>/foto-360/<evento_id>.json``: la foto 360 (ADR 0018) de los eventos con
+  alerta y de los momentos clave de ``eval/momentos_clave/`` (un momento es un minuto y segundo
+  de una selección: entran las fotos de los eventos de ese instante). Solo esas, para no inflar
+  la demo; un evento sin foto no se exporta ni se anota como omitido. Los datos 360 son
+  abiertos y se citan a StatsBomb. ``fotos-360?desde=&hasta=`` no se exporta: el estático no
+  filtra.
 - ``respuestas/<clave>.json`` y ``explicaciones/<clave>.json``: las cachés verificadas del
   Analista (la clave 0 es el torneo).
 - ``manifiesto.json``: fecha, partidos, ficheros con su tamaño, tamaño total, fuente y
@@ -147,6 +153,43 @@ class _Exportacion:
             if fila.get("jugador_id") is not None
         }
 
+    def foto(self, partido_id, evento_id):
+        """Guarda la foto 360 de un evento si la tiene; sin foto no es un fallo."""
+        ruta = f"/api/partidos/{partido_id}/foto-360/{evento_id}"
+        respuesta = self.cliente.get(quote(ruta, safe="/"))
+        if respuesta.status_code == 404:
+            return
+        if respuesta.status_code != 200:
+            self.omitir(ruta, f"la API responde {respuesta.status_code}")
+            return
+        self.escribir(ruta.lstrip("/") + ".json", respuesta.content)
+
+    def fotos_de_alertas(self, partido_id, alertas):
+        """Fotos de los eventos de las alertas (`evento_id` y `evento_ids`)."""
+        ids = set()
+        for alerta in alertas:
+            datos = alerta.get("datos") or {}
+            if datos.get("evento_id"):
+                ids.add(datos["evento_id"])
+            ids.update(datos.get("evento_ids") or [])
+        for evento_id in sorted(ids):
+            self.foto(partido_id, evento_id)
+
+    def fotos_de_momentos(self, partido_id, momentos):
+        """Fotos de los eventos que ocurren en el minuto y segundo de cada momento clave."""
+        for momento in momentos:
+            minuto = momento["minuto"]
+            ruta = f"/api/partidos/{partido_id}/fotos-360?desde={minuto}&hasta={minuto}"
+            respuesta = self.cliente.get(ruta)
+            if respuesta.status_code != 200:
+                continue
+            for evento in respuesta.json()["datos"]:
+                if (
+                    evento["segundo"] == momento["segundo"]
+                    and evento["seleccion"] == momento["seleccion"]
+                ):
+                    self.foto(partido_id, evento["evento_id"])
+
     def replay(self, partido_id):
         ruta = f"/api/partidos/{partido_id}/replay?velocidad={VELOCIDAD_REPLAY}"
         respuesta = self.cliente.get(ruta)
@@ -157,6 +200,9 @@ class _Exportacion:
             {"evento": nombre, "datos": datos}
             for nombre, datos in _mensajes(respuesta.text)
         ]
+        self.fotos_de_alertas(
+            partido_id, [m["datos"] for m in mensajes if m["evento"] == "alerta"]
+        )
         explicaciones = _verificadas(self.informes / "explicaciones" / f"{partido_id}.json")
         if explicaciones:
             extra = []
@@ -211,8 +257,15 @@ class _Alerta:
         self.periodo = datos.get("periodo")
 
 
-def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
+def exportar(
+    app,
+    destino,
+    partidos=None,
+    informes=RAIZ / "informes",
+    momentos=RAIZ / "eval" / "momentos_clave",
+):
     """Exporta la API de `app` a `destino`. `partidos`: ids a exportar (todos si es `None`).
+    `momentos`: carpeta de los momentos clave, de los que se exportan las fotos 360.
 
     Devuelve el manifiesto, que también queda en ``destino/manifiesto.json``.
     """
@@ -261,6 +314,11 @@ def exportar(app, destino, partidos=None, informes=RAIZ / "informes"):
         for jugador_id in sorted(jugadores):
             exportacion.traer(f"{base}/jugadores/{jugador_id}")
         exportacion.replay(partido_id)
+        fichero = Path(momentos) / f"{partido_id}.json"
+        if fichero.is_file():
+            exportacion.fotos_de_momentos(
+                partido_id, _leer_json(fichero).get("momentos", [])
+            )
 
     for nombre, ident in sorted(selecciones.items()):
         base = f"/api/selecciones/{nombre}"
