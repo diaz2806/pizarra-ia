@@ -6,6 +6,7 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 from sqlalchemy import (
     Column,
     Date,
+    DateTime,
     Float,
     ForeignKey,
     Integer,
@@ -22,6 +23,7 @@ ESQUEMA = "gold"
 # De dónde viene un partido (ADR 0010): la Euro 2024 del pipeline o uno subido.
 ORIGEN_EURO = "euro2024"
 ORIGEN_SUBIDO = "subido"
+ORIGEN_DIRECTO = "directo"  # ADR 0015
 
 metadata = MetaData(schema=ESQUEMA)
 
@@ -110,6 +112,37 @@ cambio_tactico = Table(
     Column("formacion", Integer, nullable=False),
     Column("posicion", String, nullable=False),
     Column("dorsal", Integer),
+)
+
+# Modo directo (ADR 0015): estado de un partido grabado de API-Football y sus estadísticas.
+# `cargar_partido` borra y reinserta el partido en cada lectura: la fila de `partido_directo`
+# cae con él (CASCADE) y la lectura la vuelve a escribir. `estadistica_directo` se acumula
+# entre lecturas, así que `partido_id` NO lleva clave ajena (no se borraría con el partido).
+partido_directo = Table(
+    "partido_directo",
+    metadata,
+    Column(
+        "partido_id",
+        Integer,
+        ForeignKey(f"{ESQUEMA}.partido.id", ondelete="CASCADE"),
+        primary_key=True,
+        autoincrement=False,
+    ),
+    Column("fixture_id", Integer, nullable=False),  # id del partido en API-Football
+    Column("estado", String, nullable=False),  # NS, 1H, HT, 2H, FT...
+    Column("minuto", Integer),
+    Column("actualizado", DateTime, nullable=False),
+)
+
+estadistica_directo = Table(
+    "estadistica_directo",
+    metadata,
+    Column("partido_id", Integer, nullable=False, index=True),
+    Column("seleccion_id", Integer, _referencia("seleccion.id"), nullable=False),
+    Column("instante", DateTime, nullable=False),  # cuándo se hizo la lectura
+    Column("minuto", Integer),
+    Column("clave", String, nullable=False),  # p. ej. "posesion", "tiros_a_puerta"
+    Column("valor", Float, nullable=False),
 )
 
 
