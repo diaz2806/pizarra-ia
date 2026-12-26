@@ -73,6 +73,10 @@ TABLAS_METRICAS = {
     "red_pases_arista",
     "xt_jugador",
     "xt_seleccion",
+    "rivales_superados_jugador",
+    "rivales_superados_seleccion",
+    "presion_recibir_jugador",
+    "linea_defensiva_tramo",
     "xt_rejilla",
     "estilo_seleccion",
 }

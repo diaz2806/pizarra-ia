@@ -16,6 +16,7 @@ from pizarra.ingesta.gold import _filas, _insertar, transaccion
 from pizarra.metricas.dominio import TRAMOS, dominio_por_tramos
 from pizarra.metricas.estilos import RASGOS, agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import formacion_inicial
+from pizarra.metricas import presion
 from pizarra.metricas.presion import altura_recuperacion, ppda
 from pizarra.metricas.red_pases import red_de_pases
 from pizarra.metricas.xt import COLUMNAS, FILAS, xt_por_equipo, xt_por_jugador
@@ -138,6 +139,74 @@ def cargar_metricas(
             conexion.execute(tabla.delete().where(tabla.c.partido_id == partido_id))
             mapa = {columna: columna for columna in _columnas(tabla)}
             _insertar(conexion, tabla, _filas(filas, mapa, partido_id=partido_id))
+
+
+TABLAS_360 = (
+    tablas.rivales_superados_jugador,
+    tablas.rivales_superados_seleccion,
+    tablas.presion_recibir_jugador,
+    tablas.linea_defensiva_tramo,
+)
+
+
+def calcular_metricas_360(eventos, fotos):
+    """Métricas 360 de un partido: `(rivales_superados_jugador, rivales_superados_seleccion,
+    presion_recibir_jugador, linea_defensiva_tramo)`, con las columnas de las tablas de
+    Gold del mismo nombre salvo `partido_id`.
+
+    `fotos` es `fotos_360_silver` o las filas de `gold.foto_360` del partido. Sin fotos
+    (`None` o vacío) los cuatro DataFrames salen vacíos: «sin datos 360», no ceros.
+    """
+    columnas = [_columnas(tabla) for tabla in TABLAS_360]
+    if fotos is None or len(fotos) == 0:
+        return tuple(pd.DataFrame(columns=c) for c in columnas)
+
+    selecciones = _ids(eventos, "team", "team_id")
+    jugadores = _ids(eventos, "player", "player_id")
+
+    por_jugador = presion.rivales_superados(eventos, fotos)
+    por_seleccion = presion.rivales_superados_seleccion(eventos, fotos)
+    recibir = presion.presion_al_recibir(eventos, fotos)
+    linea = presion.altura_linea_defensiva(fotos, eventos)
+
+    for datos in (por_jugador, recibir):
+        datos["jugador_id"] = datos["jugador"].map(jugadores)
+        datos["seleccion_id"] = datos["team"].map(selecciones)
+    por_seleccion["seleccion_id"] = por_seleccion["team"].map(selecciones)
+    linea["seleccion_id"] = linea["seleccion"].map(selecciones)
+
+    resultados = (por_jugador, por_seleccion, recibir, linea)
+    return tuple(
+        datos[c].reset_index(drop=True) for datos, c in zip(resultados, columnas)
+    )
+
+
+def cargar_metricas_360(engine, partido_id, *resultados):
+    """Sustituye en Gold las métricas 360 de un partido (las de `calcular_metricas_360`).
+
+    Con DataFrames vacíos solo borra: el partido queda «sin datos 360». `engine` puede
+    ser una `Connection` con la transacción abierta.
+    """
+    with transaccion(engine) as conexion:
+        for tabla, filas in zip(TABLAS_360, resultados):
+            conexion.execute(tabla.delete().where(tabla.c.partido_id == partido_id))
+            mapa = {columna: columna for columna in _columnas(tabla)}
+            _insertar(conexion, tabla, _filas(filas, mapa, partido_id=partido_id))
+
+
+def fotos_gold(engine, partido_id):
+    """Las fotos 360 de un partido en `gold.foto_360` (vacío si no tiene)."""
+    foto = modelo.foto_360.c
+    with transaccion(engine) as conexion:
+        filas = conexion.execute(
+            select(
+                foto.evento_id, foto.orden, foto.companero, foto.actor,
+                foto.portero, foto.x, foto.y,
+            ).where(foto.partido_id == partido_id)
+        ).fetchall()
+    return pd.DataFrame(
+        filas, columns=["evento_id", "orden", "companero", "actor", "portero", "x", "y"]
+    )
 
 
 def rasgos_del_torneo(engine):

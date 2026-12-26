@@ -10,6 +10,10 @@ Por partido (clave primaria con `partido_id`): `metrica_tramo`, `metrica_partido
 `red_pases_nodo`, `red_pases_arista`, `xt_jugador` y `xt_seleccion`. Cada partido
 se carga borrando e insertando sus filas, así que repetir la carga no duplica.
 
+De los datos 360: `rivales_superados_jugador`, `rivales_superados_seleccion`,
+`presion_recibir_jugador` y `linea_defensiva_tramo`, también por partido y con la misma
+carga (`cargar_metricas_360`); los partidos sin 360 no tienen filas.
+
 Del modelo de xT: `xt_rejilla`, el valor de cada zona del campo, entrenado con
 Wyscout 2017/18 (`pizarra.ingesta.wyscout`). No depende de la Euro: se entrena una
 vez y las métricas de cada partido la usan.
@@ -116,6 +120,53 @@ xt_seleccion = Table(
     _clave("seleccion_id", "seleccion.id"),
     Column("xt", Float, nullable=False),
     Column("acciones", Integer, nullable=False),
+)
+
+# Métricas 360 (ADR 0018, `pizarra.metricas.presion`). Solo hay filas de los partidos con
+# datos 360; sin ellas, «sin datos 360», no un cero. Solo cuentan lo que se ve en cámara.
+# `pases` son los pases medibles (con foto en origen y en destino).
+rivales_superados_jugador = Table(
+    "rivales_superados_jugador",
+    metadata,
+    _partido_id(),
+    _clave("jugador_id", "jugador.id"),
+    _seleccion_id(),
+    Column("pases", Integer, nullable=False),
+    Column("rivales_superados", Integer, nullable=False),
+    Index("ix_rivales_superados_jugador_jugador_id", "jugador_id"),
+)
+
+rivales_superados_seleccion = Table(
+    "rivales_superados_seleccion",
+    metadata,
+    _partido_id(),
+    _clave("seleccion_id", "seleccion.id"),
+    Column("pases", Integer, nullable=False),
+    Column("rivales_superados", Integer, nullable=False),
+)
+
+# `presion_media`: rivales a menos de 5 unidades de quien recibe, por recepción medible.
+presion_recibir_jugador = Table(
+    "presion_recibir_jugador",
+    metadata,
+    _partido_id(),
+    _clave("jugador_id", "jugador.id"),
+    _seleccion_id(),
+    Column("recepciones", Integer, nullable=False),
+    Column("presion_media", Float, nullable=False),
+    Index("ix_presion_recibir_jugador_jugador_id", "jugador_id"),
+)
+
+# `altura`: x media (0 = su portería) de los 4 defensas visibles más retrasados de la
+# selección sin balón; `eventos` son los eventos con foto que entran en la media.
+linea_defensiva_tramo = Table(
+    "linea_defensiva_tramo",
+    metadata,
+    _partido_id(),
+    _clave("seleccion_id", "seleccion.id"),
+    Column("tramo", String, primary_key=True),
+    Column("altura", Float, nullable=False),
+    Column("eventos", Integer, nullable=False),
 )
 
 # Estilos de juego: de todo el torneo, sin `partido_id`. Los rasgos son las medias por

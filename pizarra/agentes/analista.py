@@ -37,7 +37,14 @@ from pizarra.metricas import lectura
 from pizarra.metricas.dominio import dominio_por_tramos
 from pizarra.metricas.estilos import agrupar_estilos, etiqueta_estilo
 from pizarra.metricas.formaciones import cambios_de_sistema, formacion_inicial
-from pizarra.metricas.presion import altura_recuperacion, ppda
+from pizarra.metricas.presion import (
+    altura_linea_defensiva,
+    altura_recuperacion,
+    ppda,
+    presion_al_recibir,
+    rivales_superados,
+    rivales_superados_seleccion,
+)
 from pizarra.metricas.red_pases import red_de_pases
 from pizarra.metricas.xt import (
     rejilla_de_lotes,
@@ -73,6 +80,10 @@ GLOSARIO = "\n\n".join(
             "Tramos de 15 minutos: pases, tiros, xG (`xg`) y field tilt (`field_tilt`)",
             dominio_por_tramos,
         ),
+        ("Rivales superados por pase (datos 360)", rivales_superados),
+        ("Rivales superados por selección (datos 360)", rivales_superados_seleccion),
+        ("Presión al recibir (datos 360)", presion_al_recibir),
+        ("Altura de la línea defensiva (datos 360)", altura_linea_defensiva),
         ("Red de pases (`red_pases`)", red_de_pases),
         ("Formación inicial (`formacion_inicial`)", formacion_inicial),
         ("Cambios de sistema (`cambios_de_sistema`)", cambios_de_sistema),
