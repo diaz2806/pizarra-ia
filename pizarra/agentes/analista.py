@@ -46,6 +46,7 @@ from pizarra.metricas.xt import (
     xt_por_jugador,
     xt_por_zonas,
 )
+from pizarra.agentes.observador import XG_OCASION
 from pizarra.selecciones import FASES_ES, nombre_es
 
 MAX_LLAMADAS = 6  # por pasada: la primera redacción y cada reescritura
@@ -164,6 +165,9 @@ class Respuesta:
     verificada: bool
     trace_id: str = ""
     modelo: str = ""
+    # Texto de plantilla, sin LLM: solo para alertas de hechos (gol, penalti, expulsión)
+    # cuando la explicación del modelo no pasa el Crítico.
+    respaldo: bool = False
 
 
 # Fases que puede nombrar una pregunta, ya sin tildes ni mayúsculas (`_simplificar`).
@@ -174,6 +178,60 @@ _FASES_PREGUNTA = (
     (r"\boctavos\b", "Round of 16"),
     (r"\bfase de grupos\b", "Group Stage"),
 )
+
+
+def _calidad_ocasion(xg):
+    """Cómo de clara era una ocasión según su xG, con los cortes de `XG_OCASION`."""
+    if xg < 0.1:
+        return "una ocasión difícil"
+    if xg < XG_OCASION:
+        return "una ocasión a medias"
+    return "una ocasión clara"
+
+
+def texto_respaldo(alerta):
+    """Texto de plantilla para una alerta de gol, penalti o expulsión; `None` si no.
+
+    Solo usa los datos de la alerta (calculados en código por el Observador), así que
+    toda cifra que escribe está en ellos.
+    """
+    datos = alerta.datos or {}
+    seleccion = nombre_es(alerta.seleccion)
+    jugador = datos.get("jugador")
+    minuto = f"en el minuto {alerta.minuto}"
+    xg = datos.get("xg")
+    if alerta.tipo == "gol":
+        if datos.get("autogol"):
+            return f"Gol en propia puerta a favor de {seleccion} {minuto}."
+        texto = f"Gol de {jugador} para {seleccion} {minuto}." if jugador else (
+            f"Gol de {seleccion} {minuto}."
+        )
+        if xg is not None:
+            texto += (
+                f" El tiro tenía un xG de {_coma(xg)}: {_calidad_ocasion(xg)}"
+                " según el modelo de StatsBomb."
+            )
+        return texto
+    if alerta.tipo == "penalti":
+        texto = f"Penalti para {seleccion} {minuto}"
+        texto += f", lanzado por {jugador}." if jugador else "."
+        if datos.get("resultado") == "Goal":
+            texto += " Lo marcó."
+        elif datos.get("resultado"):
+            texto += " No entró."
+        return texto
+    if alerta.tipo == "expulsion":
+        tarjeta = {"Red Card": "roja directa", "Second Yellow": "segunda amarilla"}.get(
+            datos.get("tarjeta"), "tarjeta roja"
+        )
+        quien = f"{jugador} ({seleccion})" if jugador else seleccion
+        return f"Expulsión de {quien} {minuto} por {tarjeta}. Su selección se queda con uno menos."
+    return None
+
+
+def _coma(valor):
+    """Un decimal como se escribe en español, con dos cifras: 0,08."""
+    return f"{valor:.2f}".replace(".", ",")
 
 
 def _simplificar(texto):
@@ -240,7 +298,35 @@ class Analista:
         peticion = "Explica tácticamente esta alerta."
         if partido_id is not None:
             peticion += f" Partido con partido_id {int(partido_id)}."
-        return self._analizar(f"{peticion}\n{_marcar(datos)}", [hecho], partido_id)
+        respuesta = self._analizar(f"{peticion}\n{_marcar(datos)}", [hecho], partido_id)
+        if respuesta.verificada:
+            return respuesta
+        return self._respaldo(alerta, hecho, partido_id) or respuesta
+
+    def _respaldo(self, alerta, hecho, partido_id):
+        """Explicación de plantilla de un gol, un penalti o una expulsión, o `None`.
+
+        Un gol que el modelo no consigue explicar con cifras verificadas se quedaba sin
+        texto en el replay. Estas alertas son hechos, no lecturas tácticas: la plantilla
+        solo cuenta lo que ya trae la alerta (quién, cuándo, el xG del tiro) y pasa por
+        el Crítico como cualquier otro texto.
+        """
+        texto = texto_respaldo(alerta)
+        if texto is None:
+            return None
+        veredicto = critico.verificar(texto, [hecho], partido_id=partido_id)
+        if not veredicto.ok:
+            return None
+        respuesta = Respuesta(
+            texto,
+            [hecho["fuente"]],
+            veredicto,
+            True,
+            trace_id=uuid.uuid4().hex,
+            modelo=self._llm.modelo,
+            respaldo=True,
+        )
+        return respuesta
 
     def responder(self, pregunta, partido_id=None):
         """Responde a una pregunta sobre un partido o, sin `partido_id`, sobre el torneo.
