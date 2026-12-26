@@ -44,6 +44,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
   const colores = coloresPartido(local, visitante)
   const campo = lados(local, visitante, colores)
   const estrecho = useEstrecho()
+  const [elegido, setElegido] = useState<'statsbomb' | 'propio'>('statsbomb')
   // En móvil cada selección se dibuja en su propio medio campo, atacando hacia x = 120: sin invertir.
   const mismaMitad: Lados = { ...campo, punto: (_seleccion, x, y) => [x, y] }
 
@@ -82,13 +83,35 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
       </>
     )
 
-  const tiros = datos.datos
+  // xG de cada tiro (ADR 0017): el de StatsBomb; sin él (Wyscout), el propio. En la final de
+  // la Euro, que tiene los dos, un interruptor elige cuál se dibuja.
+  const hayPropio = datos.datos.some((tiro) => tiro.xg_propio != null)
+  const sinStatsBomb = datos.datos.every((tiro) => tiro.xg === null)
+  const conInterruptor = hayPropio && !sinStatsBomb && partido.fase === 'Final' && partido.origen !== 'subido'
+  const usaPropio = hayPropio && (sinStatsBomb || (conInterruptor && elegido === 'propio'))
+  const tiros = usaPropio
+    ? datos.datos.map((tiro) => ({ ...tiro, xg: tiro.xg_propio ?? null }))
+    : datos.datos
   const goles = tiros.filter((tiro) => tiro.es_gol).length
   const resumen = `Mapa de tiros: ${tiros.length} tiros y ${goles} goles. Cada selección ataca hacia la portería rival.`
 
   return (
     <>
       {titulo}
+      {conInterruptor && (
+        <div role="group" aria-label="Modelo de xG" className={estilos.leyenda}>
+          {(['statsbomb', 'propio'] as const).map((opcion) => (
+            <button
+              key={opcion}
+              type="button"
+              aria-pressed={elegido === opcion}
+              onClick={() => setElegido(opcion)}
+            >
+              {opcion === 'statsbomb' ? 'xG StatsBomb' : 'xG propio'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className={estilos.marco}>
         {estrecho ? (
           // Móvil: solo la mitad que ataca cada selección, una encima de otra (local arriba).
@@ -132,7 +155,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
           <i className={estilos.punto} style={{ background: 'var(--amarilla)' }} />
           Gol
         </span>
-        <span>Tamaño = xG</span>
+        <span>Tamaño = {usaPropio ? 'xG propio (modelo de TacticFox)' : 'xG'}</span>
         {tiros.some((tiro) => tiro.xg === null) && <span>Trazo discontinuo = sin xG (tamaño fijo)</span>}
         <span>Círculo vacío = tiro sin gol</span>
       </div>
