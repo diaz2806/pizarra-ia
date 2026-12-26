@@ -55,6 +55,16 @@ Los números son los de «Siguientes pasos» del mapa del proyecto (`Proyectos/p
 - React Router 7: después de la entrega. Los avisos y su impacto real están en `docs/seguridad.md`; cambiar una dependencia mayor a un mes de entregar no compensa.
 - ADR 0002, 0006, 0007, 0010, 0011 y 0012 aceptados: están fusionados, probados y en uso.
 
+## Fase 3 y extras (del 2/01 al 19/01)
+Plan del 26/12: aprovechar el mes que queda sin tocar la última semana. El 19/01 se congela: lo que no esté fino se presenta como prototipo.
+- [ ] Alberto: clave de API-Football en `.env` y una respuesta real grabada con `scripts/grabar_api_football.py` (en `tests/fixtures/api_football/`) antes del lote 28.
+- [ ] Lote 28: modo directo, de API-Football a Gold ([ADR 0015](adr/0015-modo-directo-con-api-football.md)).
+- [ ] Lote 29: Observador en directo, página «En directo», avisos por Telegram y evaluación del retraso (después del 28).
+- [ ] Probar el directo en un partido real de liga y grabarlo para el vídeo.
+- [ ] Lote 30: Copa América 2024 y evaluación fuera de muestra ([ADR 0016](adr/0016-varios-torneos.md)). Alberto revisa los momentos clave de tres partidos.
+- [ ] Lote 31: xG propio ([ADR 0017](adr/0017-xg-propio.md)). Alberto ejecuta el entrenamiento (necesita red).
+- [ ] Lote 32: vista 360 y métricas de presión ([ADR 0018](adr/0018-datos-360-de-statsbomb.md)).
+
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
 - [ ] Vídeo de demostración y enlace en el README (el bloque opcional de «Mi partido» está en `docs/video-demo.md`).
