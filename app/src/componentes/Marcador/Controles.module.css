@@ -48,7 +48,7 @@
 
 .velocidades button[aria-pressed='true'] {
   background: var(--grada-alta);
-  box-shadow: inset 0 -2px 0 var(--cal);
+  box-shadow: inset 0 -2px 0 var(--amarilla);
   color: var(--cal);
 }
 

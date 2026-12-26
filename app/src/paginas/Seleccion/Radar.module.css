@@ -51,34 +51,6 @@
   list-style: none;
 }
 
-.cifras li {
-  display: flex;
-  flex-direction: column;
-  padding: var(--espacio-md);
-  background: var(--estadio);
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-dato);
-}
-
-.nombre {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-xs);
-  color: var(--cal-tenue);
-  font-size: var(--texto-sm);
-}
-
-.cifras strong {
-  margin-top: var(--espacio-xs);
-  font: 700 var(--texto-xl) / 1.1 var(--cond);
-  font-variant-numeric: tabular-nums;
-}
-
-.cifras small {
-  color: var(--cal-tenue);
-  font-size: var(--texto-sm);
-}
-
 .leyenda {
   grid-column: 1 / -1;
   display: flex;

@@ -1,9 +1,8 @@
 import { useParams } from 'react-router-dom'
 
 import { api, type Consulta, type Fuente, type JugadorEnPartido } from '../../api'
-import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import ComparaCon from '../../componentes/ComparaCon/ComparaCon'
-import Contador from '../../componentes/Contador/Contador'
+import TarjetaCifra from '../../componentes/TarjetaCifra/TarjetaCifra'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
 import Volver from '../../componentes/Volver/Volver'
@@ -77,30 +76,7 @@ export default function Jugador() {
   )
 }
 
-function Tarjeta({
-  nombre,
-  valor,
-  nota,
-  fuente,
-}: {
-  nombre: string
-  valor: string
-  nota?: string
-  fuente: Fuente
-}) {
-  return (
-    <li className={estilos.tarjeta}>
-      <div className="con-fuente">
-        <h3>{nombre}</h3>
-        <ChipFuente fuente={fuente} />
-      </div>
-      <p className={estilos.valor}>
-        <Contador valor={valor} />
-      </p>
-      {nota && <p className={estilos.nota}>{nota}</p>}
-    </li>
-  )
-}
+const Tarjeta = TarjetaCifra
 
 /** Las cifras llegan calculadas por la API: aquí solo se escriben. */
 function Cifras({ jugador }: { jugador: Consulta<JugadorEnPartido> }) {
