@@ -112,7 +112,13 @@ function Cifras({ jugador }: { jugador: Consulta<JugadorEnPartido> }) {
         <Tarjeta
           nombre="xG"
           valor={e.xg === null ? '—' : coma(e.xg)}
-          nota={e.xg === null ? 'Sin xG en los datos de origen' : undefined}
+          nota={
+            e.xg === null
+              ? 'Sin xG en los datos de origen'
+              : e.fuente_xg === 'propio'
+                ? 'xG propio (modelo de TacticFox)'
+                : undefined
+          }
           fuente={evento}
         />
         <Tarjeta

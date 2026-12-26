@@ -357,3 +357,20 @@ def cargar_modelo(ruta=RUTA_MODELO):
 
     ruta = Path(ruta)
     return joblib.load(ruta) if ruta.exists() else None
+
+
+def xg_propio_eventos(eventos, modelo):
+    """`xg_propio` de cada evento de Silver, en su índice: la probabilidad de gol del
+    modelo propio para cada `Shot` con coordenadas y `NaN` en el resto. Sin `modelo`
+    (`None`, porque aún no se ha entrenado) todo queda en `NaN`. No usa el xG de
+    StatsBomb ni el 360."""
+    resultado = pd.Series(np.nan, index=eventos.index, dtype=float)
+    if modelo is None or not len(eventos):
+        return resultado
+    variables = variables_tiro(eventos)  # índice = posición del evento
+    con_coordenadas = eventos["x"].notna().to_numpy() & eventos["y"].notna().to_numpy()
+    variables = variables[con_coordenadas[variables.index.to_numpy()]]
+    if not len(variables):
+        return resultado
+    resultado.iloc[variables.index.to_numpy()] = modelo.predecir(variables)
+    return resultado

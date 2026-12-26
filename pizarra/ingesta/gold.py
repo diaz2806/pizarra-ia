@@ -8,6 +8,7 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 devuelve `pizarra.ingesta.silver`.
 """
 
+import logging
 from contextlib import contextmanager
 
 import pandas as pd
@@ -16,6 +17,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.dialects import postgresql, sqlite
 
 from pizarra.gold import modelo
+from pizarra.metricas import xg
 
 # En cada mapa: columna de Gold -> columna de entrada.
 PARTIDO = {
@@ -44,6 +46,7 @@ EVENTO = {
     "fin_y": "fin_y",
     "fin_z": "fin_z",
     "xg": "shot_statsbomb_xg",
+    "xg_propio": "xg_propio",
     "resultado": "resultado",
 }
 ALINEACION = {
@@ -119,6 +122,21 @@ def _jugadores(eventos, alineacion, cambio_tactico):
     return [jugadores[id_] for id_ in sorted(jugadores)]
 
 
+CARGAR = object()  # `modelo_xg`: leer el modelo del disco
+registro = logging.getLogger(__name__)
+
+
+def xg_propio_de(eventos, modelo_xg=CARGAR):
+    """`xg_propio` de los eventos Silver (serie en su índice, `NaN` si no hay modelo)."""
+    if modelo_xg is CARGAR:
+        try:
+            modelo_xg = xg.cargar_modelo()
+        except Exception:  # un modelo ilegible no debe impedir cargar el partido
+            registro.exception("No se ha podido cargar el modelo de xG propio")
+            modelo_xg = None
+    return xg.xg_propio_eventos(eventos, modelo_xg)
+
+
 def _insertar(conexion, tabla, filas):
     if filas:
         conexion.execute(tabla.insert(), filas)
@@ -172,6 +190,7 @@ def cargar_partido(
     origen=modelo.ORIGEN_EURO,
     fotos_360_df=None,
     areas_360_df=None,
+    modelo_xg=CARGAR,
 ):
     """Sustituye en Gold las filas de un partido, todo en una transacción.
 
@@ -181,6 +200,10 @@ def cargar_partido(
 
     `fotos_360_df` y `areas_360_df` son los de `fotos_360_silver` y `areas_360_silver`;
     sin ellos (partido sin fichero 360) se carga igual, sin filas 360.
+
+    `evento.xg_propio` se calcula con el modelo de xG propio (ADR 0017). `modelo_xg`
+    es el modelo ya cargado; por defecto se lee de `modelos/xg.joblib`. Si no existe
+    (o no se puede leer), `xg_propio` queda nulo y la carga no falla.
     """
     if len(partido_df) != 1:
         raise ValueError(f"partido_df debe tener una fila y tiene {len(partido_df)}")
@@ -204,6 +227,7 @@ def cargar_partido(
         receptor_id=receptor,
         subtipo=_detalle(eventos_df, "type"),
         resultado=resultado_eventos(eventos_df),
+        xg_propio=xg_propio_de(eventos_df, modelo_xg),
     )
     # La táctica de Silver no trae el segundo: se toma de su evento.
     cambios = cambio_tactico_df.merge(

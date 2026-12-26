@@ -81,7 +81,8 @@ evento = Table(
     Column("fin_x", Float),
     Column("fin_y", Float),
     Column("fin_z", Float),
-    Column("xg", Float),
+    Column("xg", Float),  # el de StatsBomb; nulo en Wyscout
+    Column("xg_propio", Float),  # el modelo propio (ADR 0017); nulo sin modelo o sin coordenadas
     # En un pase, nulo significa completado. En una falta o conducta, la tarjeta.
     Column("resultado", String),
 )
@@ -172,6 +173,12 @@ def crear_tablas(engine: Engine) -> None:
                     f"NOT NULL DEFAULT '{ORIGEN_EURO}'"
                 )
             )
+    # `evento.xg_propio` (ADR 0017): una base anterior no la tiene.
+    columnas = inspect(engine).get_columns("evento", schema=None if sqlite else ESQUEMA)
+    if "xg_propio" not in {c["name"] for c in columnas}:
+        tabla = "evento" if sqlite else f"{ESQUEMA}.evento"
+        with engine.begin() as conexion:
+            conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN xg_propio FLOAT"))
 
 
 # Para arreglar una base anterior al modelo: `crear_tablas` crea lo que falta y añade
