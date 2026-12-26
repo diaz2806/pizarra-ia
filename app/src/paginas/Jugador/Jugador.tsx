@@ -8,6 +8,7 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import { Cabecera, coma, Mapa } from '../../componentes/JugadorMapa/JugadorMapa'
 import Volver from '../../componentes/Volver/Volver'
 import NoEncontrada from '../NoEncontrada/NoEncontrada'
+import SinConexion from '../SinConexion/SinConexion'
 import { nombreCorto } from '../../estilos/nombres'
 import { coloresPartido, nombreSeleccion } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
@@ -31,17 +32,14 @@ export default function Jugador() {
   if (noEncontrado) {
     return <NoEncontrada detalle="Ese jugador no está en los datos de este partido." />
   }
+  if (error && sinConexion) return <SinConexion alReintentar={reintentar}>{volver}</SinConexion>
   if (error)
     return (
       <main>
         <h1 className="solo-lectores">Jugador en el partido</h1>
         <Hueco
           estado="error"
-          texto={
-            sinConexion
-              ? 'No hay conexión con la API.'
-              : `No se ha podido cargar al jugador. ${error}.`
-          }
+          texto={`No se ha podido cargar al jugador. ${error}.`}
           alReintentar={reintentar}
         >
           {volver}
