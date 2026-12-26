@@ -157,12 +157,14 @@ export default function Comparar() {
           color={colorA}
           fuente={ja.fuente}
           titulo={`Dónde actuó ${nombreA}`}
+          escalaPropia
         />
         <Mapa
           jugador={jb.datos}
           color={colorB}
           fuente={jb.fuente}
           titulo={`Dónde actuó ${nombreB}`}
+          escalaPropia
         />
       </div>
     </main>

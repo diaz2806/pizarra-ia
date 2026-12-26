@@ -1,5 +1,5 @@
 import type { Fuente, RasgosEstilo } from '../../api'
-import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
+import TarjetaCifra from '../../componentes/TarjetaCifra/TarjetaCifra'
 import estilos from './Radar.module.css'
 
 type Rasgo = keyof RasgosEstilo
@@ -123,16 +123,15 @@ export default function Radar({ seleccion, color, valores, media, rango, fuente 
           stroke={color}
         />
       </svg>
-      <ul className={estilos.cifras}>
+      <ul className={estilos.cifras} data-tarjetas>
         {EJES.map((e) => (
-          <li key={e.rasgo}>
-            <span className={estilos.nombre}>
-              {e.nombre}
-              <ChipFuente fuente={fuente} />
-            </span>
-            <strong>{cifra(valores[e.rasgo], e.decimales, e.unidad)}</strong>
-            <small>Media del torneo: {cifra(media[e.rasgo], e.decimales, e.unidad)}</small>
-          </li>
+          <TarjetaCifra
+            key={e.rasgo}
+            nombre={e.nombre}
+            valor={cifra(valores[e.rasgo], e.decimales, e.unidad)}
+            nota={`Media del torneo: ${cifra(media[e.rasgo], e.decimales, e.unidad)}`}
+            fuente={fuente}
+          />
         ))}
       </ul>
       <figcaption className={estilos.leyenda}>

@@ -50,6 +50,11 @@ ALINEACION = {
     columna: columna
     for columna in ("jugador_id", "seleccion_id", "formacion", "posicion", "dorsal")
 }
+FOTO_360 = {
+    columna: columna
+    for columna in ("evento_id", "orden", "companero", "actor", "portero", "x", "y")
+}
+AREA_360 = {"evento_id": "evento_id", "poligono": "poligono"}
 CAMBIO_TACTICO = {
     **ALINEACION,
     "evento_id": "evento_id",
@@ -119,6 +124,15 @@ def _insertar(conexion, tabla, filas):
         conexion.execute(tabla.insert(), filas)
 
 
+LOTE_360 = 5000  # filas por sentencia: un partido tiene unas 50.000 filas de foto
+
+
+def _insertar_por_lotes(conexion, tabla, filas):
+    """Como `_insertar`, en tandas, dentro de la misma transacción."""
+    for inicio in range(0, len(filas), LOTE_360):
+        conexion.execute(tabla.insert(), filas[inicio : inicio + LOTE_360])
+
+
 def _insertar_las_que_falten(conexion, tabla, filas):
     """Para `seleccion` y `jugador`, que se comparten entre partidos.
 
@@ -156,12 +170,17 @@ def cargar_partido(
     alineacion_df,
     cambio_tactico_df,
     origen=modelo.ORIGEN_EURO,
+    fotos_360_df=None,
+    areas_360_df=None,
 ):
     """Sustituye en Gold las filas de un partido, todo en una transacción.
 
     `engine` es un `Engine`, la URL de conexión o una `Connection` con la transacción
     ya abierta (ver `transaccion`). Las tablas deben existir (`crear_tablas`). Si algo
     falla, el partido queda como estaba. `origen` es `euro2024` o `subido`.
+
+    `fotos_360_df` y `areas_360_df` son los de `fotos_360_silver` y `areas_360_silver`;
+    sin ellos (partido sin fichero 360) se carga igual, sin filas 360.
     """
     if len(partido_df) != 1:
         raise ValueError(f"partido_df debe tener una fila y tiene {len(partido_df)}")
@@ -197,7 +216,13 @@ def cargar_partido(
 
     with transaccion(engine) as conexion:
         # Primero lo que apunta a otras filas: cambio_tactico antes que evento.
-        for tabla in (modelo.cambio_tactico, modelo.alineacion, modelo.evento):
+        for tabla in (
+            modelo.foto_360,
+            modelo.area_visible_360,
+            modelo.cambio_tactico,
+            modelo.alineacion,
+            modelo.evento,
+        ):
             conexion.execute(tabla.delete().where(tabla.c.partido_id == partido_id))
         conexion.execute(
             modelo.partido.delete().where(modelo.partido.c.id == partido_id)
@@ -223,3 +248,15 @@ def cargar_partido(
             modelo.cambio_tactico,
             _filas(cambios, CAMBIO_TACTICO, partido_id=partido_id),
         )
+        if fotos_360_df is not None:
+            _insertar_por_lotes(
+                conexion,
+                modelo.foto_360,
+                _filas(fotos_360_df, FOTO_360, partido_id=partido_id),
+            )
+        if areas_360_df is not None:
+            _insertar_por_lotes(
+                conexion,
+                modelo.area_visible_360,
+                _filas(areas_360_df, AREA_360, partido_id=partido_id),
+            )

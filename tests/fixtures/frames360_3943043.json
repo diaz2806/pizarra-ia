@@ -1,0 +1,23 @@
+[
+  {
+    "event_uuid": "9e7d4081-2230-4b76-af41-3b00d2cd6ab8",
+    "visible_area": [0.0, 80.0, 0.0, 0.0, 62.5, 0.0, 70.0, 80.0],
+    "freeze_frame": [
+      {"teammate": true, "actor": true, "keeper": true, "location": [6.9, 39.6]},
+      {"teammate": true, "actor": false, "keeper": false, "location": [9.1, 57.2]},
+      {"teammate": true, "actor": false, "keeper": false, "location": [10.4, 22.8]},
+      {"teammate": false, "actor": false, "keeper": false, "location": [30.2, 41.0]},
+      {"teammate": false, "actor": false, "keeper": false, "location": [45.5, 30.7]}
+    ]
+  },
+  {
+    "event_uuid": "fce8cc2d-8365-40ed-bae9-70578940b3ff",
+    "visible_area": [0.0, 80.0, 0.0, 0.0, 65.0, 0.0, 72.5, 80.0],
+    "freeze_frame": [
+      {"teammate": true, "actor": true, "keeper": false, "location": [9.1, 57.2]},
+      {"teammate": true, "actor": false, "keeper": true, "location": [6.9, 39.6]},
+      {"teammate": false, "actor": false, "keeper": false, "location": [28.8, 52.3]},
+      {"teammate": false, "actor": false, "keeper": false, "location": [40.0, 61.4]}
+    ]
+  }
+]

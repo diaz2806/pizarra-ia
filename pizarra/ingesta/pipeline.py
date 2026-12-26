@@ -17,6 +17,8 @@ from pizarra.ingesta.bronze import COMPETICION, TEMPORADA, ruta_bronze
 from pizarra.ingesta.gold import cargar_partido
 from pizarra.ingesta.silver import (
     alineacion_silver,
+    areas_360_silver,
+    fotos_360_silver,
     cambio_tactico_silver,
     eventos_silver,
     partido_silver,
@@ -34,6 +36,7 @@ from pizarra.metricas.calcular import (
 
 # En el orden de los argumentos de `cargar_partido`.
 TABLAS_SILVER = ("partido", "eventos", "alineacion", "cambio_tactico")
+TABLAS_SILVER_360 = ("fotos_360", "areas_360")  # opcionales: no todo partido tiene 360
 PARTIDOS_EURO_2024 = 51
 
 registro = logging.getLogger(__name__)
@@ -78,8 +81,23 @@ def transformar_partido(base, match_id):
     partidos = _leer_bronze(base, "partidos", f"{COMPETICION}_{TEMPORADA}")
     eventos = _leer_bronze(base, "eventos", match_id)
     tablas = (partido_silver(partidos, match_id), *silver_de_eventos(eventos))
+    # Datos 360 (ADR 0018): sin fichero en Bronze no hay Silver 360, y se borra el de una
+    # transformación anterior para que Gold no cargue fotos que ya no están.
+    ruta_360 = ruta_bronze(base, "frames360", match_id)
+    if ruta_360.exists():
+        frames = json.loads(ruta_360.read_text(encoding="utf-8"))
+        tablas_360 = (fotos_360_silver(frames), areas_360_silver(frames))
+    else:
+        tablas_360 = ()
     for tipo, tabla in zip(TABLAS_SILVER, tablas):
         ruta = _ruta_silver(base, tipo, match_id)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        tabla.to_pickle(ruta)
+    for tipo, tabla in zip(TABLAS_SILVER_360, tablas_360 or (None, None)):
+        ruta = _ruta_silver(base, tipo, match_id)
+        if tabla is None:
+            ruta.unlink(missing_ok=True)
+            continue
         ruta.parent.mkdir(parents=True, exist_ok=True)
         tabla.to_pickle(ruta)
 
@@ -91,9 +109,16 @@ def leer_eventos_silver(base, match_id):
 
 def cargar_silver(engine, base, match_id):
     """Silver → Gold de un partido."""
+    # Sin Silver 360 (el partido no tiene fichero) se carga igual, sin fotos.
+    fotos, areas = (
+        pd.read_pickle(ruta) if (ruta := _ruta_silver(base, tipo, match_id)).exists() else None
+        for tipo in TABLAS_SILVER_360
+    )
     cargar_partido(
         engine,
         *(pd.read_pickle(_ruta_silver(base, tipo, match_id)) for tipo in TABLAS_SILVER),
+        fotos_360_df=fotos,
+        areas_360_df=areas,
     )
 
 
@@ -158,7 +183,8 @@ def cargar_estilos_gold(engine):
 def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):
     """Falla si Gold no tiene todos los partidos, cada uno con eventos y 2 onces.
 
-    Un once son 11 titulares de una misma selección.
+    Un once son 11 titulares de una misma selección. Si algún partido de la Euro no tiene
+    datos 360 (`gold.foto_360`), lo avisa en el registro sin fallar.
     """
     eventos = modelo.evento.c
     alineacion = modelo.alineacion.c
@@ -170,6 +196,18 @@ def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):
             fila[0]
             for fila in conexion.execute(select(eventos.partido_id).distinct())
         }
+        euro = [
+            fila[0]
+            for fila in conexion.execute(
+                select(modelo.partido.c.id).where(
+                    modelo.partido.c.origen == modelo.ORIGEN_EURO
+                )
+            )
+        ]
+        con_360 = {
+            fila[0]
+            for fila in conexion.execute(select(modelo.foto_360.c.partido_id).distinct())
+        }
         titulares = conexion.execute(
             select(alineacion.partido_id, func.count()).group_by(
                 alineacion.partido_id, alineacion.seleccion_id
@@ -179,6 +217,13 @@ def comprobar_calidad(engine, partidos_esperados=PARTIDOS_EURO_2024):
     onces = {}
     for partido_id, jugadores in titulares:
         onces.setdefault(partido_id, []).append(jugadores)
+
+    # Aviso, no error: la Euro funciona sin 360, pero la vista y las métricas 360 no.
+    sin_360 = sorted(set(euro) - con_360)
+    if sin_360:
+        registro.warning(
+            "Gold: %d partidos de la Euro sin datos 360: %s", len(sin_360), sin_360
+        )
 
     errores = []
     if len(partidos) != partidos_esperados:

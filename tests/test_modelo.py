@@ -26,6 +26,8 @@ COLUMNAS = {
     "estadistica_directo": {
         "partido_id", "seleccion_id", "instante", "minuto", "clave", "valor",
     },
+    "foto_360": {"evento_id", "orden", "partido_id", "companero", "actor", "portero", "x", "y"},
+    "area_visible_360": {"evento_id", "partido_id", "poligono"},
 }
 
 CLAVES_PRIMARIAS = {
@@ -37,6 +39,8 @@ CLAVES_PRIMARIAS = {
     "cambio_tactico": ["evento_id", "jugador_id"],
     "partido_directo": ["partido_id"],
     "estadistica_directo": [],
+    "foto_360": ["evento_id", "orden"],
+    "area_visible_360": ["evento_id"],
 }
 
 CLAVES_AJENAS = {
@@ -56,6 +60,8 @@ CLAVES_AJENAS = {
     },
     "partido_directo": {("partido_id", "partido")},
     "estadistica_directo": {("seleccion_id", "seleccion")},
+    "foto_360": {("partido_id", "partido")},
+    "area_visible_360": {("partido_id", "partido")},
 }
 
 
