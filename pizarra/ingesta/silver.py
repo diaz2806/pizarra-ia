@@ -10,7 +10,9 @@ Los nombres de columna siguen los de `statsbombpy`: `type`, `team`, `team_id`,
 import pandas as pd
 
 from pizarra.ingesta.esquemas import (
+    ESQUEMA_AREA_360,
     ESQUEMA_EVENTOS,
+    ESQUEMA_FOTO_360,
     ESQUEMA_PARTIDO,
     ESQUEMA_TACTICA,
 )
@@ -159,3 +161,64 @@ def alineacion_silver(json_eventos):
 def cambio_tactico_silver(json_eventos):
     """Formación y posiciones tras cada evento `Tactical Shift`."""
     return _tactica(json_eventos, "Tactical Shift")
+
+
+COLUMNAS_FOTO_360 = ["evento_id", "orden", "companero", "actor", "portero", "x", "y"]
+
+
+def _frames(frames):
+    """Lista de fotos 360 desde la lista de StatsBomb o su diccionario por id.
+
+    Cada foto lleva `event_uuid`; si viene en un diccionario sin esa clave, se usa la
+    clave del diccionario. `None` (partido sin 360) equivale a ninguna foto.
+    """
+    if not frames:
+        return []
+    if isinstance(frames, dict):
+        return [
+            {"event_uuid": clave, **foto} if "event_uuid" not in foto else foto
+            for clave, foto in frames.items()
+        ]
+    return frames
+
+
+def fotos_360_silver(frames):
+    """Una fila por jugador visible y evento: `evento_id, orden, companero, actor,
+    portero, x, y` (ADR 0018). `orden` es la posición del jugador en el `freeze_frame`.
+
+    Las coordenadas 360 están en el mismo campo de 120×80 que los eventos (x a lo
+    largo, y a lo ancho, mismo sentido), sin conversión: en la foto de un evento, el
+    jugador con `actor` está en la `x`/`y` del evento (con una décima de margen por el
+    redondeo; lo comprueba `tests/test_silver_360.py`). Los jugadores no tienen
+    identidad: solo se sabe si es compañero del que actúa, si es el que actúa y si es
+    portero. Sin fichero 360 (`None` o vacío), devuelve una tabla vacía válida.
+    """
+    filas = [
+        {
+            "evento_id": foto["event_uuid"],
+            "orden": orden,
+            "companero": bool(jugador.get("teammate", False)),
+            "actor": bool(jugador.get("actor", False)),
+            "portero": bool(jugador.get("keeper", False)),
+            "x": jugador["location"][0],
+            "y": jugador["location"][1],
+        }
+        for foto in _frames(frames)
+        for orden, jugador in enumerate(foto.get("freeze_frame") or [])
+    ]
+    return ESQUEMA_FOTO_360.validate(pd.DataFrame(filas, columns=COLUMNAS_FOTO_360))
+
+
+def areas_360_silver(frames):
+    """Una fila por evento con foto: `evento_id, poligono`, el área visible como lista
+    de pares `[x, y]` (el `visible_area` de StatsBomb viene como `[x1, y1, x2, y2, …]`).
+    Solo recoge lo que se ve en cámara; fuera del polígono no hay datos.
+    """
+    filas = []
+    for foto in _frames(frames):
+        plano = foto.get("visible_area") or []
+        pares = [[plano[i], plano[i + 1]] for i in range(0, len(plano) - 1, 2)]
+        filas.append({"evento_id": foto["event_uuid"], "poligono": pares})
+    return ESQUEMA_AREA_360.validate(
+        pd.DataFrame(filas, columns=["evento_id", "poligono"])
+    )

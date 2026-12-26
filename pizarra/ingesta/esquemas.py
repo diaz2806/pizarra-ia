@@ -110,3 +110,32 @@ ESQUEMA_WYSCOUT = pa.DataFrameSchema(
     coerce=True,
     strict=True,
 )
+
+
+# Datos 360 (ADR 0018): un jugador visible por fila. Sin rango en `x`/`y`: la cámara
+# enseña jugadores justo fuera de la línea.
+ESQUEMA_FOTO_360 = pa.DataFrameSchema(
+    {
+        "evento_id": pa.Column(str),
+        "orden": pa.Column(int, pa.Check.ge(0)),
+        "companero": pa.Column(bool),
+        "actor": pa.Column(bool),
+        "portero": pa.Column(bool),
+        "x": pa.Column(float),
+        "y": pa.Column(float),
+    },
+    coerce=True,
+    strict=True,
+    unique=["evento_id", "orden"],
+)
+
+# Área que abarca la cámara en cada evento: lista de pares [x, y].
+ESQUEMA_AREA_360 = pa.DataFrameSchema(
+    {
+        "evento_id": pa.Column(str),
+        "poligono": pa.Column(object),
+    },
+    coerce=True,
+    strict=True,
+    unique=["evento_id"],
+)

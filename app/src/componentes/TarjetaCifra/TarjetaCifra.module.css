@@ -1,0 +1,28 @@
+/* Una sola tarjeta de cifra para Jugador y Selección (T2704). */
+.tarjeta {
+  min-width: 0;
+  padding: var(--espacio-md) var(--espacio-lg);
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-dato);
+}
+
+.tarjeta h3 {
+  flex: 1;
+  margin: 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+  font-weight: 500;
+}
+
+.valor {
+  margin: var(--espacio-xs) 0 0;
+  font: 600 var(--texto-xl) / 1.1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.nota {
+  margin: var(--espacio-xs) 0 0;
+  color: var(--cal-tenue);
+  font-size: var(--texto-sm);
+}

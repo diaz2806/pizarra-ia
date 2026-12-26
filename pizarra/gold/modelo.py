@@ -4,6 +4,8 @@ Compatible con SQLAlchemy 1.4 (la imagen de Airflow 2.10) y 2.x.
 """
 
 from sqlalchemy import (
+    JSON,
+    Boolean,
     Column,
     Date,
     Float,
@@ -111,6 +113,31 @@ cambio_tactico = Table(
     Column("formacion", Integer, nullable=False),
     Column("posicion", String, nullable=False),
     Column("dorsal", Integer),
+)
+
+# Datos 360 (ADR 0018). Sin clave foránea a `evento`: son millones de filas, se borran
+# y se cargan por partido (vía `partido_id`) y los partidos sin 360 no tienen filas.
+# Un jugador visible por fila; sin identidad, salvo `actor` (quien hace el evento).
+foto_360 = Table(
+    "foto_360",
+    metadata,
+    Column("evento_id", String(36), primary_key=True),
+    Column("orden", Integer, primary_key=True, autoincrement=False),
+    Column("partido_id", Integer, _referencia("partido.id"), nullable=False, index=True),
+    Column("companero", Boolean, nullable=False),
+    Column("actor", Boolean, nullable=False),
+    Column("portero", Boolean, nullable=False),
+    Column("x", Float, nullable=False),
+    Column("y", Float, nullable=False),
+)
+
+# Área que abarca la cámara en un evento: lista JSON de pares [x, y].
+area_visible_360 = Table(
+    "area_visible_360",
+    metadata,
+    Column("evento_id", String(36), primary_key=True),
+    Column("partido_id", Integer, _referencia("partido.id"), nullable=False, index=True),
+    Column("poligono", JSON, nullable=False),
 )
 
 

@@ -22,6 +22,8 @@ COLUMNAS = {
         "evento_id", "jugador_id", "partido_id", "seleccion_id", "periodo", "minuto",
         "segundo", "formacion", "posicion", "dorsal",
     },
+    "foto_360": {"evento_id", "orden", "partido_id", "companero", "actor", "portero", "x", "y"},
+    "area_visible_360": {"evento_id", "partido_id", "poligono"},
 }
 
 CLAVES_PRIMARIAS = {
@@ -31,6 +33,8 @@ CLAVES_PRIMARIAS = {
     "evento": ["id"],
     "alineacion": ["partido_id", "jugador_id"],
     "cambio_tactico": ["evento_id", "jugador_id"],
+    "foto_360": ["evento_id", "orden"],
+    "area_visible_360": ["evento_id"],
 }
 
 CLAVES_AJENAS = {
@@ -48,6 +52,8 @@ CLAVES_AJENAS = {
         ("evento_id", "evento"), ("jugador_id", "jugador"),
         ("partido_id", "partido"), ("seleccion_id", "seleccion"),
     },
+    "foto_360": {("partido_id", "partido")},
+    "area_visible_360": {("partido_id", "partido")},
 }
 
 

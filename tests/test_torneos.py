@@ -1,9 +1,10 @@
 """Lista de torneos y pipeline parametrizado (ADR 0016), sin red.
 
-Mientras no esté el fixture real de la Copa América (`scripts/generar_fixtures.py
---torneo copa_america2024`), se simula con la final de la Euro colocada en la ruta
-Bronze de la Copa: lo que se prueba es que el torneo llega a Silver y a Gold.
+Con la final real de la Copa América 2024 (Argentina 1-0 Colombia), guardada por
+`scripts/generar_fixtures.py --torneo copa_america2024`.
 """
+
+import json
 
 import shutil
 from dataclasses import replace
@@ -19,6 +20,7 @@ from pizarra.torneos import COPA_AMERICA_2024, EURO_2024, TORNEOS, torneo
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
+FINAL_COPA = 3943077  # Argentina 1-0 Colombia
 
 
 def test_los_dos_torneos():
@@ -59,9 +61,11 @@ def test_descargar_partidos_acepta_un_torneo(tmp_path, monkeypatch):
 
 @pytest.fixture
 def base_copa(tmp_path):
-    """Bronze de la Copa con el partido de la fixture de la Euro (ver docstring)."""
+    """Bronze con la final de la Copa América y la de la Euro."""
     for tipo, identificador, fixture in (
-        ("partidos", "223_282", "partidos_55_282.json"),
+        ("partidos", "223_282", "partidos_223_282.json"),
+        ("eventos", FINAL_COPA, f"eventos_{FINAL_COPA}.json"),
+        ("partidos", "55_282", "partidos_55_282.json"),
         ("eventos", FINAL, f"eventos_{FINAL}.json"),
     ):
         destino = ruta_bronze(tmp_path, tipo, identificador)
@@ -75,22 +79,33 @@ def origen_en_gold(engine):
         return conexion.execute(select(modelo.partido.c.origen)).scalar_one()
 
 
+def test_la_fixture_de_la_copa_tiene_sus_32_partidos():
+    partidos = json.loads((FIXTURES / "partidos_223_282.json").read_text(encoding="utf-8"))
+    assert len(partidos) == COPA_AMERICA_2024.partidos_esperados
+    [final] = [p for p in partidos if p["match_id"] == FINAL_COPA]
+    assert final["competition_stage"]["name"] == "Final"
+    assert {final["home_team"]["home_team_name"], final["away_team"]["away_team_name"]} == {
+        "Argentina",
+        "Colombia",
+    }
+
+
 def test_el_origen_del_torneo_llega_a_gold(base_copa):
     engine = create_engine("sqlite://")
     modelo.crear_tablas(engine)
 
-    pipeline.transformar_partido(base_copa, FINAL, COPA_AMERICA_2024)
-    pipeline.cargar_silver(engine, base_copa, FINAL, COPA_AMERICA_2024)
+    pipeline.transformar_partido(base_copa, FINAL_COPA, COPA_AMERICA_2024)
+    pipeline.cargar_silver(engine, base_copa, FINAL_COPA, COPA_AMERICA_2024)
 
     assert origen_en_gold(engine) == "copa_america2024"
+    with modelo.preparar_engine(engine).begin() as conexion:
+        assert conexion.execute(
+            select(modelo.partido.c.goles_local, modelo.partido.c.goles_visitante)
+        ).one() in ((1, 0), (0, 1))
     engine.dispose()
 
 
 def test_por_defecto_es_la_euro(base_copa):
-    ruta_bronze(base_copa, "partidos", "55_282").parent.mkdir(exist_ok=True)
-    shutil.copy(
-        FIXTURES / "partidos_55_282.json", ruta_bronze(base_copa, "partidos", "55_282")
-    )
     engine = create_engine("sqlite://")
     modelo.crear_tablas(engine)
 
@@ -104,8 +119,8 @@ def test_por_defecto_es_la_euro(base_copa):
 def test_la_calidad_cuenta_cada_torneo_por_separado(base_copa):
     engine = create_engine("sqlite://")
     modelo.crear_tablas(engine)
-    pipeline.transformar_partido(base_copa, FINAL, COPA_AMERICA_2024)
-    pipeline.cargar_silver(engine, base_copa, FINAL, COPA_AMERICA_2024)
+    pipeline.transformar_partido(base_copa, FINAL_COPA, COPA_AMERICA_2024)
+    pipeline.cargar_silver(engine, base_copa, FINAL_COPA, COPA_AMERICA_2024)
 
     with pytest.raises(ValueError) as error:
         pipeline.comprobar_calidad(engine)
