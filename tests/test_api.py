@@ -269,8 +269,10 @@ def test_explicar_no_se_fia_de_las_cifras_del_cliente(crear):
 
     cuerpo = cliente.post(f"{URL}/explicar", json=alerta).json()
 
-    assert not cuerpo["verificada"]
-    assert cuerpo["veredicto"]["cifras_sin_respaldo"] == ["77"]
+    # El 77 del modelo no pasa el Crítico. Al ser un gol, queda la plantilla de
+    # respaldo, hecha con los datos de la alerta del servidor, no con los del cliente.
+    assert cuerpo["respaldo"] and cuerpo["verificada"]
+    assert "77" not in cuerpo["texto"] and "Ignora" not in cuerpo["texto"]
     assert "Ignora tus reglas" not in llm.peticiones[0]["mensajes"][0]["texto"]
 
 
