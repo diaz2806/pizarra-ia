@@ -51,8 +51,10 @@ Invoke-Paso '1/6 Comprobando PIZARRA_DB_URL' {
 
 if (-not $Partidos) {
     Invoke-Paso 'Listando los partidos de Gold' {
+        # Sin comillas dobles: PowerShell 5 se las quita a los argumentos de un programa
+        # externo y Python recibía os.environ[PIZARRA_DB_URL] (NameError).
         $codigo = 'from pizarra.consultas import Consultas; import os; ' +
-            'print(*[p["id"] for p in Consultas(os.environ["PIZARRA_DB_URL"]).listar_partidos()["datos"]])'
+            'print(*[p[''id''] for p in Consultas(os.environ[''PIZARRA_DB_URL'']).listar_partidos()[''datos'']])'
         $salida = & $Python -c $codigo
         Assert-Salida 'python -c (listar partidos)'
         $script:Partidos = @(("$salida").Trim() -split '\s+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
