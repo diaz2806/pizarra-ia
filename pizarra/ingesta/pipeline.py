@@ -28,10 +28,13 @@ from pizarra import rag
 from pizarra.consultas import Consultas
 from pizarra.ingesta import wyscout
 from pizarra.metricas.calcular import (
+    calcular_metricas_360,
     calcular_metricas_partido,
     cargar_estilos,
     cargar_metricas,
+    cargar_metricas_360,
     cargar_rejilla,
+    fotos_gold,
     rejilla_gold,
 )
 
@@ -74,6 +77,10 @@ def calcular_y_cargar_metricas(engine, match_id, eventos, alineacion, cambio_tac
         engine,
         match_id,
         *calcular_metricas_partido(eventos, alineacion, cambio_tactico, rejilla),
+    )
+    # Métricas 360 (ADR 0018): con las fotos que haya en Gold; sin ellas, sin filas.
+    cargar_metricas_360(
+        engine, match_id, *calcular_metricas_360(eventos, fotos_gold(engine, match_id))
     )
 
 

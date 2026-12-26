@@ -9,6 +9,7 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from pizarra.agentes.llm import LLMFalso
 from pizarra.api import app as api
@@ -69,9 +70,30 @@ def cliente(consultas, datos, tmp_path_factory):  # noqa: F811
             tabla.insert(),
             [{"seleccion_id": ids[n], "pases": 400.0, **rasgos} for n in ("Spain", "England")],
         )
+    # Una foto 360 de un evento del partido, para `/foto-360/{evento_id}` y `/fotos-360`.
+    [primero] = consultas._filas(
+        select(modelo.evento.c.id, modelo.evento.c.minuto)
+        .where(modelo.evento.c.partido_id == FINAL)
+        .order_by(modelo.evento.c.indice)
+        .limit(1)
+    )
+    VALORES_RUTA["evento_id"] = primero["id"]
+    with consultas._engine.begin() as conexion:
+        conexion.execute(
+            modelo.foto_360.insert(),
+            [{"evento_id": primero["id"], "orden": 0, "partido_id": FINAL, "companero": True,
+              "actor": True, "portero": False, "x": 60.0, "y": 40.0}],
+        )
+        conexion.execute(
+            modelo.area_visible_360.insert(),
+            [{"evento_id": primero["id"], "partido_id": FINAL,
+              "poligono": [[0, 0], [60, 0], [60, 80]]}],
+        )
     yield TestClient(app), app
     with consultas._engine.begin() as conexion:
         conexion.execute(tabla.delete())
+        conexion.execute(modelo.area_visible_360.delete())
+        conexion.execute(modelo.foto_360.delete())
 
 
 def _fuentes(cuerpo):
@@ -87,13 +109,20 @@ def _fuentes(cuerpo):
             yield from _fuentes(valor)
 
 
+VALORES_RUTA = {}  # `evento_id`, que pone la fixture `cliente`
+# Parámetros de consulta obligatorios de algunas rutas.
+CONSULTA_RUTA = {"/api/partidos/{partido_id}/fotos-360": "?desde=0&hasta=1"}
+
+
 def _url(ruta, jugador_id):
     valores = {
         "partido_id": FINAL,
         "jugador_id": jugador_id,
         "seleccion": "Spain",
+        **VALORES_RUTA,
     }
-    return re.sub(r"\{(\w+)\}", lambda m: str(valores[m.group(1)]), ruta)
+    url = re.sub(r"\{(\w+)\}", lambda m: str(valores[m.group(1)]), ruta)
+    return url + CONSULTA_RUTA.get(ruta, "")
 
 
 def test_las_exentas_existen(cliente):

@@ -304,6 +304,42 @@ HERRAMIENTAS = [
         seleccion=_SELECCION,
     ),
     _herramienta(
+        "rivales_superados",
+        "Rivales superados por los pases de un partido (datos 360), ya calculados: "
+        "`selecciones` y `jugadores` (de más a menos), cada uno con `pases` medibles, "
+        "`rivales_superados` y `por_pase`. Solo cuenta los rivales que se ven en "
+        "cámara. Si trae `aviso`, el partido no tiene datos 360: no des ninguna cifra.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+        jugador=_texto("Nombre, apellido o apodo del jugador (o su id), para ver solo a ese."),
+        limite=_entero(f"Jugadores como mucho; el máximo es {MAX_JUGADORES}.", 1),
+    ),
+    _herramienta(
+        "presion",
+        "Presión al recibir el balón de un partido (datos 360), ya calculada: rivales a "
+        "menos de 5 m de quien recibe, de media. `partido`, `selecciones` y `jugadores` "
+        "(de más a menos presión), con `recepciones` medibles y `presion_media`. Solo "
+        "cuenta los rivales que se ven en cámara. Si trae `aviso`, el partido no tiene "
+        "datos 360: no des ninguna cifra.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+        jugador=_texto("Nombre, apellido o apodo del jugador (o su id), para ver solo a ese."),
+        limite=_entero(f"Jugadores como mucho; el máximo es {MAX_JUGADORES}.", 1),
+    ),
+    _herramienta(
+        "linea_defensiva",
+        "Altura de la línea defensiva (datos 360) por `tramo` de 15 minutos y selección: "
+        "`altura`, x media de 0 (su portería) a 120 de los cuatro defensas visibles más "
+        "retrasados cuando el rival tiene el balón, y `eventos` que entran en la media. "
+        "Solo cuenta lo que se ve en cámara. Si trae `aviso`, el partido no tiene datos "
+        "360: no des ninguna cifra.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+        seleccion=_SELECCION,
+    ),
+    _herramienta(
         "ranking_torneo",
         "Cifras de cada selección en TODO el torneo, ya sumadas en código: `partidos`, "
         "`goles`, `xg_por_partido`, `tiros_por_partido`, `ppda`, `field_tilt` y "
@@ -359,7 +395,13 @@ def ejecutar(consultas, nombre, argumentos):
     if nombre == "eventos":
         limite = min(argumentos.get("limite", MAX_EVENTOS), MAX_EVENTOS)
         argumentos = {**argumentos, "limite": limite}
-    if nombre in ("xt_jugadores", "estadisticas_jugadores", "goles_y_ocasiones"):
+    if nombre in (
+        "xt_jugadores",
+        "estadisticas_jugadores",
+        "goles_y_ocasiones",
+        "rivales_superados",
+        "presion",
+    ):
         limite = min(argumentos.get("limite", MAX_JUGADORES), MAX_JUGADORES)
         argumentos = {**argumentos, "limite": limite}
     return getattr(consultas, nombre)(**argumentos)
