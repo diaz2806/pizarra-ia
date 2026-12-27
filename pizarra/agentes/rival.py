@@ -31,10 +31,11 @@ from pizarra.agentes.informe import (
 )
 from pizarra.agentes.informe_seleccion import _buscar, _media
 from pizarra.consultas import ORDEN_TRAMOS
+from pizarra.torneos import torneo
 
 PETICION = (
     "Eres un entrenador que prepara el partido contra la selección {nombre} en la "
-    "Euro 2024, con los datos que ya tienes de sus partidos (formación habitual, PPDA, "
+    "{torneo}, con los datos que ya tienes de sus partidos (formación habitual, PPDA, "
     "altura de recuperación y, por tramo, field tilt, xG a favor y xG encajado). "
     "Escribe de dos a cuatro recomendaciones para hacerle daño. Cada una va en su "
     "propia línea, empieza por «- » y cita entre paréntesis la cifra de los datos que "
@@ -43,12 +44,16 @@ PETICION = (
 TABLA_FUENTE = "gold.metrica_partido, gold.metrica_tramo"
 
 
-def preparar_rival(seleccion, analista, consultas):
-    """Markdown con la ficha de un rival (nombre o id de la selección en Gold).
+def preparar_rival(seleccion, analista, consultas, origen="euro2024"):
+    """Markdown con la ficha de un rival (nombre o id de la selección en Gold) en `origen`.
 
     Lanza `ValueError` si la selección no existe, no ha jugado o no tiene métricas.
     """
-    listado = consultas.listar_partidos()
+    listado = (
+        consultas.listar_partidos()
+        if origen == "euro2024"
+        else consultas.listar_partidos(origen=origen)
+    )
     ident, nombre = _buscar(seleccion, listado["datos"])
     propios = [
         fila
@@ -84,7 +89,7 @@ def preparar_rival(seleccion, analista, consultas):
         "fuente": {"tabla": TABLA_FUENTE, "filtros": {"seleccion_id": ident}},
     }
     recomendaciones, rechazadas, fuentes_analista = _recomendaciones(
-        nombre, analista, hecho
+        nombre, analista, hecho, torneo(origen).nombre
     )
     lineas = [
         f"# Preparar rival: {_celda(nombre)}",
@@ -230,11 +235,11 @@ def _puntos_debiles(ficha):
     ]
 
 
-def _recomendaciones(nombre, analista, hecho):
+def _recomendaciones(nombre, analista, hecho, torneo="Euro 2024"):
     """Líneas de recomendaciones aceptadas, avisos de las rechazadas y fuentes."""
     # El hecho se copia: el Analista puede añadir los de sus consultas.
     respuesta = analista._analizar(
-        PETICION.format(nombre=_celda(nombre)), [hecho]
+        PETICION.format(nombre=_celda(nombre), torneo=torneo), [hecho]
     )
     sin_respaldo = respuesta.veredicto.cifras_sin_respaldo
     aceptadas, rechazadas = [], []

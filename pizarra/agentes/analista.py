@@ -145,6 +145,10 @@ Preguntas sobre todo el torneo (la petición lo dice, sin `partido_id`):
 - Totales de todo el torneo (goles, xG o PPDA de una selección en la Euro): `ranking_torneo`, ya sumados; no sumes partidos.
 - Para el torneo de una selección, `estilo_juego` y `buscar_en_informes`. Un total
   del torneo solo si una herramienta lo devuelve ya calculado: nunca lo sumes.
+- Hay dos torneos: la Euro 2024 (`euro2024`, por defecto) y la Copa América 2024
+  (`copa_america2024`). `listar_partidos`, `ranking_torneo` y `estilo_juego` aceptan
+  `torneo`: pásalo si la pregunta nombra la Copa América (o a una de sus selecciones,
+  como Argentina o Colombia) o si el partido es de ella; si no, no lo pases.
 - Di de qué partido sale cada dato (fase y fecha).
 
 Preguntas tácticas (cómo, por qué, quién dominó o qué planteamiento):

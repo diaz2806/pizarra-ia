@@ -158,6 +158,35 @@ def test_goleadores_del_torneo(cliente, consultas):
     assert cliente.get("/api/torneo/goleadores?limite=2").json() == consultas.goleadores_torneo(2)
 
 
+def test_la_lista_de_torneos(cliente):
+    cuerpo = cliente.get("/api/torneos").json()
+
+    assert [t["origen"] for t in cuerpo] == ["euro2024", "copa_america2024"]
+    assert cuerpo[1]["nombre"] == "Copa América 2024"
+    assert cuerpo[1]["partidos_esperados"] == 32
+
+
+def test_el_torneo_se_pide_con_la_consulta_torneo(cliente, consultas):
+    # La base de la prueba solo tiene la final de la Euro: la Copa sale vacía.
+    assert cliente.get("/api/partidos").json() == consultas.listar_partidos()
+    assert cliente.get("/api/partidos?torneo=euro2024").json() == consultas.listar_partidos()
+    copa = cliente.get("/api/partidos?torneo=copa_america2024").json()
+    assert copa["datos"] == []
+    assert cliente.get("/api/torneo/ranking?torneo=copa_america2024").json()["datos"] == [
+        f for f in consultas.ranking_torneo(origen="copa_america2024")["datos"]
+    ]
+    assert cliente.get("/api/torneo/goleadores?torneo=copa_america2024").json()["datos"] == []
+    # Una selección de la Euro no existe en la Copa.
+    assert cliente.get("/api/selecciones/Spain/estilo?torneo=copa_america2024").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "ruta", ["/api/partidos", "/api/torneo/ranking", "/api/torneo/goleadores"]
+)
+def test_un_torneo_desconocido_da_422(cliente, ruta):
+    assert cliente.get(f"{ruta}?torneo=mundial2022").status_code == 422
+
+
 @pytest.mark.parametrize("limite", ["0", "51", "muchos"])
 def test_limite_de_goleadores_fuera_de_rango_da_422(cliente, limite):
     assert cliente.get(f"/api/torneo/goleadores?limite={limite}").status_code == 422
@@ -554,6 +583,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/mi-partido/comprobar",
         "/api/mi-partido/{partido_id}",
         "/api/salud",
+        "/api/torneos",
         "/api/partidos",
         "/api/partidos/{partido_id}",
         "/api/partidos/{partido_id}/metricas",

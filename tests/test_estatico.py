@@ -56,6 +56,13 @@ def test_cada_fichero_es_la_respuesta_del_endpoint(app, exportado):
         if relativa.endswith("replay.json"):
             continue
         ruta = "/" + relativa.removesuffix(".json").removesuffix(".md")
+        if relativa.startswith("api/torneos/"):  # `api/torneos/<origen>/<cosa>.json`
+            origen, cosa = relativa.removeprefix("api/torneos/").removesuffix(".json").split("/")
+            ruta = {
+                "partidos": "/api/partidos",
+                "ranking": "/api/torneo/ranking",
+                "goleadores": "/api/torneo/goleadores",
+            }[cosa] + f"?torneo={origen}"
         assert fichero.read_bytes() == cliente.get(ruta).content, ruta
         comprobados += 1
     assert comprobados >= 7
@@ -73,6 +80,10 @@ def test_cada_fichero_es_la_respuesta_del_endpoint(app, exportado):
         "api/selecciones/Spain/informe.md",
         "api/torneo/ranking.json",
         "api/torneo/goleadores.json",
+        "api/torneos.json",
+        "api/torneos/copa_america2024/partidos.json",
+        "api/torneos/copa_america2024/ranking.json",
+        "api/torneos/copa_america2024/goleadores.json",
     }
     assert esperados <= {f.relative_to(destino).as_posix() for f in ficheros}
     assert any((destino / f"api/partidos/{FINAL}/jugadores").glob("*.json"))

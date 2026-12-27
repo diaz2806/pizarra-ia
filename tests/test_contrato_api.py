@@ -25,6 +25,9 @@ from tests.test_consultas import FINAL
 EXENTAS = {
     # Estado del servicio: `{"estado": "ok"}`, ninguna cifra.
     "/api/salud",
+    # La lista de torneos (`pizarra/torneos.py`): configuración, no cifras de Gold.
+    # `partidos_esperados` es el número que debe haber, no uno contado.
+    "/api/torneos",
     # Flujo SSE de eventos en bruto y alertas: las cifras de las alertas se
     # explican y verifican por `/explicar`; el flujo no es una respuesta con tablas.
     "/api/partidos/{partido_id}/replay",
