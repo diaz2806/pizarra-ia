@@ -1,0 +1,42 @@
+.selector {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--grada);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+}
+
+.opcion {
+  min-height: 44px;
+  padding: 0 16px;
+  font: 600 14px/1 'Barlow', sans-serif;
+  color: var(--cal-tenue);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.opcion:hover {
+  background: var(--grada-alta);
+  color: var(--cal);
+}
+
+.opcion:focus-visible {
+  outline: 2px solid var(--amarilla);
+  outline-offset: 2px;
+}
+
+.activa,
+.activa:hover {
+  background: var(--grada-alta);
+  color: var(--cal);
+  box-shadow: inset 0 -2px 0 var(--amarilla);
+}
+
+@media (max-width: 480px) {
+  .opcion {
+    padding: 0 12px;
+  }
+}

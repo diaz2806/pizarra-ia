@@ -30,9 +30,17 @@ export function clienteHttp(base: string): ClienteApi {
     return respuesta
   }
 
-  async function pedirSeleccion(seleccion: string, recurso: string): Promise<Response | null> {
+  /** `?torneo=` salvo en la Euro, que es el valor por defecto de la API. */
+  const deTorneo = (torneo?: string) =>
+    torneo && torneo !== 'euro2024' ? `?torneo=${encodeURIComponent(torneo)}` : ''
+
+  async function pedirSeleccion(
+    seleccion: string,
+    recurso: string,
+    torneo?: string,
+  ): Promise<Response | null> {
     const respuesta = await conRed(
-      `${base.replace(/\/$/, '')}/api/selecciones/${encodeURIComponent(seleccion)}/${recurso}`,
+      `${base.replace(/\/$/, '')}/api/selecciones/${encodeURIComponent(seleccion)}/${recurso}${deTorneo(torneo)}`,
     )
     if (respuesta.status === 404) return null
     if (!respuesta.ok) throw new Error(await motivoDelServidor(respuesta))
@@ -65,7 +73,7 @@ export function clienteHttp(base: string): ClienteApi {
   }
 
   return {
-    partidos: () => json(''),
+    partidos: (torneo) => json(deTorneo(torneo)),
     partido: (id) => json(`/${id}`),
     metricas: (id) => json(`/${id}/metricas`),
     redPases: (id, seleccion) => json(`/${id}/red-pases/${encodeURIComponent(seleccion)}`),
@@ -111,12 +119,16 @@ export function clienteHttp(base: string): ClienteApi {
       return respuesta.json()
     },
     // 404 = aún no hay datos de esa selección: la pantalla lo enseña como vacío.
-    informeSeleccion: async (seleccion) =>
-      (await pedirSeleccion(seleccion, 'informe'))?.text() ?? '',
-    prepararRival: async (seleccion) => (await pedirSeleccion(seleccion, 'rival'))?.text() ?? '',
-    estilo: async (seleccion) => (await pedirSeleccion(seleccion, 'estilo'))?.json() ?? null,
-    rankingTorneo: async () => (await pedir('/api/torneo/ranking', undefined, true)).json(),
-    goleadoresTorneo: async () => (await pedir('/api/torneo/goleadores', undefined, true)).json(),
+    informeSeleccion: async (seleccion, torneo) =>
+      (await pedirSeleccion(seleccion, 'informe', torneo))?.text() ?? '',
+    prepararRival: async (seleccion, torneo) =>
+      (await pedirSeleccion(seleccion, 'rival', torneo))?.text() ?? '',
+    estilo: async (seleccion, torneo) =>
+      (await pedirSeleccion(seleccion, 'estilo', torneo))?.json() ?? null,
+    rankingTorneo: async (torneo) =>
+      (await pedir(`/api/torneo/ranking${deTorneo(torneo)}`, undefined, true)).json(),
+    goleadoresTorneo: async (torneo) =>
+      (await pedir(`/api/torneo/goleadores${deTorneo(torneo)}`, undefined, true)).json(),
 
     async subirPartido({ formato, eventos, alineaciones, partido, jugadores, local, visitante, fecha, competicion }) {
       const formulario = new FormData()

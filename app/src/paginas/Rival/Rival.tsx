@@ -6,7 +6,7 @@ import { api, type EstiloJuego } from '../../api'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
 import Volver from '../../componentes/Volver/Volver'
-import { nombreSeleccion, SELECCIONES } from '../../estilos/selecciones'
+import { datosSeleccion, nombreSeleccion, SELECCIONES } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import informe from '../Informe/Informe.module.css'
 import { useTituloPagina } from '../../useTituloPagina'
@@ -31,7 +31,11 @@ const FILAS: { nombre: string; valor: (e: EstiloJuego) => string }[] = [
 /** Estilo de las dos selecciones, una al lado de la otra. Si falta una, se dice cuál. */
 function Comparativa({ propia, rival }: { propia: string; rival: string }) {
   const { datos, error, reintentar } = useConsulta(
-    () => Promise.all([api.estilo(propia), api.estilo(rival)]),
+    () =>
+      Promise.all([
+        api.estilo(propia, datosSeleccion(propia)?.torneo),
+        api.estilo(rival, datosSeleccion(rival)?.torneo),
+      ]),
     `estilo:${propia}:${rival}`,
   )
 
@@ -87,7 +91,7 @@ function Comparativa({ propia, rival }: { propia: string; rival: string }) {
 /** La ficha del rival: lo que genera el Analista, con la cita de StatsBomb al final. */
 function Ficha({ rival }: { rival: string }) {
   const { datos: markdown, error, reintentar } = useConsulta(
-    () => api.prepararRival(rival),
+    () => api.prepararRival(rival, datosSeleccion(rival)?.torneo),
     `rival:${rival}`,
   )
 

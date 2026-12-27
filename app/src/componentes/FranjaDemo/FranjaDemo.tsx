@@ -4,7 +4,7 @@ import estilos from './FranjaDemo.module.css'
 export default function FranjaDemo() {
   return (
     <p className={`${estilos.franja} no-imprimir`} role="note">
-      Demo con datos precalculados de la Euro 2024
+      Demo con datos precalculados de la Euro 2024 y la Copa América 2024
     </p>
   )
 }

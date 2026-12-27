@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 
-import { datosSeleccion, nombreSeleccion, SELECCIONES } from '../../estilos/selecciones'
+import { datosSeleccion, nombreSeleccion, seleccionesDe } from '../../estilos/selecciones'
+import { enDatos } from '../../torneos'
+import { useTorneo } from '../../useTorneo'
 import estilos from './Seleccion.module.css'
 
 /** Aparte de Seleccion.tsx para que Inicio no arrastre el informe (react-markdown) a su bundle. */
@@ -14,9 +16,10 @@ export function Punto({ seleccion }: { seleccion: string }) {
   )
 }
 
-/** Las 24 selecciones, por orden alfabético en español: la puerta de entrada a estas pantallas. */
+/** Las selecciones del torneo elegido (24 de la Euro, 16 de la Copa América), por orden alfabético en español: la puerta de entrada a estas pantallas. */
 export default function ListaSelecciones() {
-  const nombres = Object.keys(SELECCIONES).sort((a, b) =>
+  const { torneo, enlace } = useTorneo()
+  const nombres = seleccionesDe(torneo.origen).sort((a, b) =>
     nombreSeleccion(a).localeCompare(nombreSeleccion(b), 'es'),
   )
   return (
@@ -24,17 +27,17 @@ export default function ListaSelecciones() {
       <h2>Selecciones</h2>
       <p className="sub">Informe, estilo de juego y ficha para preparar al rival.</p>
       <p className={estilos.accesos}>
-        <Link to="/torneo" className={estilos.enlace}>
-          La Euro en datos
+        <Link to={enlace('/torneo')} className={estilos.enlace}>
+          {enDatos(torneo)}
         </Link>
-        <Link to="/rival" className={estilos.enlace}>
+        <Link to={enlace('/rival')} className={estilos.enlace}>
           Preparar rival
         </Link>
       </p>
       <ul>
         {nombres.map((nombre) => (
           <li key={nombre}>
-            <Link to={`/seleccion/${encodeURIComponent(nombre)}`} className={estilos.enlace}>
+            <Link to={enlace(`/seleccion/${encodeURIComponent(nombre)}`)} className={estilos.enlace}>
               <Punto seleccion={nombre} />
               {nombreSeleccion(nombre)}
             </Link>

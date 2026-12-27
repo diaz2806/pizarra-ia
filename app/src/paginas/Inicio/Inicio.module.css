@@ -11,8 +11,18 @@
   --hueco-cuadro: var(--separacion);
 
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* `--rondas`: las del torneo (4 en la Euro, 3 en la Copa América). */
+  grid-template-columns: repeat(var(--rondas, 4), minmax(0, 1fr));
   gap: var(--hueco-cuadro);
+}
+
+/* El partido por el tercer puesto, bajo la final y fuera del camino de la campeona. */
+.tercerPuesto {
+  margin-top: var(--separacion);
+}
+
+.ronda .aparte {
+  flex: none;
 }
 
 .ronda {
@@ -152,7 +162,7 @@
 
 .grupos {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columnas-grupos, 3), minmax(0, 1fr));
   gap: var(--separacion);
   margin-top: var(--separacion);
 }

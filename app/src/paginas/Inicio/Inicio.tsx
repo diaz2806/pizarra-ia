@@ -1,5 +1,5 @@
 import { Trophy } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, type Partido } from '../../api'
@@ -10,13 +10,13 @@ import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/seleccione
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
 import ListaSelecciones from '../Seleccion/ListaSelecciones'
-import { caminoDe, caminoHasta, campeona, montarCuadro, RONDAS, type Cruce } from './cuadro'
+import { caminoDe, caminoHasta, campeona, montarCuadro, type Cruce } from './cuadro'
 import DatoTorneo from './DatoTorneo'
 import FinalDestacada from './FinalDestacada'
+import SelectorTorneo from '../../componentes/SelectorTorneo/SelectorTorneo'
 import { useTituloPagina } from '../../useTituloPagina'
+import { useTorneo } from '../../useTorneo'
 import estilos from './Inicio.module.css'
-
-const GRUPOS = ['A', 'B', 'C', 'D', 'E', 'F'] as const
 
 const descripcion = ({ local, visitante, goles_local, goles_visitante, fecha }: Partido) =>
   `${nombreSeleccion(local)} ${goles_local}, ${nombreSeleccion(visitante)} ${goles_visitante}, ${fechaCorta(fecha)}`
@@ -48,6 +48,7 @@ function CruceCuadro({
   resaltado: Resaltado
 }) {
   // Empate en una eliminatoria: quien pasa lo hizo en los penaltis.
+  const { enlace } = useTorneo()
   const porPenaltis = partido.goles_local === partido.goles_visitante ? ganadora : undefined
   const lineas = [
     [partido.local, partido.goles_local],
@@ -63,7 +64,7 @@ function CruceCuadro({
 
   return (
     <Link
-      to={`/partido/${partido.id}`}
+      to={enlace(`/partido/${partido.id}`)}
       className={clases}
       onMouseEnter={() => alResaltar(partido.id)}
       onMouseLeave={() => alResaltar(null)}
@@ -97,10 +98,11 @@ function CruceCuadro({
 }
 
 function FilaGrupo({ partido }: { partido: Partido }) {
+  const { enlace } = useTorneo()
   return (
     <li>
       <Link
-        to={`/partido/${partido.id}`}
+        to={enlace(`/partido/${partido.id}`)}
         className={estilos.fila}
       >
         <span className="solo-lectores">{descripcion(partido)}</span>
@@ -125,7 +127,11 @@ function FilaGrupo({ partido }: { partido: Partido }) {
 
 export default function Inicio() {
   useTituloPagina('Inicio')
-  const { datos: consulta, error, reintentar } = useConsulta(() => api.partidos(), 'partidos')
+  const { torneo } = useTorneo()
+  const { datos: consulta, error, reintentar } = useConsulta(
+    () => api.partidos(torneo.origen),
+    `partidos:${torneo.origen}`,
+  )
   // Cruce del cuadro sobre el que está el ratón o el foco.
   const [resaltado, setResaltado] = useState<number | null>(null)
 
@@ -133,6 +139,7 @@ export default function Inicio() {
     return (
       <main>
         <h1 className="solo-lectores">Elige un partido</h1>
+        <SelectorTorneo />
         <Hueco
           estado="error"
           texto={`No se han podido cargar los partidos. ${error}.`}
@@ -144,6 +151,7 @@ export default function Inicio() {
     return (
       <main>
         <h1 className="solo-lectores">Elige un partido</h1>
+        <SelectorTorneo />
         <Hueco forma="tarjetas" texto="Cargando los partidos…" />
       </main>
     )
@@ -153,12 +161,15 @@ export default function Inicio() {
     return (
       <main>
         <h1 className="solo-lectores">Elige un partido</h1>
+        <SelectorTorneo />
         <Hueco estado="vacio" texto="Todavía no hay partidos cargados." />
       </main>
     )
-  const cuadro = montarCuadro(partidos)
+  const rondas = torneo.rondas
+  const cuadro = montarCuadro(partidos, rondas)
   const grupos = partidos.filter((partido) => partido.fase === 'Group Stage')
   const final = partidos.find((partido) => partido.fase === 'Final')
+  const tercerPuesto = partidos.find((partido) => partido.fase === torneo.tercerPuesto)
   const campeon = campeona(cuadro)
   const caminoCampeon = campeon ? caminoDe(cuadro, campeon) : new Set<number>()
   const iluminados = resaltado === null ? new Set<number>() : caminoHasta(cuadro, resaltado)
@@ -169,18 +180,24 @@ export default function Inicio() {
         <div>
           <h1>Elige un partido</h1>
           <p className="sub">
-            {partidos.length === 1 ? 'El partido' : `Los ${partidos.length} partidos`} de la Euro 2024.
+            {partidos.length === 1 ? 'El partido' : `Los ${partidos.length} partidos`} de la {torneo.nombre}.
           </p>
         </div>
         <ChipFuente fuente={consulta.fuente} />
       </div>
 
+      <SelectorTorneo />
+
       <DatoTorneo />
 
       {final && <FinalDestacada partido={final} />}
 
-      <section className={`panel ${estilos.cuadro}`} aria-label="Cuadro de eliminatorias">
-        {RONDAS.map(({ fase, titulo }, i) => (
+      <section
+        className={`panel ${estilos.cuadro}`}
+        aria-label="Cuadro de eliminatorias"
+        style={{ '--rondas': rondas.length } as CSSProperties}
+      >
+        {rondas.map(({ fase, titulo }, i) => (
           <div key={fase} className={estilos.ronda}>
             <h2>{titulo}</h2>
             <ol>
@@ -188,7 +205,7 @@ export default function Inicio() {
                 <li
                   key={cruce.partido.id}
                   className={
-                    caminoCampeon.has(cruce.partido.id) && i < RONDAS.length - 1
+                    caminoCampeon.has(cruce.partido.id) && i < rondas.length - 1
                       ? estilos.conecta
                       : undefined
                   }
@@ -205,12 +222,37 @@ export default function Inicio() {
                 </li>
               ))}
             </ol>
+            {fase === 'Final' && tercerPuesto && (
+              <>
+                <h2 className={estilos.tercerPuesto}>Tercer puesto</h2>
+                <ol className={estilos.aparte}>
+                  <li>
+                    <CruceCuadro
+                      cruce={{
+                        partido: tercerPuesto,
+                        ganadora:
+                          tercerPuesto.goles_local === tercerPuesto.goles_visitante
+                            ? undefined
+                            : tercerPuesto.goles_local > tercerPuesto.goles_visitante
+                              ? tercerPuesto.local
+                              : tercerPuesto.visitante,
+                      }}
+                      resaltado={{ camino: false, iluminado: false, trofeo: false, alResaltar: () => {} }}
+                    />
+                  </li>
+                </ol>
+              </>
+            )}
           </div>
         ))}
       </section>
 
-      <section className={estilos.grupos} aria-label="Fase de grupos">
-        {GRUPOS.map((grupo) => (
+      <section
+        className={estilos.grupos}
+        aria-label="Fase de grupos"
+        style={{ '--columnas-grupos': torneo.grupos.length === 4 ? 2 : 3 } as CSSProperties}
+      >
+        {torneo.grupos.map((grupo) => (
           <div key={grupo} className="panel">
             <h2>Grupo {grupo}</h2>
             <ul>
@@ -225,7 +267,7 @@ export default function Inicio() {
       </section>
 
       <section className={`panel ${estilos.pregunta}`} aria-label="Pregunta al Analista sobre el torneo">
-        <Pregunta />
+        <Pregunta propuestasTorneo={torneo.propuestas} />
       </section>
 
       <Link to="/como-funciona" className={estilos.comoFunciona}>

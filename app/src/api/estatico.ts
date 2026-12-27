@@ -89,6 +89,14 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
   }
 
   const api = (ruta: string) => `api/${ruta}.json`
+  /**
+   * La Euro va en las rutas de siempre; cada torneo más, en `api/torneos/<origen>/...`
+   * (`pizarra/estatico.py`): un fichero no puede llevar `?torneo=`.
+   */
+  const deTorneo = (recurso: 'partidos' | 'ranking' | 'goleadores', torneo?: string) => {
+    if (torneo && torneo !== 'euro2024') return api(`torneos/${torneo}/${recurso}`)
+    return api(recurso === 'partidos' ? recurso : `torneo/${recurso}`)
+  }
   const delPartido = (id: number, recurso = '') => api(`partidos/${id}${recurso}`)
 
   async function texto(ruta: string): Promise<string> {
@@ -112,7 +120,7 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
   }
 
   return {
-    partidos: () => unaVez(api('partidos')),
+    partidos: (torneo) => unaVez(deTorneo('partidos', torneo)),
     partido: (id) => json(delPartido(id)),
     metricas: (id) => json(delPartido(id, '/metricas')),
     redPases: (id, seleccion) =>
@@ -216,8 +224,8 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     async estilo(seleccion) {
       return (await traer(`${deSeleccion(seleccion, 'estilo')}.json`))?.json() ?? null
     },
-    rankingTorneo: () => unaVez(api('torneo/ranking')),
-    goleadoresTorneo: () => unaVez(api('torneo/goleadores')),
+    rankingTorneo: (torneo) => unaVez(deTorneo('ranking', torneo)),
+    goleadoresTorneo: (torneo) => unaVez(deTorneo('goleadores', torneo)),
 
     // Sin servidor no se procesa nada: la página lo explica antes de llegar aquí.
     subirPartido: () => Promise.reject(new Error(AVISO_SIN_SUBIDA)),

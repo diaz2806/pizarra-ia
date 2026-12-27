@@ -1,0 +1,40 @@
+{
+  "nota": "Datos de ejemplo de la Copa América 2024 para la app sin API: la final, el tercer puesto, las dos semifinales y un partido de cada grupo, con sus marcadores. Los ids son de ejemplo (no de StatsBomb) y las medias del ranking, el xG y la lista de goleadores (solo los goles que se citan) son ilustrativos: no salen de Gold. Con la API o la demo estática, todo viene de Gold.",
+  "partidos": {
+    "datos": [
+      { "id": 3943205, "fecha": "2024-06-20", "fase": "Group Stage", "local_id": 4101, "visitante_id": 4102, "goles_local": 2, "goles_visitante": 0, "local": "Argentina", "visitante": "Canada", "origen": "copa_america2024" },
+      { "id": 3943206, "fecha": "2024-06-22", "fase": "Group Stage", "local_id": 4105, "visitante_id": 4106, "goles_local": 1, "goles_visitante": 0, "local": "Mexico", "visitante": "Jamaica", "origen": "copa_america2024" },
+      { "id": 3943207, "fecha": "2024-06-23", "fase": "Group Stage", "local_id": 4107, "visitante_id": 4108, "goles_local": 2, "goles_visitante": 0, "local": "United States", "visitante": "Bolivia", "origen": "copa_america2024" },
+      { "id": 3943208, "fecha": "2024-06-24", "fase": "Group Stage", "local_id": 4109, "visitante_id": 4110, "goles_local": 0, "goles_visitante": 0, "local": "Costa Rica", "visitante": "Brazil", "origen": "copa_america2024" },
+      { "id": 3943201, "fecha": "2024-07-09", "fase": "Semi-finals", "local_id": 4101, "visitante_id": 4102, "goles_local": 2, "goles_visitante": 0, "local": "Argentina", "visitante": "Canada", "origen": "copa_america2024" },
+      { "id": 3943202, "fecha": "2024-07-10", "fase": "Semi-finals", "local_id": 4103, "visitante_id": 4104, "goles_local": 0, "goles_visitante": 1, "local": "Uruguay", "visitante": "Colombia", "origen": "copa_america2024" },
+      { "id": 3943203, "fecha": "2024-07-13", "fase": "3rd Place Final", "local_id": 4102, "visitante_id": 4103, "goles_local": 2, "goles_visitante": 2, "local": "Canada", "visitante": "Uruguay", "origen": "copa_america2024" },
+      { "id": 3943204, "fecha": "2024-07-14", "fase": "Final", "local_id": 4101, "visitante_id": 4104, "goles_local": 1, "goles_visitante": 0, "local": "Argentina", "visitante": "Colombia", "origen": "copa_america2024" }
+    ],
+    "fuente": { "tabla": "gold.partido", "filtros": { "origen": "copa_america2024" } }
+  },
+  "ranking": {
+    "datos": [
+      { "seleccion_id": 4101, "seleccion": "Argentina", "partidos": 3, "goles": 5, "xg_por_partido": 1.62, "tiros_por_partido": 13.5, "ppda": 8.1, "field_tilt": 58.4, "acierto_pase": 85.2 },
+      { "seleccion_id": 4102, "seleccion": "Canada", "partidos": 3, "goles": 2, "xg_por_partido": 0.98, "tiros_por_partido": 8.0, "ppda": 10.8, "field_tilt": 35.5, "acierto_pase": 76.1 },
+      { "seleccion_id": 4103, "seleccion": "Uruguay", "partidos": 2, "goles": 2, "xg_por_partido": 1.1, "tiros_por_partido": 9.5, "ppda": 7.2, "field_tilt": 41.3, "acierto_pase": 79.8 },
+      { "seleccion_id": 4107, "seleccion": "United States", "partidos": 1, "goles": 2, "xg_por_partido": 1.34, "tiros_por_partido": 12.0, "ppda": 9.9, "field_tilt": 52.7, "acierto_pase": 81.4 },
+      { "seleccion_id": 4104, "seleccion": "Colombia", "partidos": 2, "goles": 1, "xg_por_partido": 0.91, "tiros_por_partido": 10.5, "ppda": 9.4, "field_tilt": 47.9, "acierto_pase": 82.6 },
+      { "seleccion_id": 4105, "seleccion": "Mexico", "partidos": 1, "goles": 1, "xg_por_partido": 0.88, "tiros_por_partido": 9.0, "ppda": 8.8, "field_tilt": 55.1, "acierto_pase": 83.0 },
+      { "seleccion_id": 4106, "seleccion": "Jamaica", "partidos": 1, "goles": 0, "xg_por_partido": 0.41, "tiros_por_partido": 5.0, "ppda": 12.3, "field_tilt": 44.9, "acierto_pase": 74.5 },
+      { "seleccion_id": 4108, "seleccion": "Bolivia", "partidos": 1, "goles": 0, "xg_por_partido": 0.37, "tiros_por_partido": 4.0, "ppda": 11.6, "field_tilt": 47.3, "acierto_pase": 72.9 },
+      { "seleccion_id": 4109, "seleccion": "Costa Rica", "partidos": 1, "goles": 0, "xg_por_partido": 0.52, "tiros_por_partido": 6.0, "ppda": 13.1, "field_tilt": 36.8, "acierto_pase": 70.2 },
+      { "seleccion_id": 4110, "seleccion": "Brazil", "partidos": 1, "goles": 0, "xg_por_partido": 1.05, "tiros_por_partido": 15.0, "ppda": 7.9, "field_tilt": 63.2, "acierto_pase": 88.1 }
+    ],
+    "fuente": { "tabla": "gold.evento, gold.partido, gold.metrica_partido", "filtros": { "origen": "copa_america2024" } }
+  },
+  "goleadores": {
+    "datos": [
+      { "jugador_id": 410101, "jugador": "Lautaro Javier Martínez", "apodo": "Lautaro Martínez", "seleccion_id": 4101, "seleccion": "Argentina", "dorsal": 22, "goles": 2, "xg": 0.62, "tiros": 5 },
+      { "jugador_id": 410102, "jugador": "Julián Álvarez", "apodo": null, "seleccion_id": 4101, "seleccion": "Argentina", "dorsal": 9, "goles": 2, "xg": 0.71, "tiros": 4 },
+      { "jugador_id": 410103, "jugador": "Lionel Andrés Messi Cuccittini", "apodo": "Lionel Messi", "seleccion_id": 4101, "seleccion": "Argentina", "dorsal": 10, "goles": 1, "xg": 0.3, "tiros": 4 },
+      { "jugador_id": 410104, "jugador": "Jefferson Andrés Lerma Solís", "apodo": "Jefferson Lerma", "seleccion_id": 4104, "seleccion": "Colombia", "dorsal": 16, "goles": 1, "xg": 0.12, "tiros": 1 }
+    ],
+    "fuente": { "tabla": "gold.evento, gold.jugador, gold.alineacion", "filtros": { "origen": "copa_america2024", "limite": 10 } }
+  }
+}

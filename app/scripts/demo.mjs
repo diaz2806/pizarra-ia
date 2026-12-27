@@ -122,7 +122,7 @@ export async function recorrer(pagina, base, capturar = async () => {}) {
 
   // Inicio: la lista de partidos sale de api/partidos.json, con la franja de demo.
   await pagina.goto(`${base}/`, { waitUntil: 'networkidle' })
-  await pagina.getByText('Demo con datos precalculados de la Euro 2024').waitFor()
+  await pagina.getByText('Demo con datos precalculados de la Euro 2024 y la Copa América 2024').waitFor()
   const enlace = pagina.locator(`a[href="#/partido/${FINAL}"]`).first()
   await enlace.waitFor({ timeout: 10_000 })
   await tomar('inicio')

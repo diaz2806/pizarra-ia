@@ -175,8 +175,15 @@ function BotonCompartir({
  * Chat con el Analista: cada respuesta lleva sus fuentes y el sello VAR del Crítico.
  * Sin `partido`, la pregunta es sobre todo el torneo.
  */
-export default function Pregunta({ partido }: { partido?: Partido }) {
-  const todas = partido ? PROPUESTAS : PROPUESTAS_TORNEO
+export default function Pregunta({
+  partido,
+  propuestasTorneo = PROPUESTAS_TORNEO,
+}: {
+  partido?: Partido
+  /** Preguntas para empezar sobre el torneo (sin partido); las de la Euro por defecto. */
+  propuestasTorneo?: string[]
+}) {
+  const todas = partido ? PROPUESTAS : propuestasTorneo
   // En la demo no hay modelo: solo se proponen las preguntas con respuesta guardada.
   const [conRespuesta, setConRespuesta] = useState<string[]>([])
   const partidoId = partido?.id ?? null

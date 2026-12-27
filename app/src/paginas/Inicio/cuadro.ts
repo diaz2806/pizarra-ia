@@ -1,11 +1,5 @@
 import type { Partido } from '../../api'
-
-export const RONDAS = [
-  { fase: 'Round of 16', titulo: 'Octavos de final' },
-  { fase: 'Quarter-finals', titulo: 'Cuartos de final' },
-  { fase: 'Semi-finals', titulo: 'Semifinales' },
-  { fase: 'Final', titulo: 'Final' },
-] as const
+import type { Ronda } from '../../torneos'
 
 export interface Cruce {
   partido: Partido
@@ -18,10 +12,12 @@ const juega = (partido: Partido, seleccion: string) =>
 
 /**
  * Rondas del cuadro, ordenadas para que cada cruce quede junto al que sale de él.
- * Quien pasa tras empatar (penaltis) se sabe por la ronda siguiente.
+ * Quien pasa tras empatar (penaltis) se sabe por la ronda siguiente. `rondasDelTorneo`
+ * son `Torneo.rondas` (distintas en cada torneo); el partido por el tercer puesto no entra.
+ * Se importa solo el tipo de `torneos`: el test de Node lee este fichero sin resolver `.ts`.
  */
-export function montarCuadro(partidos: Partido[]): Cruce[][] {
-  const rondas = RONDAS.map(({ fase }) => partidos.filter((partido) => partido.fase === fase))
+export function montarCuadro(partidos: Partido[], rondasDelTorneo: readonly Ronda[]): Cruce[][] {
+  const rondas = rondasDelTorneo.map(({ fase }) => partidos.filter((partido) => partido.fase === fase))
 
   for (let i = rondas.length - 2; i >= 0; i--) {
     const anteriores = rondas[i]!
@@ -49,17 +45,17 @@ export function montarCuadro(partidos: Partido[]): Cruce[][] {
 
 /** Selección campeona: la que gana la final (`undefined` si aún no hay final o no se sabe). */
 export function campeona(cuadro: Cruce[][]): string | undefined {
-  return cuadro[RONDAS.length - 1]?.[0]?.ganadora
+  return cuadro[cuadro.length - 1]?.[0]?.ganadora
 }
 
 /**
- * Partidos de una selección en el cuadro, desde los octavos hasta la ronda `hastaRonda`
- * (índice de `RONDAS`; por defecto, la final). Devuelve sus ids.
+ * Partidos de una selección en el cuadro, desde la primera ronda hasta la ronda `hastaRonda`
+ * (índice del cuadro; por defecto, la final). Devuelve sus ids.
  */
 export function caminoDe(
   cuadro: Cruce[][],
   seleccion: string,
-  hastaRonda = RONDAS.length - 1,
+  hastaRonda = cuadro.length - 1,
 ): Set<number> {
   const ids = new Set<number>()
   cuadro.slice(0, hastaRonda + 1).forEach((ronda) =>

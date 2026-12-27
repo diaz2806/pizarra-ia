@@ -8,7 +8,9 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import Volver from '../../componentes/Volver/Volver'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { FASES, fechaCorta } from '../../fechas'
+import { torneoDeOrigen, type Torneo } from '../../torneos'
 import { useConsulta } from '../../useConsulta'
+import { rutaConTorneo, useTorneo } from '../../useTorneo'
 import informe from '../Informe/Informe.module.css'
 import { Punto } from './ListaSelecciones'
 import Radar from './Radar'
@@ -33,8 +35,11 @@ const TEXTOS: Record<Vista, { carga: string; vacio: string; recurso: string }> =
 
 const mayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
-function Estilo({ seleccion }: { seleccion: string }) {
-  const { datos, error, reintentar } = useConsulta(() => api.estilo(seleccion), seleccion)
+function Estilo({ seleccion, torneo }: { seleccion: string; torneo: Torneo }) {
+  const { datos, error, reintentar } = useConsulta(
+    () => api.estilo(seleccion, torneo.origen),
+    `${torneo.origen}:${seleccion}`,
+  )
 
   if (error)
     return (
@@ -67,7 +72,10 @@ function Estilo({ seleccion }: { seleccion: string }) {
           <ul>
             {estilo.similares.map((nombre) => (
               <li key={nombre}>
-                <Link to={`/seleccion/${encodeURIComponent(nombre)}`} className={estilos.enlace}>
+                <Link
+                  to={rutaConTorneo(`/seleccion/${encodeURIComponent(nombre)}`, torneo)}
+                  className={estilos.enlace}
+                >
                   <Punto seleccion={nombre} />
                   {nombreSeleccion(nombre)}
                 </Link>
@@ -86,22 +94,27 @@ const FASE_CORTA: Record<string, string> = {
   'Round of 16': 'Octavos',
   'Quarter-finals': 'Cuartos',
   'Semi-finals': 'Semifinal',
+  '3rd Place Final': 'Tercer puesto',
   Final: 'Final',
 }
 
-/** Sus partidos en la Euro, por fecha: del grupo a las eliminatorias. */
-function CaminoEuro({ seleccion }: { seleccion: string }) {
-  const { datos, error, reintentar } = useConsulta(() => api.partidos(), 'partidos')
+/** Sus partidos en el torneo, por fecha: del grupo a las eliminatorias. */
+function CaminoTorneo({ seleccion, torneo }: { seleccion: string; torneo: Torneo }) {
+  const { datos, error, reintentar } = useConsulta(
+    () => api.partidos(torneo.origen),
+    `partidos:${torneo.origen}`,
+  )
 
   if (error)
     return (
       <Hueco
         estado="error"
-        texto={`No se ha podido cargar su camino en la Euro. ${error}.`}
+        texto={`No se ha podido cargar su camino ${torneo.enElTorneo}. ${error}.`}
         alReintentar={reintentar}
       />
     )
-  if (datos === undefined) return <Hueco forma="tarjetas" texto="Cargando su camino en la Euro…" />
+  if (datos === undefined)
+    return <Hueco forma="tarjetas" texto={`Cargando su camino ${torneo.enElTorneo}…`} />
   const suyos = datos.datos
     .filter((p) => p.local === seleccion || p.visitante === seleccion)
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id)
@@ -109,7 +122,7 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
     return <Hueco estado="vacio" texto="Esta selección no tiene partidos cargados." />
 
   // Quien pasó una eliminatoria empatada (penaltis) se sabe por la ronda siguiente.
-  const pasa = new Map(montarCuadro(datos.datos).flat().map((c) => [c.partido.id, c.ganadora]))
+  const pasa = new Map(montarCuadro(datos.datos, torneo.rondas).flat().map((c) => [c.partido.id, c.ganadora]))
 
   return (
     <ol className={estilos.camino}>
@@ -133,7 +146,7 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
         return (
           <li key={p.id}>
             <Link
-              to={`/partido/${p.id}`}
+              to={rutaConTorneo(`/partido/${p.id}`, torneo)}
               className={estilos.hito}
               title={ganadora ? resultado : undefined}
             >
@@ -155,11 +168,14 @@ function CaminoEuro({ seleccion }: { seleccion: string }) {
   )
 }
 
-function Texto({ seleccion, vista }: { seleccion: string; vista: Vista }) {
+function Texto({ seleccion, vista, torneo }: { seleccion: string; vista: Vista; torneo: Torneo }) {
   const textos = TEXTOS[vista]
   const { datos: markdown, error, reintentar } = useConsulta(
-    () => (vista === 'informe' ? api.informeSeleccion(seleccion) : api.prepararRival(seleccion)),
-    `${vista}:${seleccion}`,
+    () =>
+      vista === 'informe'
+        ? api.informeSeleccion(seleccion, torneo.origen)
+        : api.prepararRival(seleccion, torneo.origen),
+    `${vista}:${torneo.origen}:${seleccion}`,
   )
 
   if (error)
@@ -208,10 +224,15 @@ function Texto({ seleccion, vista }: { seleccion: string; vista: Vista }) {
 export default function Seleccion({ vista }: { vista: Vista }) {
   const seleccion = useParams().nombre ?? ''
   useTituloPagina(`${vista === 'rival' ? 'Preparar rival' : 'Selección'} · ${nombreSeleccion(seleccion)}`)
+  // El torneo de la selección (si se conoce) manda sobre `?torneo=`: Argentina es de la Copa América.
+  const elegido = useTorneo().torneo
+  const propio = datosSeleccion(seleccion)?.torneo
+  const torneo = propio ? torneoDeOrigen(propio) : elegido
+  const enlace = (ruta: string) => rutaConTorneo(ruta, torneo)
 
   return (
     <main className={estilos.pagina}>
-      <Volver a="/">Volver al inicio</Volver>
+      <Volver a={enlace('/')}>Volver al inicio</Volver>
       <h1 className={estilos.titulo}>
         {/* La bandera da la identidad de un vistazo, como en el marcador y el cuadro. */}
         <span className={estilos.banderaTitulo}>
@@ -220,23 +241,23 @@ export default function Seleccion({ vista }: { vista: Vista }) {
         {nombreSeleccion(seleccion)}
       </h1>
       <nav className={estilos.vistas} aria-label="Vistas de la selección">
-        <NavLink to={`/seleccion/${encodeURIComponent(seleccion)}`} end>
+        <NavLink to={enlace(`/seleccion/${encodeURIComponent(seleccion)}`)} end>
           Informe
         </NavLink>
-        <NavLink to={`/seleccion/${encodeURIComponent(seleccion)}/rival`}>Preparar rival</NavLink>
+        <NavLink to={enlace(`/seleccion/${encodeURIComponent(seleccion)}/rival`)}>Preparar rival</NavLink>
       </nav>
 
       <section className={`panel ${estilos.estilo}`} aria-labelledby="estilo-titulo">
         <h2 id="estilo-titulo">Estilo de juego</h2>
-        <Estilo seleccion={seleccion} />
+        <Estilo seleccion={seleccion} torneo={torneo} />
       </section>
 
       <section className={`panel ${estilos.estilo}`} aria-labelledby="camino-titulo">
-        <h2 id="camino-titulo">Camino en la Euro</h2>
-        <CaminoEuro seleccion={seleccion} />
+        <h2 id="camino-titulo">Camino {torneo.enElTorneo}</h2>
+        <CaminoTorneo seleccion={seleccion} torneo={torneo} />
       </section>
 
-      <Texto seleccion={seleccion} vista={vista} />
+      <Texto seleccion={seleccion} vista={vista} torneo={torneo} />
     </main>
   )
 }

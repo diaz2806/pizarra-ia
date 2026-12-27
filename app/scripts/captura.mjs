@@ -24,6 +24,9 @@ const RUTAS = {
   rival: '/seleccion/Spain/rival',
   preparar: '/rival?propia=Spain&rival=England',
   torneo: '/torneo',
+  // T3003 (ADR 0016): el selector de torneo en Inicio y en Torneo, con la Copa América.
+  'inicio-copa-america': '/?torneo=copa_america2024',
+  'torneo-copa-america': '/torneo?torneo=copa_america2024',
   // T1302: capturas `mi-partido-*` (vacío y, con `miPartido`, el resto de estados).
   'mi-partido': '/mi-partido',
   // T1303: un partido subido con equipos que no están en `estilos/selecciones` (dos clubes
@@ -1515,6 +1518,35 @@ try {
         fallos.push(`${nombre} ${pantalla}: ${problema}`)
       }
       if (nombre === 'inicio') await datoTorneo(pagina, pantalla, fallos, destino)
+      if (nombre === 'inicio-copa-america' || nombre === 'torneo-copa-america') {
+        const donde = `${nombre} ${pantalla}`
+        const copa = pagina.getByRole('button', { name: 'Copa América 2024', exact: true })
+        if ((await copa.getAttribute('aria-pressed')) !== 'true') fallos.push(`${donde}: el selector no marca la Copa América`)
+        if ((await pagina.title()) !== 'TacticFox' && !(await pagina.title()).endsWith('· TacticFox')) {
+          fallos.push(`${donde}: el título de la pestaña no es TacticFox`)
+        }
+        // Todo texto que dice «Euro» sale del torneo: fuera del propio selector no debe quedar ninguno.
+        const resto = await pagina.evaluate(() => {
+          const copia = document.body.cloneNode(true)
+          copia.querySelectorAll('[data-selector-torneo]').forEach((nodo) => nodo.remove())
+          return copia.textContent ?? ''
+        })
+        if (/Euro/.test(resto)) fallos.push(`${donde}: queda un texto de la Euro`)
+      }
+      if (nombre === 'inicio-copa-america') {
+        const donde = `${nombre} ${pantalla}`
+        for (const titulo of ['Cuartos de final', 'Semifinales', 'Tercer puesto', 'Final']) {
+          if ((await pagina.getByRole('heading', { name: titulo, exact: true }).count()) < 1) fallos.push(`${donde}: falta «${titulo}» en el cuadro`)
+        }
+        if ((await pagina.getByRole('heading', { name: 'Octavos de final' }).count()) !== 0) fallos.push(`${donde}: la Copa América no tiene octavos`)
+        for (const grupo of ['A', 'B', 'C', 'D']) {
+          if ((await pagina.getByRole('heading', { name: `Grupo ${grupo}`, exact: true }).count()) !== 1) fallos.push(`${donde}: falta el grupo ${grupo}`)
+        }
+        if ((await pagina.getByRole('heading', { name: 'Grupo E', exact: true }).count()) !== 0) fallos.push(`${donde}: sobra el grupo E`)
+        // El torneo se mantiene al navegar: los enlaces a partidos y a la tabla llevan `?torneo=`.
+        const enlace = await pagina.locator('a[href*="/partido/3943204"]').first().getAttribute('href')
+        if (!enlace?.includes('torneo=copa_america2024')) fallos.push(`${donde}: el enlace a la final pierde el torneo («${enlace}»)`)
+      }
       if (nombre === 'jugador') {
         await paginaJugador(pagina, async (momento) => {
           await pagina.waitForTimeout(200)

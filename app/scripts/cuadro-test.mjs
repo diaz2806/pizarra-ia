@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { montarCuadro, campeona, caminoDe, caminoHasta, goleadores } from '../src/paginas/Inicio/cuadro.ts'
+import { COPA_AMERICA_2024, EURO_2024, enDatos, torneoDeOrigen } from '../src/torneos.ts'
 
 let id = 0
 const p = (fase, local, visitante, gl, gv) => ({
@@ -25,11 +26,42 @@ const partidos = [
   p('Quarter-finals', 'E', 'G', 3, 0), // 6
   p('Quarter-finals', 'F', 'H', 1, 0), // 7
 ]
-const cuadro = montarCuadro(partidos)
+const cuadro = montarCuadro(partidos, EURO_2024.rondas)
 
 test('la campeona es la ganadora de la final', () => {
   assert.equal(campeona(cuadro), 'A')
-  assert.equal(campeona(montarCuadro([])), undefined)
+  assert.equal(campeona(montarCuadro([], EURO_2024.rondas)), undefined)
+})
+
+test('la Copa América tiene cuartos, semifinales y final, y el tercer puesto va aparte (ADR 0016)', () => {
+  const copa = montarCuadro(
+    [
+      p('Quarter-finals', 'A', 'B', 1, 0),
+      p('Quarter-finals', 'C', 'D', 0, 1),
+      p('Semi-finals', 'A', 'D', 2, 0),
+      p('3rd Place Final', 'B', 'C', 2, 2),
+      p('Final', 'A', 'E', 1, 0),
+    ],
+    COPA_AMERICA_2024.rondas,
+  )
+  assert.equal(copa.length, 3)
+  assert.deepEqual(
+    copa.map((ronda) => ronda.length),
+    [2, 1, 1],
+  )
+  // El partido por el tercer puesto no entra en el cuadro ni en el camino de la campeona.
+  assert.equal(copa.flat().some(({ partido }) => partido.fase === '3rd Place Final'), false)
+  assert.equal(campeona(copa), 'A')
+  assert.equal(COPA_AMERICA_2024.tercerPuesto, '3rd Place Final')
+  assert.deepEqual(COPA_AMERICA_2024.grupos, ['A', 'B', 'C', 'D'])
+})
+
+test('el torneo sale de su origen y, sin origen o con uno desconocido, es la Euro', () => {
+  assert.equal(torneoDeOrigen('copa_america2024'), COPA_AMERICA_2024)
+  assert.equal(torneoDeOrigen(null), EURO_2024)
+  assert.equal(torneoDeOrigen('mundial1966'), EURO_2024)
+  assert.equal(enDatos(EURO_2024), 'La Euro en datos')
+  assert.equal(enDatos(COPA_AMERICA_2024), 'La Copa América en datos')
 })
 
 test('el camino de una selección llega hasta la ronda pedida', () => {

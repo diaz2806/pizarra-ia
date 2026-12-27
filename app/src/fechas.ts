@@ -11,5 +11,6 @@ export const FASES: Record<string, string> = {
   'Round of 16': 'Octavos de final',
   'Quarter-finals': 'Cuartos de final',
   'Semi-finals': 'Semifinales',
+  '3rd Place Final': 'Tercer puesto',
   Final: 'Final',
 }

@@ -8,6 +8,7 @@ import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import { nombreVisible } from '../../estilos/nombres'
 import { nombreSeleccion } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
+import { useTorneo } from '../../useTorneo'
 import estilos from './DatoTorneo.module.css'
 
 /** Lo que tarda cada dato en dejar paso al siguiente. */
@@ -116,8 +117,12 @@ const sinMovimiento = () =>
  * con `prefers-reduced-motion`, no rota sola: se cambia de dato con los puntos.
  */
 export default function DatoTorneo() {
-  const ranking = useConsulta(() => api.rankingTorneo(), 'torneo-ranking')
-  const goleadores = useConsulta(() => api.goleadoresTorneo(), 'torneo-goleadores')
+  const { torneo, enlace } = useTorneo()
+  const ranking = useConsulta(() => api.rankingTorneo(torneo.origen), `torneo-ranking:${torneo.origen}`)
+  const goleadores = useConsulta(
+    () => api.goleadoresTorneo(torneo.origen),
+    `torneo-goleadores:${torneo.origen}`,
+  )
   const [quieto] = useState(sinMovimiento)
   const [pausado, setPausado] = useState(false)
   // Con el ratón encima o el foco dentro no rota: si no, el dato cambiaba bajo el puntero
@@ -159,7 +164,7 @@ export default function DatoTorneo() {
       }}
     >
       <div className={estilos.cuerpo} aria-live={rota ? 'off' : 'polite'}>
-        <Link to={dato.enlace} className={estilos.dato}>
+        <Link to={enlace(dato.enlace)} className={estilos.dato}>
           <span key={dato.id} className={`${estilos.contenido} ${estilos.entra}`}>
           <span className={estilos.etiqueta}>{dato.etiqueta}</span>
           <span className={estilos.titular}>
