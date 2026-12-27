@@ -143,3 +143,141 @@ def test_una_respuesta_sin_alineaciones_no_deja_nada_en_gold(engine, tmp_path, c
         directo.grabar_lectura(engine, tmp_path, respuesta, INICIO)
     assert contar(engine, modelo.partido) == 0
     assert contar(engine, modelo.partido_directo) == 0
+
+
+# --- El bucle con presupuesto (T2804): sin red ni esperas ---
+
+
+class Reloj:
+    """`ahora` y `dormir` falsos: dormir adelanta el reloj y apunta cuánto."""
+
+    def __init__(self, inicio=INICIO):
+        self.momento = inicio
+        self.esperas = []
+
+    def ahora(self):
+        return self.momento
+
+    def dormir(self, segundos):
+        self.esperas.append(segundos)
+        self.momento += timedelta(seconds=segundos)
+
+
+class Falsa:
+    """Un `pedir` falso: devuelve en orden respuestas, o lanza las excepciones que se le den."""
+
+    def __init__(self, *pasos, quedan="50"):
+        self.pasos = list(pasos)
+        self.quedan = quedan
+        self.llamadas = []
+
+    def __call__(self, ruta, parametros):
+        self.llamadas.append((ruta, parametros))
+        paso = self.pasos.pop(0)
+        if isinstance(paso, Exception):
+            raise paso
+        return {"response": [paso] if paso is not None else []}, self.quedan
+
+
+def correr(engine, base, pedir, reloj, **extra):
+    return directo.bucle(
+        engine, base, FIXTURE, pedir=pedir, dormir=reloj.dormir, ahora=reloj.ahora,
+        avisar=lambda *_: None, **extra,
+    )
+
+
+def test_el_bucle_para_en_ft(engine, tmp_path, completa):
+    reloj = Reloj()
+    pedir = Falsa(lectura(completa, 20, "1H"), lectura(completa, 45, "HT"),
+                  lectura(completa, 60, "2H"), lectura(completa, 90, "FT"))
+    resumen = correr(engine, tmp_path, pedir, reloj)
+    assert resumen.motivo == "final"
+    assert (resumen.peticiones, resumen.lecturas, resumen.estado) == (4, 4, "FT")
+    assert pedir.pasos == []
+    # 80 s en juego, 300 s en el descanso, y no duerme tras el final.
+    assert reloj.esperas == [80, 300, 80]
+    assert contar(engine, modelo.partido_directo) == 1
+    cupo = json.loads((tmp_path / "directo" / "cupo-2026-12-26.json").read_text(encoding="utf-8"))
+    assert cupo == {"peticiones": 4}
+
+
+def test_cada_tiene_un_minimo_de_60_segundos(engine, tmp_path, completa):
+    reloj = Reloj()
+    pedir = Falsa(lectura(completa, 20, "1H"), lectura(completa, 90, "FT"))
+    correr(engine, tmp_path, pedir, reloj, cada=10)
+    assert reloj.esperas == [60]
+
+
+def test_el_bucle_respeta_el_cupo(engine, tmp_path, completa):
+    reloj = Reloj()
+    pedir = Falsa(*[lectura(completa, 20, "1H")] * 5)
+    resumen = correr(engine, tmp_path, pedir, reloj, max_dia=3)
+    assert resumen.motivo == "cupo"
+    assert len(pedir.llamadas) == 3
+    # El contador está en disco: otra ejecución el mismo día no pide nada más.
+    otra = Falsa(lectura(completa, 20, "1H"))
+    assert correr(engine, tmp_path, otra, reloj, max_dia=3).motivo == "cupo"
+    assert otra.llamadas == []
+    # Al día siguiente (UTC) el contador empieza de cero.
+    reloj.momento += timedelta(days=1)
+    assert correr(engine, tmp_path, Falsa(lectura(completa, 90, "FT")), reloj, max_dia=3).motivo == "final"
+
+
+def test_el_bucle_para_si_la_api_dice_que_no_quedan(engine, tmp_path, completa):
+    pedir = Falsa(lectura(completa, 20, "1H"), lectura(completa, 90, "FT"), quedan="0")
+    resumen = correr(engine, tmp_path, pedir, Reloj())
+    assert resumen.motivo == "cupo"
+    assert len(pedir.llamadas) == 1
+
+
+def test_el_bucle_sobrevive_a_un_error_de_red(engine, tmp_path, completa):
+    reloj = Reloj()
+    pedir = Falsa(directo.ErrorRed("HTTP 503"), directo.ErrorRed("timeout"), lectura(completa, 90, "FT"))
+    resumen = correr(engine, tmp_path, pedir, reloj)
+    assert (resumen.motivo, resumen.fallos, resumen.lecturas) == ("final", 2, 1)
+    assert reloj.esperas == [directo.ESPERA_TRAS_FALLO] * 2
+
+
+def test_antes_del_partido_espera_sin_gastar_peticiones(engine, tmp_path, completa):
+    reloj = Reloj(INICIO - timedelta(hours=2))
+    previa = lectura(completa, 0, "NS")
+    previa["fixture"]["date"] = "2026-12-26T12:30:00+00:00"
+    pedir = Falsa(previa, lectura(completa, 90, "FT"))
+    resumen = correr(engine, tmp_path, pedir, reloj)
+    assert resumen.motivo == "final"
+    assert reloj.esperas == [7200]  # hasta la hora de inicio, de una vez
+    assert len(pedir.llamadas) == 2
+    assert resumen.lecturas == 1  # la lectura previa (NS) no se graba
+
+
+def test_un_partido_que_no_existe_para_el_bucle(engine, tmp_path):
+    resumen = correr(engine, tmp_path, Falsa(None), Reloj())
+    assert resumen.motivo == "no_existe"
+
+
+def partido_en_juego(id_, local, visitante):
+    return {"fixture": {"id": id_}, "teams": {"home": {"name": local}, "away": {"name": visitante}}}
+
+
+def test_buscar_elige_el_unico_partido(tmp_path):
+    cupo = directo.Cupo(tmp_path, Reloj().ahora)
+
+    def respuesta(ruta, parametros):
+        assert (ruta, parametros) == ("fixtures", {"live": "all"})
+        return {"response": [partido_en_juego(1, "Atlético Madrid", "Sevilla"),
+                             partido_en_juego(2, "Roma", "Lazio")]}, "90"
+    assert directo.buscar_partido("atletico", respuesta, cupo) == 1
+    assert cupo.usadas() == 1
+
+
+def test_buscar_con_varios_o_ninguno_lo_dice(tmp_path):
+    cupo = directo.Cupo(tmp_path, Reloj().ahora)
+
+    def respuesta(ruta, parametros):
+        return {"response": [partido_en_juego(1, "Real Madrid", "Getafe"),
+                             partido_en_juego(2, "Real Sociedad", "Betis")]}, "90"
+
+    with pytest.raises(directo.ErrorBusqueda, match="varios"):
+        directo.buscar_partido("real", respuesta, cupo)
+    with pytest.raises(directo.ErrorBusqueda, match="Ningún"):
+        directo.buscar_partido("juventus", respuesta, cupo)
