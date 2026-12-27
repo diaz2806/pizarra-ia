@@ -105,6 +105,26 @@ export function clienteHttp(base: string): ClienteApi {
       flujo.onerror = () => terminar(false)
       return () => flujo.close()
     },
+    directo: async () => (await pedir('/api/directo', undefined, true)).json(),
+    flujoDirecto(id, { alEstado, alEstadisticas, alAlerta, alExplicacion, alCerrar }) {
+      const flujo = new EventSource(`${raiz}/api/directo/${id}/flujo`)
+      const leer = <T>(nombre: string, alegar: (dato: T) => void) =>
+        flujo.addEventListener(nombre, (mensaje) =>
+          alegar(JSON.parse((mensaje as MessageEvent<string>).data) as T),
+        )
+      leer('estado', alEstado)
+      leer('estadisticas', alEstadisticas)
+      leer('alerta', alAlerta)
+      leer('explicacion', alExplicacion)
+      // Al cerrarse el flujo, EventSource reconectaría: se cierra a mano.
+      const terminar = (completo: boolean) => {
+        flujo.close()
+        alCerrar(completo)
+      }
+      flujo.addEventListener('fin', () => terminar(true))
+      flujo.onerror = () => terminar(false)
+      return () => flujo.close()
+    },
     explicar: (id, alerta) => json(`/${id}/explicar`, alerta),
     preguntar: (id, pregunta, alProgreso) =>
       preguntarEnFlujo(pedir(`/${id}/pregunta/flujo`, { texto: pregunta }), alProgreso),

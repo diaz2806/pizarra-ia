@@ -58,7 +58,17 @@
   font-size: 14px;
 }
 
+/* Punto rojo de «En directo»: hay un partido jugándose. La forma (punto) y el texto para
+   lectores acompañan al color. */
+.enJuego {
+  width: 8px;
+  height: 8px;
+  background: var(--roja);
+  border-radius: 50%;
+}
+
 .cambiar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;

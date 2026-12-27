@@ -191,6 +191,13 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
       }
     },
 
+    // Los datos de API-Football no se publican en la demo (ADR 0015): no hay directos.
+    directo: async () => ({ datos: [], fuente: { tabla: 'gold.partido_directo', filtros: {} } }),
+    flujoDirecto(_id, { alCerrar }) {
+      const espera = window.setTimeout(() => alCerrar(false), 0)
+      return () => window.clearTimeout(espera)
+    },
+
     async explicar(id, alerta) {
       // No hay modelo: solo las explicaciones verificadas que acompañan al replay.
       const todos = await unaVez<MensajeReplay[]>(delPartido(id, '/replay'))

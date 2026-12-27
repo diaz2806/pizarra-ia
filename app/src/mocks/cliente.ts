@@ -13,6 +13,7 @@ import type {
   JugadorEnPartido,
   Metricas,
   Partido,
+  PartidoDirecto,
   PresionAlRecibir,
   RedPases,
   PasoAnalista,
@@ -67,7 +68,8 @@ type MensajeReplay =
 
 function soloLaFinal(id: number) {
   // El partido subido de ejemplo es la final con otro id.
-  if (id !== FINAL && id !== ID_SUBIDO) throw new NoEncontrado('Los datos de ejemplo solo incluyen la final')
+  // El directo de ejemplo responde al chat con los guiones de la final.
+  if (id !== FINAL && id !== ID_SUBIDO && id !== ID_DIRECTO) throw new NoEncontrado('Los datos de ejemplo solo incluyen la final')
 }
 
 async function respuestas(id: number) {
@@ -280,6 +282,74 @@ function presionDeEjemplo(todos: JugadoresDeEjemplo): Consulta<PresionAlRecibir>
     datos: { partido: { ...media(jugadores), recepciones }, selecciones, jugadores },
     fuente: fuente360('gold.presion_recibir_jugador'),
   }
+}
+
+/**
+ * Un directo de ejemplo (ADR 0015): un partido de clubes inventados a mitad, y otro ya grabado
+ * (el partido de clubes de `subido-clubes.json`, que se abre con el replay de siempre).
+ */
+const DIRECTO_LOCAL = 'Deportivo Aurora'
+const DIRECTO_VISITANTE = 'Racing Marea'
+const DIRECTO_MINUTO = 63
+const ID_DIRECTO = 2_100_000_001
+const DIRECTOS: PartidoDirecto[] = [
+  {
+    id: ID_DIRECTO,
+    fecha: '2026-12-27',
+    fase: 'Liga',
+    local_id: 1_600_000_772,
+    visitante_id: 1_600_000_768,
+    goles_local: 1,
+    goles_visitante: 0,
+    local: DIRECTO_LOCAL,
+    visitante: DIRECTO_VISITANTE,
+    origen: 'directo',
+    fixture_id: 1_000_001,
+    estado: '2H',
+    minuto: DIRECTO_MINUTO,
+    actualizado: '2026-12-27T20:33:00',
+  },
+  {
+    id: 2_000_000_002, // el partido de clubes subido de ejemplo (`ID_SUBIDO_CLUBES`)
+    fecha: '2026-12-20',
+    fase: 'Liga',
+    local_id: 1_600_000_768,
+    visitante_id: 1_600_000_772,
+    goles_local: 2,
+    goles_visitante: 1,
+    local: DIRECTO_VISITANTE,
+    visitante: DIRECTO_LOCAL,
+    origen: 'directo',
+    fixture_id: 1_000_000,
+    estado: 'FT',
+    minuto: 90,
+    actualizado: '2026-12-20T21:52:00',
+  },
+]
+const ALERTAS_DIRECTO: Alerta[] = [
+  {
+    minuto: 41,
+    segundo: 0,
+    periodo: 1,
+    tipo: 'gol',
+    seleccion: DIRECTO_LOCAL,
+    descripcion: `Gol de ${DIRECTO_LOCAL}`,
+    datos: { jugador: 'Marcos Vidal' },
+  },
+  {
+    minuto: 58,
+    segundo: 0,
+    periodo: 2,
+    tipo: 'asedio_directo',
+    seleccion: DIRECTO_LOCAL,
+    descripcion: `${DIRECTO_LOCAL} asedia: 3 córners y 2 tiros a puerta en 10 minutos`,
+    datos: { corners_inicio: 3, corners_fin: 6, tiros_a_puerta_inicio: 2, tiros_a_puerta_fin: 4 },
+  },
+]
+const EXPLICACIONES_DIRECTO: Record<string, string> = {
+  gol: 'Deportivo Aurora se adelantó en el 42\'. Es una respuesta de ejemplo, sin conexión con el Analista.',
+  asedio_directo:
+    'Deportivo Aurora pasó de 3 a 6 córners y de 2 a 4 tiros a puerta entre el 49\' y el 59\': empuja a Racing Marea contra su área.',
 }
 
 const clienteBase: ClienteApi = {
@@ -507,6 +577,60 @@ const clienteBase: ClienteApi = {
       parado = true
       window.clearTimeout(espera)
       explicando.forEach((espera) => window.clearTimeout(espera))
+    }
+  },
+
+  async directo() {
+    await marcasDePrueba('directo')
+    return { datos: DIRECTOS, fuente: { tabla: 'gold.partido, gold.partido_directo', filtros: { origen: 'directo' } } }
+  },
+
+  flujoDirecto(id, { alEstado, alEstadisticas, alAlerta, alExplicacion }) {
+    // Un partido a mitad (2H, 63'): lo que ya ha pasado llega de golpe y el reloj sigue.
+    const esperas: number[] = []
+    let minuto = DIRECTO_MINUTO
+    const lectura = () => {
+      alEstado({ estado: '2H', minuto })
+      alEstadisticas({
+        minuto,
+        segundo: 0,
+        periodo: 2,
+        por_seleccion: {
+          [DIRECTO_LOCAL]: { tiros: 9 + (minuto - DIRECTO_MINUTO), tiros_a_puerta: 4, posesion: 56, corners: 6 },
+          [DIRECTO_VISITANTE]: { tiros: 5, tiros_a_puerta: 2, posesion: 44, corners: 2 },
+        },
+      })
+    }
+    esperas.push(
+      window.setTimeout(() => {
+        lectura()
+        for (const alerta of ALERTAS_DIRECTO) alAlerta(alerta)
+      }, 0),
+    )
+    esperas.push(
+      window.setTimeout(() => {
+        for (const alerta of ALERTAS_DIRECTO) {
+          const { minuto: m, segundo, tipo, seleccion } = alerta
+          alExplicacion({
+            alerta: { minuto: m, segundo, tipo, seleccion },
+            respuesta: {
+              texto: EXPLICACIONES_DIRECTO[tipo] ?? '',
+              fuentes: [{ tabla: 'gold.estadistica_directo', filtros: { partido_id: id } }],
+              veredicto: { ok: true, cifras_sin_respaldo: [], cifras_respaldadas: [] },
+              verificada: true,
+              guardada: false,
+            },
+          })
+        }
+      }, ESPERA_EXPLICACION),
+    )
+    const reloj = window.setInterval(() => {
+      minuto += 1
+      lectura()
+    }, 60_000)
+    return () => {
+      esperas.forEach((espera) => window.clearTimeout(espera))
+      window.clearInterval(reloj)
     }
   },
 

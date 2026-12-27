@@ -33,11 +33,25 @@ function clienteMockPerezoso(): ClienteApi {
     }
   }
 
+  // `flujoDirecto` también es síncrono y devuelve cómo cortar el flujo.
+  const flujoDirecto: ClienteApi['flujoDirecto'] = (id, manejadores) => {
+    let detenido = false
+    let parar: (() => void) | undefined
+    void cargar().then((cliente) => {
+      if (!detenido) parar = cliente.flujoDirecto(id, manejadores)
+    })
+    return () => {
+      detenido = true
+      parar?.()
+    }
+  }
+
   // El resto de métodos son asíncronos y se reenvían tal cual. Con un Proxy, un método
   // nuevo de `ClienteApi` no hay que añadirlo aquí a mano (se olvidó con xtZonas).
   return new Proxy({} as ClienteApi, {
     get(_, nombre) {
       if (nombre === 'replay') return replay
+      if (nombre === 'flujoDirecto') return flujoDirecto
       return async (...argumentos: unknown[]) => {
         const cliente = (await cargar()) as unknown as Record<
           PropertyKey,

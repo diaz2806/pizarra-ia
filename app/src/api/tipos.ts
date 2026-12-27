@@ -87,7 +87,7 @@ export interface Partido {
   local: string
   visitante: string
   /** `euro2024`, `copa_america2024` (ADR 0016) o `subido` (ADR 0010). */
-  origen?: 'euro2024' | 'copa_america2024' | 'subido'
+  origen?: 'euro2024' | 'copa_america2024' | 'subido' | 'directo'
   /**
    * Goles de la tanda de penaltis (`GET /api/partidos/{id}`); `null` si no hubo tanda y
    * ausentes en el listado. No suman a `goles_local` ni a `goles_visitante`.
@@ -480,6 +480,42 @@ export interface ManejadoresReplay {
   alCerrar?: (completo: boolean) => void
 }
 
+/** Un partido de `GET /api/directo` (ADR 0015): el partido con su estado y su minuto. */
+export interface PartidoDirecto extends Partido {
+  fixture_id: number
+  /** Estado de API-Football: `1H`, `HT`, `2H`, `ET`, `FT`... */
+  estado: string
+  minuto: number | null
+  /** Última lectura, en ISO 8601. */
+  actualizado: string
+}
+
+/** Las claves de las estadísticas del directo que enseña la página. */
+export type ClaveEstadistica = 'tiros' | 'tiros_a_puerta' | 'posesion' | 'corners'
+
+/** Mensaje `estadisticas` del flujo: totales acumulados de una lectura, por selección. */
+export interface EstadisticasDirecto {
+  minuto: number
+  segundo: number
+  periodo: number
+  por_seleccion: Record<string, Partial<Record<ClaveEstadistica | string, number>>>
+}
+
+/** Mensaje `estado` del flujo: en cada lectura. */
+export interface EstadoDirecto {
+  estado: string
+  minuto: number | null
+}
+
+export interface ManejadoresDirecto {
+  alEstado: (estado: EstadoDirecto) => void
+  alEstadisticas: (estadisticas: EstadisticasDirecto) => void
+  alAlerta: (alerta: Alerta) => void
+  alExplicacion: (explicacion: ExplicacionReplay) => void
+  /** El flujo se ha cerrado: `completo` si llegó al fin (estado final), `false` si se cortó. */
+  alCerrar: (completo: boolean) => void
+}
+
 /**
  * El informe del partido por secciones (`GET /api/partidos/{id}/informe/datos`), cada una con
  * su fuente. Todo viene de Gold: el front no calcula nada.
@@ -515,6 +551,10 @@ export interface ClienteApi {
   presionAlRecibir(id: number): Promise<Consulta<PresionAlRecibir> | null>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
+  /** Los partidos en directo y grabados (ADR 0015); en la demo estática, ninguno. */
+  directo(): Promise<Consulta<PartidoDirecto[]>>
+  /** Sigue un partido en directo; devuelve la función que corta el flujo. */
+  flujoDirecto(id: number, manejadores: ManejadoresDirecto): () => void
   explicar(id: number, alerta: Alerta): Promise<Respuesta>
   /** `alProgreso` recibe cada paso del Analista antes de la respuesta. */
   preguntar(
