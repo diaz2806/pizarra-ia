@@ -24,6 +24,7 @@ import type {
 } from '../api/tipos'
 import { NoEncontrado, SinConexion } from '../api/errores'
 import comprobarJson from './datos/comprobar.json'
+import copaAmericaJson from './datos/copa-america.json'
 import partidoTandaJson from './datos/partido-tanda.json'
 import partidosJson from './datos/partidos.json'
 import seleccionesJson from './datos/selecciones.json'
@@ -33,6 +34,22 @@ import subidoWyscoutJson from './datos/subido-wyscout.json'
 
 const FINAL = 3943043
 const partidos = partidosJson as unknown as Consulta<Partido[]>
+/** La final de la Copa América de ejemplo (`datos/copa-america.json`). */
+const FINAL_COPA = 3943204
+
+/** Sustituye nombres de selección en cualquier lugar de unos datos de ejemplo. */
+function cambiarNombres<T>(valor: T, cambios: [string, string][]): T {
+  let texto = JSON.stringify(valor)
+  for (const [antes, despues] of cambios) texto = texto.split(antes).join(despues)
+  return JSON.parse(texto) as T
+}
+
+/** Copa América 2024 de ejemplo (ADR 0016): la final, el tercer puesto y las semifinales. */
+const copaAmerica = copaAmericaJson as unknown as {
+  partidos: Consulta<Partido[]>
+  ranking: Consulta<FilaRanking[]>
+  goleadores: Consulta<Goleador[]>
+}
 
 /** Milisegundos que tarda el Analista de mentira. */
 const ESPERA_EXPLICACION = 1200
@@ -303,19 +320,33 @@ const clienteBase: ClienteApi = {
     subidos.datos.splice(posicion, 1)
   },
 
-  async partidos() {
+  async partidos(torneo) {
     await marcasDePrueba('partidos')
-    return partidos
+    return torneo === 'copa_america2024' ? copaAmerica.partidos : partidos
   },
 
   async partido(id) {
     await marcasDePrueba('partido')
-    const datos = [...partidos.datos, ...subidos.datos].find((partido) => partido.id === id)
+    const datos = [...partidos.datos, ...copaAmerica.partidos.datos, ...subidos.datos].find(
+      (partido) => partido.id === id,
+    )
     if (!datos) throw new NoEncontrado(`No existe el partido ${id}`)
     return { datos, fuente: { ...partidos.fuente, filtros: { id } } }
   },
 
   async metricas(id) {
+    if (id === FINAL_COPA) {
+      // Ilustrativo: la forma de las métricas de la final de la Euro con Argentina y Colombia.
+      await marcasDePrueba('metricas')
+      const { default: datos } = await import('./datos/metricas.json')
+      return conPartidoId(
+        cambiarNombres(datos as unknown as Metricas, [
+          ['Spain', 'Argentina'],
+          ['England', 'Colombia'],
+        ]),
+        FINAL_COPA,
+      )
+    }
     soloLaFinal(id)
     await marcasDePrueba('metricas')
     return (await import('./datos/metricas.json')).default as unknown as Metricas
@@ -332,6 +363,28 @@ const clienteBase: ClienteApi = {
   },
 
   async tiros(id) {
+    if (id === FINAL_COPA) {
+      // El gol de la final de la Copa América (Lautaro Martínez, 112', prórroga).
+      await marcasDePrueba('tiros')
+      const gol: TiroDePartido = {
+        periodo: 4,
+        minuto: 112,
+        segundo: 0,
+        seleccion: 'Argentina',
+        jugador: 'Lautaro Javier Martínez',
+        apodo: 'Lautaro Martínez',
+        x: 108,
+        y: 36,
+        xg: 0.35,
+        resultado: 'Goal',
+        es_gol: true,
+        penalti: false,
+      }
+      return {
+        datos: [gol],
+        fuente: { tabla: 'gold.evento', filtros: { partido_id: FINAL_COPA } },
+      }
+    }
     soloLaFinal(id)
     await marcasDePrueba('tiros')
     // `consultas.tiros` sobre el Gold de ejemplo (generar_mocks.py), con su `apodo`.
@@ -487,7 +540,9 @@ const clienteBase: ClienteApi = {
     return { ...pregunta, fuentes: [fuente], guardada: false }
   },
 
-  async preguntarDelTorneo(_pregunta, alProgreso) {
+  async preguntarDelTorneo(pregunta, alProgreso) {
+    // Una pregunta sobre la Copa América (ADR 0016) se responde con los datos de ejemplo de ese torneo.
+    const deLaCopa = /copa am[eé]rica/i.test(pregunta)
     const pasos: PasoAnalista[] = [
       { paso: 'herramienta', herramienta: 'listar_partidos' },
       { paso: 'verificando' },
@@ -497,10 +552,13 @@ const clienteBase: ClienteApi = {
       alProgreso?.(paso)
     }
     await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION / 2))
-    const fuente = { tabla: 'gold.partido', filtros: { fase: 'Final' } }
+    const filtros: Record<string, string> = { fase: 'Final' }
+    if (deLaCopa) filtros.origen = 'copa_america2024'
+    const fuente = { tabla: 'gold.partido', filtros }
     return {
-      texto:
-        'España ganó la final 2-1 a Inglaterra. Es una respuesta de ejemplo, sin conexión con el Analista.',
+      texto: deLaCopa
+        ? 'Argentina ganó la final 1-0 a Colombia. Es una respuesta de ejemplo, sin conexión con el Analista.'
+        : 'España ganó la final 2-1 a Inglaterra. Es una respuesta de ejemplo, sin conexión con el Analista.',
       fuentes: [fuente],
       veredicto: { ok: true, cifras_sin_respaldo: [], cifras_respaldadas: [] },
       verificada: true,
@@ -523,14 +581,16 @@ const clienteBase: ClienteApi = {
     return DATOS_SELECCION[seleccion]?.estilo ?? null
   },
 
-  async rankingTorneo() {
+  async rankingTorneo(torneo) {
     await marcasDePrueba('torneo-ranking')
+    if (torneo === 'copa_america2024') return copaAmerica.ranking
     const { default: datos } = await import('./datos/torneo.json')
     return datos.ranking as unknown as Consulta<FilaRanking[]>
   },
 
-  async goleadoresTorneo() {
+  async goleadoresTorneo(torneo) {
     await marcasDePrueba('torneo-goleadores')
+    if (torneo === 'copa_america2024') return copaAmerica.goleadores
     const { default: datos } = await import('./datos/torneo.json')
     return datos.goleadores as unknown as Consulta<Goleador[]>
   },

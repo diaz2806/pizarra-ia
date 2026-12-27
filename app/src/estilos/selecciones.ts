@@ -4,8 +4,10 @@ export interface Seleccion {
   sigla: string
   color: string
   secundario: string
-  /** Grupo de la Euro 2024. Ni Gold ni StatsBomb Open Data lo traen. */
+  /** Grupo en su torneo (la Euro 2024 tiene A–F; la Copa América 2024, A–D). Ni Gold ni StatsBomb Open Data lo traen. */
   grupo: 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
+  /** El torneo en el que juega (`origen`, ADR 0016). */
+  torneo: 'euro2024' | 'copa_america2024'
 }
 
 const seleccion = (
@@ -14,9 +16,36 @@ const seleccion = (
   grupo: Seleccion['grupo'],
   color: string,
   secundario: string,
-): Seleccion => ({ nombre, sigla, grupo, color, secundario })
+  torneo: Seleccion['torneo'] = 'euro2024',
+): Seleccion => ({ nombre, sigla, grupo, color, secundario, torneo })
+
+const copa = (
+  nombre: string,
+  sigla: string,
+  grupo: Seleccion['grupo'],
+  color: string,
+  secundario: string,
+): Seleccion => seleccion(nombre, sigla, grupo, color, secundario, 'copa_america2024')
 
 export const SELECCIONES: Record<string, Seleccion> = {
+  // Copa América 2024 (los nombres son los de Gold, en inglés)
+  Argentina: copa('Argentina', 'ARG', 'A', '#75AADB', '#E6E9EE'),
+  Peru: copa('Perú', 'PER', 'A', '#D91023', '#E6E9EE'),
+  Chile: copa('Chile', 'CHI', 'A', '#E4414F', '#3F6FD1'),
+  Canada: copa('Canadá', 'CAN', 'A', '#E30613', '#E6E9EE'),
+  Mexico: copa('México', 'MEX', 'B', '#2E8B57', '#E6E9EE'),
+  Ecuador: copa('Ecuador', 'ECU', 'B', '#FFD100', '#3F6FD1'),
+  Venezuela: copa('Venezuela', 'VEN', 'B', '#9B2335', '#FFD100'),
+  Jamaica: copa('Jamaica', 'JAM', 'B', '#FED100', '#2E8B57'),
+  'United States': copa('Estados Unidos', 'USA', 'C', '#3F6FD1', '#E6E9EE'),
+  Uruguay: copa('Uruguay', 'URU', 'C', '#5EB6E4', '#E6E9EE'),
+  Panama: copa('Panamá', 'PAN', 'C', '#DA121A', '#3F6FD1'),
+  Bolivia: copa('Bolivia', 'BOL', 'C', '#2E8B57', '#F4E300'),
+  Brazil: copa('Brasil', 'BRA', 'D', '#FFDF00', '#009C3B'),
+  Colombia: copa('Colombia', 'COL', 'D', '#FCD116', '#3F6FD1'),
+  Paraguay: copa('Paraguay', 'PAR', 'D', '#D52B1E', '#3F6FD1'),
+  'Costa Rica': copa('Costa Rica', 'CRC', 'D', '#CE1126', '#3F6FD1'),
+  // Euro 2024
   Germany: seleccion('Alemania', 'GER', 'A', '#E6E9EE', '#D4283C'),
   Scotland: seleccion('Escocia', 'SCO', 'A', '#3F6FD1', '#E6E9EE'),
   Hungary: seleccion('Hungría', 'HUN', 'A', '#CE2939', '#477050'),
@@ -41,6 +70,11 @@ export const SELECCIONES: Record<string, Seleccion> = {
   Georgia: seleccion('Georgia', 'GEO', 'F', '#E6E9EE', '#DA291C'),
   Portugal: seleccion('Portugal', 'POR', 'F', '#B5202E', '#2E8B57'),
   'Czech Republic': seleccion('Chequia', 'CZE', 'F', '#D7141A', '#3F6FD1'),
+}
+
+/** Los nombres en Gold de las selecciones de un torneo. */
+export function seleccionesDe(torneo: Seleccion['torneo']): string[] {
+  return Object.keys(SELECCIONES).filter((nombre) => SELECCIONES[nombre]!.torneo === torneo)
 }
 
 export function datosSeleccion(nombre: string): Seleccion | undefined {

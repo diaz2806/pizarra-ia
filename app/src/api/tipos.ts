@@ -86,8 +86,8 @@ export interface Partido {
   goles_visitante: number
   local: string
   visitante: string
-  /** `euro2024` o `subido` (ADR 0010). */
-  origen?: 'euro2024' | 'subido'
+  /** `euro2024`, `copa_america2024` (ADR 0016) o `subido` (ADR 0010). */
+  origen?: 'euro2024' | 'copa_america2024' | 'subido'
   /**
    * Goles de la tanda de penaltis (`GET /api/partidos/{id}`); `null` si no hubo tanda y
    * ausentes en el listado. No suman a `goles_local` ni a `goles_visitante`.
@@ -498,7 +498,8 @@ export interface InformeDatos {
 }
 
 export interface ClienteApi {
-  partidos(): Promise<Consulta<Partido[]>>
+  /** Los partidos del torneo (`origen` de `?torneo=`; la Euro si no se dice). */
+  partidos(torneo?: string): Promise<Consulta<Partido[]>>
   partido(id: number): Promise<Consulta<Partido>>
   metricas(id: number): Promise<Metricas>
   redPases(id: number, seleccion: string): Promise<Consulta<RedPases>>
@@ -531,15 +532,15 @@ export interface ClienteApi {
   /** El informe por secciones, sin Markdown que pintar. `null` si aún no hay datos. */
   informeDatos(id: number): Promise<InformeDatos | null>
   /** Markdown del informe de selección (nombre en Gold o id). Vacío si aún no hay datos. */
-  informeSeleccion(seleccion: string): Promise<string>
+  informeSeleccion(seleccion: string, torneo?: string): Promise<string>
   /** Markdown de «Preparar rival». Vacío si aún no hay datos. */
-  prepararRival(seleccion: string): Promise<string>
+  prepararRival(seleccion: string, torneo?: string): Promise<string>
   /** `null` si aún no se han calculado los estilos de juego. */
-  estilo(seleccion: string): Promise<Consulta<EstiloJuego> | null>
+  estilo(seleccion: string, torneo?: string): Promise<Consulta<EstiloJuego> | null>
   /** Una fila por selección con sus cifras de todo el torneo. */
-  rankingTorneo(): Promise<Consulta<FilaRanking[]>>
+  rankingTorneo(torneo?: string): Promise<Consulta<FilaRanking[]>>
   /** Los máximos goleadores del torneo (10), de más a menos goles. */
-  goleadoresTorneo(): Promise<Consulta<Goleador[]>>
+  goleadoresTorneo(torneo?: string): Promise<Consulta<Goleador[]>>
   /**
    * Sube un partido (ADR 0010) y devuelve su id. Si el servidor lo rechaza (422), el error
    * lleva su motivo. En la demo estática no hay servidor y rechaza siempre.

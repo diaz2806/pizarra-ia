@@ -9,7 +9,10 @@ import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
 import Volver from '../../componentes/Volver/Volver'
 import { datosSeleccion, nombreSeleccion, sigla } from '../../estilos/selecciones'
+import SelectorTorneo from '../../componentes/SelectorTorneo/SelectorTorneo'
+import { enDatos } from '../../torneos'
 import { useConsulta } from '../../useConsulta'
+import { useTorneo } from '../../useTorneo'
 import { invertir, ordenar, type Direccion } from './ordenar'
 import { useTituloPagina } from '../../useTituloPagina'
 import estilos from './Torneo.module.css'
@@ -60,7 +63,11 @@ function Icono({ activa, direccion }: { activa: boolean; direccion: Direccion })
 }
 
 function Ranking() {
-  const { datos, error, reintentar } = useConsulta(() => api.rankingTorneo(), 'torneo-ranking')
+  const { torneo, enlace } = useTorneo()
+  const { datos, error, reintentar } = useConsulta(
+    () => api.rankingTorneo(torneo.origen),
+    `torneo-ranking:${torneo.origen}`,
+  )
   const [orden, setOrden] = useState<Orden>({ clave: 'goles', direccion: 'desc' })
 
   if (error)
@@ -125,7 +132,7 @@ function Ranking() {
             {filas.map((fila) => (
               <tr key={fila.seleccion_id}>
                 <th scope="row" className={estilos.primera}>
-                  <Link to={`/seleccion/${encodeURIComponent(fila.seleccion)}`} className={estilos.enlace}>
+                  <Link to={enlace(`/seleccion/${encodeURIComponent(fila.seleccion)}`)} className={estilos.enlace}>
                     <Bandera seleccion={fila.seleccion} />
                     <span className={estilos.sigla}>{sigla(fila.seleccion)}</span>
                     <span className={estilos.nombre}>{nombreDe(fila)}</span>
@@ -156,7 +163,11 @@ function Ranking() {
 }
 
 function Goleadores() {
-  const { datos, error, reintentar } = useConsulta(() => api.goleadoresTorneo(), 'torneo-goleadores')
+  const { torneo } = useTorneo()
+  const { datos, error, reintentar } = useConsulta(
+    () => api.goleadoresTorneo(torneo.origen),
+    `torneo-goleadores:${torneo.origen}`,
+  )
 
   if (error)
     return (
@@ -217,13 +228,15 @@ function Goleadores() {
   )
 }
 
-/** «La Euro en datos»: las selecciones del torneo en una tabla y sus máximos goleadores. */
+/** «La Euro en datos» o «La Copa América en datos»: las selecciones del torneo en una tabla y sus máximos goleadores. */
 export default function Torneo() {
   useTituloPagina('Torneo')
+  const { torneo, enlace } = useTorneo()
   return (
     <main className={estilos.pagina}>
-      <Volver a="/">Volver al inicio</Volver>
-      <h1>La Euro en datos</h1>
+      <Volver a={enlace('/')}>Volver al inicio</Volver>
+      <h1>{enDatos(torneo)}</h1>
+      <SelectorTorneo />
       <p className="sub">Cada selección en todo el torneo, y quién marcó más de lo esperado.</p>
 
       <div className={estilos.rejilla}>

@@ -22,7 +22,76 @@ const escudo = (color: string): Trazo => ['M7 6h7v5q0 3-3.5 4.5Q7 14 7 11z', col
 
 const BLANCO = '#FFFFFF'
 
+/** Estrella de cinco puntas de radio `r` centrada en (`x`, `y`). */
+const estrella = (x: number, y: number, r: number) => {
+  const puntos = [0, 1, 2, 3, 4].map((i) => {
+    const angulo = -Math.PI / 2 + (i * 4 * Math.PI) / 5
+    return `${(x + r * Math.cos(angulo)).toFixed(2)} ${(y + r * Math.sin(angulo)).toFixed(2)}`
+  })
+  return `M${puntos.join('L')}z`
+}
+
+/** Franjas horizontales de alto desigual: `[color, alto]`, de arriba abajo, sobre 20 de alto. */
+const franjas = (...partes: [string, number][]): Trazo[] => {
+  let y = 0
+  return partes.map(([color, alto]) => {
+    const trazo: Trazo = [rect(0, y, 30, alto), color]
+    y += alto
+    return trazo
+  })
+}
+
+/** Banderas de la Copa América 2024 (ADR 0016), igual de simplificadas que las de la Euro. */
+const COPA_AMERICA: Record<string, Trazo[]> = {
+  Argentina: [...horizontales('#74ACDF', BLANCO, '#74ACDF'), [circulo(15, 10, 2.2), '#F6B40E']],
+  Peru: verticales('#D91023', BLANCO, '#D91023'),
+  Chile: [
+    ...horizontales(BLANCO, '#D52B1E'),
+    [rect(0, 0, 10, 10), '#0039A6'],
+    [estrella(5, 5, 3), BLANCO],
+  ],
+  Canada: [
+    fondo(BLANCO),
+    [rect(0, 0, 7.5, 20) + rect(22.5, 0, 7.5, 20), '#D52B1E'],
+    ['M15 4l1.6 3.4 2.4-1-1 4.2 2.6-.6-2.6 3 .4 1.2-3.4-.8V17h-1v-3.6l-3.4.8.4-1.2-2.6-3 2.6.6-1-4.2 2.4 1z', '#D52B1E'],
+  ],
+  Mexico: [...verticales('#006847', BLANCO, '#CE1126'), [circulo(15, 10, 2.4), '#8C6A3F']],
+  Ecuador: [...franjas(['#FFD100', 10], ['#0033A0', 5], ['#EF3340', 5]), [circulo(15, 10, 2.4), '#8C6A3F']],
+  Venezuela: [
+    ...horizontales('#FFCC00', '#00247D', '#CF142B'),
+    [[8, 11, 15, 19, 22].map((x, i) => circulo(x, 8.4 + Math.abs(i - 2) * 0.6, 0.7)).join(''), BLANCO],
+  ],
+  Jamaica: [
+    fondo('#000000'),
+    ['M0 0h30L15 10zM0 20h30L15 10z', '#009B3A'],
+    ['M0 0h3l27 18v2h-3L0 2zM30 0v2L3 20H0v-2L27 0z', '#FED100'],
+  ],
+  'United States': [
+    ...Array.from({ length: 7 }, (_, i): Trazo => [rect(0, (20 / 7) * i, 30, 20 / 7), i % 2 ? BLANCO : '#B22234']),
+    [rect(0, 0, 13, 10.8), '#3C3B6E'],
+    [[3, 6.5, 10].flatMap((x) => [2.6, 5.4, 8.2].map((y) => circulo(x, y, 0.55))).join(''), BLANCO],
+  ],
+  Uruguay: [
+    ...Array.from({ length: 9 }, (_, i): Trazo => [rect(0, (20 / 9) * i, 30, 20 / 9), i % 2 ? '#0038A8' : BLANCO]),
+    [rect(0, 0, 11, 10), BLANCO],
+    [circulo(5.5, 5, 2.4), '#FCD116'],
+  ],
+  Panama: [
+    fondo(BLANCO),
+    [rect(15, 0, 15, 10), '#DA121A'],
+    [rect(0, 10, 15, 10), '#072357'],
+    [estrella(7.5, 5, 3), '#072357'],
+    [estrella(22.5, 15, 3), '#DA121A'],
+  ],
+  Bolivia: horizontales('#D52B1E', '#F9E300', '#007934'),
+  Brazil: [fondo('#009C3B'), ['M15 2L28 10 15 18 2 10z', '#FFDF00'], [circulo(15, 10, 4), '#002776']],
+  Colombia: franjas(['#FCD116', 10], ['#003893', 5], ['#CE1126', 5]),
+  Paraguay: horizontales('#D52B1E', BLANCO, '#0038A8'),
+  'Costa Rica': franjas(['#002B7F', 3.3], [BLANCO, 3.3], ['#CE1126', 6.8], [BLANCO, 3.3], ['#002B7F', 3.3]),
+}
+
 export const BANDERAS: Record<string, Trazo[]> = {
+  ...COPA_AMERICA,
   Germany: horizontales('#000000', '#DD0000', '#FFCE00'),
   Scotland: [fondo('#005EB8'), ['M0 0h3.5L30 17.7V20h-3.5L0 2.3zM30 0v2.3L3.5 20H0v-2.3L26.5 0z', BLANCO]],
   Hungary: horizontales('#CE2939', BLANCO, '#477050'),

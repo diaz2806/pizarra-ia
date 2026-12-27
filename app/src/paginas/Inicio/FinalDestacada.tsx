@@ -8,6 +8,7 @@ import Hueco from '../../componentes/Hueco/Hueco'
 import { coloresPartido, nombreSeleccion, sigla } from '../../estilos/selecciones'
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
+import { useTorneo } from '../../useTorneo'
 import { goleadores } from './cuadro'
 import estilos from './FinalDestacada.module.css'
 import { minutoDeJuego } from '../../replay/juego'
@@ -61,6 +62,7 @@ function MiniMomentum({ partido, tramos }: { partido: Partido; tramos: MetricaTr
 
 /** Franja «Partido destacado»: la final, con sus goleadores y cómo se repartió el dominio. */
 export default function FinalDestacada({ partido }: { partido: Partido }) {
+  const { enlace } = useTorneo()
   const tiros = useConsulta(() => api.tiros(partido.id), `final-tiros:${partido.id}`)
   const metricas = useConsulta(() => api.metricas(partido.id), `final-metricas:${partido.id}`)
   const lados = [
@@ -139,7 +141,7 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
           )}
         </div>
 
-        <Link to={`/partido/${partido.id}`} className="boton-principal">
+        <Link to={enlace(`/partido/${partido.id}`)} className="boton-principal">
           Ver la final
         </Link>
       </div>
