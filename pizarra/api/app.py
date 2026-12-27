@@ -53,6 +53,7 @@ from pizarra.ingesta import subida
 from pizarra.ingesta.pipeline import leer_eventos_silver
 from pizarra.metricas.calcular import rejilla_gold
 from pizarra.replay.fuente import ReplaySource
+from pizarra.torneos import EURO_2024, TORNEOS
 
 RAIZ = Path(__file__).resolve().parents[2]
 ORIGEN_FRONTEND = "http://localhost:5173"  # el servidor de desarrollo de Vite
@@ -90,6 +91,10 @@ CLAVE_TORNEO = 0
 PartidoId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
 JugadorId = Annotated[int, ParametroRuta(ge=1, le=2**31 - 1)]
 # Nombre (`Spain`) o id de la selección.
+# `?torneo=`: el `origen` de un torneo (ADR 0016); la Euro si no se pide otro.
+TorneoConsulta = Annotated[
+    str, Query(pattern="^(" + "|".join(t.origen for t in TORNEOS) + ")$")
+]
 SeleccionRuta = Annotated[str, ParametroRuta(min_length=1, max_length=MAX_SELECCION)]
 
 registro = logging.getLogger(__name__)
@@ -325,10 +330,17 @@ def crear_app(
         allow_headers=["Content-Type"],
     )
 
+    @app.get("/api/torneos")
+    def listar_torneos():
+        """Los torneos que hay (`origen` es el valor de `?torneo=`), la Euro primero."""
+        return [asdict(t) for t in TORNEOS]
+
     @app.get("/api/partidos")
-    def listar_partidos(fase: str | None = None):
+    def listar_partidos(
+        fase: str | None = None, torneo: TorneoConsulta = EURO_2024.origen
+    ):
         """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…)."""
-        return gold().listar_partidos(fase)
+        return gold().listar_partidos(fase, origen=torneo)
 
     @app.post("/api/mi-partido")
     def subir_partido(
@@ -584,14 +596,17 @@ def crear_app(
             return explicar_alerta(partido_id, alerta)
 
     @app.get("/api/torneo/ranking")
-    def ranking_torneo():
+    def ranking_torneo(torneo: TorneoConsulta = EURO_2024.origen):
         """Una fila por selección con sus cifras de todo el torneo, de más a menos goles."""
-        return gold().ranking_torneo()
+        return gold().ranking_torneo(origen=torneo)
 
     @app.get("/api/torneo/goleadores")
-    def goleadores_torneo(limite: Annotated[int, Query(ge=1, le=50)] = 10):
+    def goleadores_torneo(
+        limite: Annotated[int, Query(ge=1, le=50)] = 10,
+        torneo: TorneoConsulta = EURO_2024.origen,
+    ):
         """Los máximos goleadores del torneo, con el xG de sus tiros."""
-        return gold().goleadores_torneo(limite)
+        return gold().goleadores_torneo(limite, origen=torneo)
 
     @app.post("/api/torneo/pregunta")
     def preguntar_del_torneo(pregunta: Pregunta):
@@ -670,16 +685,16 @@ def crear_app(
         except ValueError:
             raise HTTPException(404, "No hay datos para el informe de este partido") from None
 
-    def seleccion_o_404(seleccion):
+    def seleccion_o_404(seleccion, torneo=EURO_2024.origen):
         """(id, nombre) de la selección en Gold, o 404."""
-        listado = gold().listar_partidos()["datos"]
+        listado = gold().listar_partidos(origen=torneo)["datos"]
         try:
             return _buscar(seleccion.strip(), listado)
         except ValueError:
             raise HTTPException(404, "No existe la selección") from None
 
-    def informe_de_seleccion(seleccion, regenerar, carpeta, generar):
-        ident, _ = seleccion_o_404(seleccion)
+    def informe_de_seleccion(seleccion, regenerar, carpeta, generar, torneo):
+        ident, _ = seleccion_o_404(seleccion, torneo)
         ruta = Path(informes) / carpeta / f"{ident}.md"
         if ruta.is_file() and not regenerar:
             texto = ruta.read_text(encoding="utf-8")
@@ -687,7 +702,7 @@ def crear_app(
             with _modelo_disponible():
                 agente = analista()  # un modelo mal configurado es un 502, no un 404
                 try:
-                    texto = generar(ident, agente, gold())
+                    texto = generar(ident, agente, gold(), torneo)
                 except ValueError:
                     # Sin métricas en Gold: no es un fallo del modelo.
                     raise HTTPException(
@@ -697,22 +712,30 @@ def crear_app(
         return PlainTextResponse(texto, media_type="text/markdown")
 
     @app.get("/api/selecciones/{seleccion}/informe", response_class=PlainTextResponse)
-    def informe_seleccion(seleccion: SeleccionRuta, regenerar: bool = False):
+    def informe_seleccion(
+        seleccion: SeleccionRuta,
+        regenerar: bool = False,
+        torneo: TorneoConsulta = EURO_2024.origen,
+    ):
         """Informe de la selección en Markdown (nombre o id), guardado en `informes/`."""
         return informe_de_seleccion(
-            seleccion, regenerar, "selecciones", generar_informe_seleccion
+            seleccion, regenerar, "selecciones", generar_informe_seleccion, torneo
         )
 
     @app.get("/api/selecciones/{seleccion}/rival", response_class=PlainTextResponse)
-    def rival(seleccion: SeleccionRuta, regenerar: bool = False):
+    def rival(
+        seleccion: SeleccionRuta,
+        regenerar: bool = False,
+        torneo: TorneoConsulta = EURO_2024.origen,
+    ):
         """«Preparar rival»: ficha de la selección con recomendaciones, en Markdown."""
-        return informe_de_seleccion(seleccion, regenerar, "rivales", preparar_rival)
+        return informe_de_seleccion(seleccion, regenerar, "rivales", preparar_rival, torneo)
 
     @app.get("/api/selecciones/{seleccion}/estilo")
-    def estilo(seleccion: SeleccionRuta):
+    def estilo(seleccion: SeleccionRuta, torneo: TorneoConsulta = EURO_2024.origen):
         """Estilo de juego de la selección en el torneo, con las que se le parecen."""
-        ident, _ = seleccion_o_404(seleccion)
-        respuesta = gold().estilo_juego(ident)
+        ident, _ = seleccion_o_404(seleccion, torneo)
+        respuesta = gold().estilo_juego(ident, origen=torneo)
         if not respuesta["datos"]:
             raise HTTPException(404, "Aún no hay estilos de juego calculados")
         return respuesta

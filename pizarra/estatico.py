@@ -8,6 +8,10 @@ segunda implementación ni se recalcula ninguna cifra: el estático es lo que re
 Formato de lo exportado (lo lee el cliente estático de la app):
 
 - ``api/**/*.json``: el cuerpo JSON del endpoint, byte a byte.
+- ``api/torneos.json``: la lista de torneos. La Euro va en las rutas de siempre; cada
+  torneo más (ADR 0016) guarda su lista de partidos, el ranking y los goleadores en
+  ``api/torneos/<origen>/{partidos,ranking,goleadores}.json`` (un fichero no lleva
+  ``?torneo=``). Las demás rutas llevan el id del partido o el nombre de la selección.
 - ``api/partidos/<id>/informe/datos.json``: el informe por secciones (JSON). Como el
   Markdown, solo se exporta si el informe ya está generado.
 - ``api/.../informe.md`` y ``api/selecciones/<nombre>/{informe,rival}.md``: los informes
@@ -49,6 +53,7 @@ from fastapi.testclient import TestClient
 
 from pizarra.api.app import CLAVE_TORNEO, RAIZ
 from pizarra.api.proactivo import claves_alerta
+from pizarra.torneos import EURO_2024, TORNEOS
 
 FUENTE = "StatsBomb Open Data"
 VELOCIDAD_REPLAY = 1000  # la máxima de la API: el cliente aplica los tiempos
@@ -118,11 +123,12 @@ class _Exportacion:
         registro.warning("Se omite %s: %s", que, motivo)
         self.omitidos.append({"ruta": que, "motivo": motivo})
 
-    def traer(self, ruta, markdown=False, generado=None):
+    def traer(self, ruta, markdown=False, generado=None, relativa=None):
         """Guarda la respuesta del GET `ruta` tal cual; devuelve el cuerpo JSON o `None`.
 
         `generado`: el fichero de `informes/` que debe existir para pedirlo. Sin él, la
         API llamaría al modelo para escribir el informe, y el exportador nunca lo hace.
+        `relativa`: dónde guardarla si no es la ruta del endpoint (los `?torneo=`).
         """
         if generado is not None and not Path(generado).is_file():
             self.omitir(ruta, "informe sin generar")
@@ -131,7 +137,8 @@ class _Exportacion:
         if respuesta.status_code != 200:
             self.omitir(ruta, f"la API responde {respuesta.status_code}")
             return None
-        relativa = ruta.lstrip("/") + (".md" if markdown else ".json")
+        if relativa is None:
+            relativa = ruta.lstrip("/") + (".md" if markdown else ".json")
         self.escribir(relativa, respuesta.content)
         return None if markdown else respuesta.json()
 
@@ -273,7 +280,29 @@ def exportar(
     lista = exportacion.traer("/api/partidos")
     if lista is None:
         raise RuntimeError("La API no lista los partidos: ¿está configurada la base de datos?")
+    exportacion.traer("/api/torneos")
     existentes = {fila["id"] for fila in lista["datos"]}
+    # La Euro va en las rutas de siempre; cada torneo más, en `api/torneos/<origen>/...`
+    # (un fichero no puede llevar `?torneo=`). El resto de rutas llevan el id del partido
+    # o el nombre de la selección, que no se repiten entre torneos.
+    torneo_de = {}  # selección -> origen, para su estilo
+    for torneo in TORNEOS:
+        if torneo.origen == EURO_2024.origen:
+            continue
+        carpeta = f"api/torneos/{torneo.origen}"
+        consulta = f"?torneo={torneo.origen}"
+        de_torneo = exportacion.traer(
+            f"/api/partidos{consulta}", relativa=f"{carpeta}/partidos.json"
+        )
+        exportacion.traer(
+            f"/api/torneo/ranking{consulta}", relativa=f"{carpeta}/ranking.json"
+        )
+        exportacion.traer(
+            f"/api/torneo/goleadores{consulta}", relativa=f"{carpeta}/goleadores.json"
+        )
+        for fila in (de_torneo or {}).get("datos", []):
+            existentes.add(fila["id"])
+            torneo_de[fila["local"]] = torneo_de[fila["visitante"]] = torneo.origen
     if partidos is None:
         ids = sorted(existentes)
     else:
@@ -324,13 +353,18 @@ def exportar(
 
     for nombre, ident in sorted(selecciones.items()):
         base = f"/api/selecciones/{nombre}"
+        origen = torneo_de.get(nombre, EURO_2024.origen)
+        consulta = "" if origen == EURO_2024.origen else f"?torneo={origen}"
         for ruta, carpeta in (("informe", "selecciones"), ("rival", "rivales")):
             exportacion.traer(
-                f"{base}/{ruta}",
+                f"{base}/{ruta}{consulta}",
                 markdown=True,
                 generado=exportacion.informes / carpeta / f"{ident}.md",
+                relativa=f"api/selecciones/{nombre}/{ruta}.md",
             )
-        exportacion.traer(f"{base}/estilo")
+        exportacion.traer(
+            f"{base}/estilo{consulta}", relativa=f"api/selecciones/{nombre}/estilo.json"
+        )
 
     exportacion.caches({CLAVE_TORNEO, *ids})
 
