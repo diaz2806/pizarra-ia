@@ -8,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     Date,
+    DateTime,
     Float,
     ForeignKey,
     Integer,
@@ -25,6 +26,7 @@ ESQUEMA = "gold"
 ORIGEN_EURO = "euro2024"
 ORIGEN_COPA_AMERICA = "copa_america2024"  # ADR 0016
 ORIGEN_SUBIDO = "subido"
+ORIGEN_DIRECTO = "directo"  # ADR 0015
 
 metadata = MetaData(schema=ESQUEMA)
 
@@ -114,6 +116,37 @@ cambio_tactico = Table(
     Column("formacion", Integer, nullable=False),
     Column("posicion", String, nullable=False),
     Column("dorsal", Integer),
+)
+
+# Modo directo (ADR 0015): estado de un partido grabado de API-Football y sus estadísticas.
+# `cargar_partido` borra y reinserta el partido en cada lectura: la fila de `partido_directo`
+# cae con él (CASCADE) y la lectura la vuelve a escribir. `estadistica_directo` se acumula
+# entre lecturas, así que `partido_id` NO lleva clave ajena (no se borraría con el partido).
+partido_directo = Table(
+    "partido_directo",
+    metadata,
+    Column(
+        "partido_id",
+        Integer,
+        ForeignKey(f"{ESQUEMA}.partido.id", ondelete="CASCADE"),
+        primary_key=True,
+        autoincrement=False,
+    ),
+    Column("fixture_id", Integer, nullable=False),  # id del partido en API-Football
+    Column("estado", String, nullable=False),  # NS, 1H, HT, 2H, FT...
+    Column("minuto", Integer),
+    Column("actualizado", DateTime, nullable=False),
+)
+
+estadistica_directo = Table(
+    "estadistica_directo",
+    metadata,
+    Column("partido_id", Integer, nullable=False, index=True),
+    Column("seleccion_id", Integer, _referencia("seleccion.id"), nullable=False),
+    Column("instante", DateTime, nullable=False),  # cuándo se hizo la lectura
+    Column("minuto", Integer),
+    Column("clave", String, nullable=False),  # p. ej. "posesion", "tiros_a_puerta"
+    Column("valor", Float, nullable=False),
 )
 
 # Datos 360 (ADR 0018). Sin clave foránea a `evento`: son millones de filas, se borran

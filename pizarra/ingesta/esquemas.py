@@ -20,10 +20,19 @@ TIPOS_SIN_POSICION = frozenset(
 )
 
 
+PREFIJO_DIRECTO = "af-"  # ids de evento de `adaptadores/api_football.py`
+
+
 def _con_posicion(eventos):
-    """Fila a fila: tiene `x` e `y`, o su tipo no necesita posición."""
-    return eventos["tipo"].isin(TIPOS_SIN_POSICION) | (
-        eventos["x"].notna() & eventos["y"].notna()
+    """Fila a fila: tiene `x` e `y`, o su tipo no necesita posición.
+
+    Los eventos del modo directo (id `af-…`, ADR 0015) vienen sin coordenadas: API-Football
+    no las da y no se inventan. El resto de orígenes sigue exigiéndolas.
+    """
+    return (
+        eventos["tipo"].isin(TIPOS_SIN_POSICION)
+        | eventos["id"].astype(str).str.startswith(PREFIJO_DIRECTO)
+        | (eventos["x"].notna() & eventos["y"].notna())
     )
 
 
@@ -93,7 +102,7 @@ ESQUEMA_WYSCOUT = pa.DataFrameSchema(
         "fin_x": pa.Column(float, pa.Check.in_range(0, 120), nullable=True),
         "fin_y": pa.Column(float, pa.Check.in_range(0, 80), nullable=True),
         "pass_outcome": pa.Column(object, pa.Check.isin(["Incomplete"]), nullable=True),
-        "shot_outcome": pa.Column(object, pa.Check.isin(["Goal"]), nullable=True),
+        "shot_outcome": pa.Column(object, pa.Check.isin(["Goal", "Missed"]), nullable=True),
     },
     checks=[
         pa.Check(

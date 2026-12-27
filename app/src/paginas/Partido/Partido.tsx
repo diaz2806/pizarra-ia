@@ -13,6 +13,7 @@ import ModoTele from '../../componentes/ModoTele/ModoTele'
 import { useModoTele } from '../../componentes/ModoTele/useModoTele'
 import Momentum from '../../componentes/Momentum/Momentum'
 import NoEncontrada from '../NoEncontrada/NoEncontrada'
+import SinConexion from '../SinConexion/SinConexion'
 import Pregunta from '../../componentes/Pregunta/Pregunta'
 import Vestuario from '../../componentes/Vestuario/Vestuario'
 import { leerMinuto, leerPeriodo } from '../../replay/enlace'
@@ -48,17 +49,19 @@ export default function Partido() {
   )
 
   if (noEncontrado) return <NoEncontrada detalle="Ese partido no está en los datos." />
+  if (error && sinConexion)
+    return (
+      <SinConexion alReintentar={reintentar}>
+        <Link to="/">Elegir otro partido</Link>
+      </SinConexion>
+    )
   if (error)
     return (
       <main>
         <h1 className="solo-lectores">Partido</h1>
         <Hueco
           estado="error"
-          texto={
-            sinConexion
-              ? 'No hay conexión con la API.'
-              : `No se ha podido cargar el partido. ${error}.`
-          }
+          texto={`No se ha podido cargar el partido. ${error}.`}
           alReintentar={reintentar}
         >
           <Link to="/">Elegir otro partido</Link>

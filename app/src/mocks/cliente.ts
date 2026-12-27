@@ -57,7 +57,23 @@ async function respuestas(id: number) {
   soloLaFinal(id)
   const { default: datos } = await import('./datos/respuestas.json')
   // `rechazada`: una explicación con una cifra sin respaldo, que el Crítico rechaza.
-  return datos as unknown as { explicar: Respuesta; pregunta: Respuesta; rechazada: Respuesta }
+  return datos as unknown as {
+    explicar: Respuesta
+    /** Una explicación por alerta del replay, con la clave `tipo@minuto:segundo`. */
+    explicaciones: Record<string, Respuesta>
+    pregunta: Respuesta
+    /** Una respuesta por pregunta propuesta del chat. */
+    preguntas: Record<string, Respuesta>
+    rechazada: Respuesta
+  }
+}
+
+/** La explicación guion de esa alerta; si no hay (una alerta de otro partido), la genérica. */
+function explicacionDe(
+  { explicar, explicaciones }: Awaited<ReturnType<typeof respuestas>>,
+  alerta: { tipo: string; minuto: number; segundo: number },
+): Respuesta {
+  return explicaciones[`${alerta.tipo}@${alerta.minuto}:${alerta.segundo}`] ?? explicar
 }
 
 /** Las marcas de prueba de `captura.mjs`: fallar una vez o no responder nunca. */
@@ -375,7 +391,7 @@ const clienteBase: ClienteApi = {
 
     async function reproducir() {
       soloLaFinal(id)
-      const { explicar } = await respuestas(id)
+      const guion = await respuestas(id)
       const { default: datos } = await import('./datos/replay.json')
       // Cada evento lleva el id con el que se pide su foto 360 (`foto360DeEjemplo`).
       const todos = (datos as unknown as MensajeReplay[]).map((mensaje, i) =>
@@ -411,7 +427,7 @@ const clienteBase: ClienteApi = {
                     !parado &&
                     alExplicacion?.({
                       alerta: { minuto, segundo, tipo, seleccion },
-                      respuesta: { ...explicar, fuentes: [fuente], guardada: false },
+                      respuesta: { ...explicacionDe(guion, alerta), fuentes: [fuente], guardada: false },
                     }),
                   ESPERA_EXPLICACION * 2,
                 ),
@@ -442,18 +458,21 @@ const clienteBase: ClienteApi = {
   },
 
   async explicar(id, alerta) {
-    const { explicar, rechazada } = await respuestas(id)
+    const guion = await respuestas(id)
+    const { rechazada } = guion
     // El modelo real tarda: así se ve a la camiseta del Analista trabajando.
     await new Promise((resolver) => setTimeout(resolver, ESPERA_EXPLICACION))
     // Como `Analista.explicar`: la fuente es la propia alerta.
     const fuente = { tabla: 'alerta del Observador', filtros: { tipo: alerta.tipo, minuto: alerta.minuto } }
     // Un caso rechazado por el Crítico, para ver el sello rojo.
     if (alerta.tipo === TIPO_RECHAZADO) return { ...rechazada, fuentes: [fuente] }
-    return { ...explicar, fuentes: [fuente] }
+    return { ...explicacionDe(guion, alerta), fuentes: [fuente] }
   },
 
-  async preguntar(id, _pregunta, alProgreso) {
-    const { pregunta } = await respuestas(id)
+  async preguntar(id, texto, alProgreso) {
+    const { pregunta: generica, preguntas } = await respuestas(id)
+    // La pregunta propuesta tiene su guion; cualquier otra, la respuesta genérica.
+    const pregunta = preguntas[texto] ?? generica
     // Como el modelo real, tarda y cuenta lo que hace: se ve al Analista trabajando.
     const pasos: PasoAnalista[] = [
       { paso: 'herramienta', herramienta: 'metricas_tramos' },

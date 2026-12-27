@@ -65,6 +65,10 @@ test('si la API no responde hay un aviso con «Reintentar» que recupera la pág
   const aviso = pagina.getByRole('alert')
   await aviso.getByText('No hay conexión con la API.').waitFor({ timeout: 8000 })
   assert.equal(await pagina.getByText('No encontramos esta jugada').count(), 0)
+  // T2705: panel como «No encontrada», con h1 visible, botón principal y sin el pie de ejemplo.
+  await pagina.getByRole('heading', { level: 1, name: 'Sin conexión con la API' }).waitFor()
+  assert.equal(await pagina.locator('.boton-principal', { hasText: 'Reintentar' }).count(), 1)
+  assert.equal(await pagina.getByText('Estás viendo datos de ejemplo').isHidden(), true)
   await pagina.evaluate(() => sessionStorage.removeItem('pizarra:sin-conexion'))
   await aviso.getByRole('button', { name: 'Reintentar' }).click()
   await aviso.waitFor({ state: 'detached', timeout: 8000 })

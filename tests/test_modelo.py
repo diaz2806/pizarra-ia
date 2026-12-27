@@ -22,6 +22,10 @@ COLUMNAS = {
         "evento_id", "jugador_id", "partido_id", "seleccion_id", "periodo", "minuto",
         "segundo", "formacion", "posicion", "dorsal",
     },
+    "partido_directo": {"partido_id", "fixture_id", "estado", "minuto", "actualizado"},
+    "estadistica_directo": {
+        "partido_id", "seleccion_id", "instante", "minuto", "clave", "valor",
+    },
     "foto_360": {"evento_id", "orden", "partido_id", "companero", "actor", "portero", "x", "y"},
     "area_visible_360": {"evento_id", "partido_id", "poligono"},
 }
@@ -33,6 +37,8 @@ CLAVES_PRIMARIAS = {
     "evento": ["id"],
     "alineacion": ["partido_id", "jugador_id"],
     "cambio_tactico": ["evento_id", "jugador_id"],
+    "partido_directo": ["partido_id"],
+    "estadistica_directo": [],
     "foto_360": ["evento_id", "orden"],
     "area_visible_360": ["evento_id"],
 }
@@ -52,6 +58,8 @@ CLAVES_AJENAS = {
         ("evento_id", "evento"), ("jugador_id", "jugador"),
         ("partido_id", "partido"), ("seleccion_id", "seleccion"),
     },
+    "partido_directo": {("partido_id", "partido")},
+    "estadistica_directo": {("seleccion_id", "seleccion")},
     "foto_360": {("partido_id", "partido")},
     "area_visible_360": {("partido_id", "partido")},
 }
@@ -112,3 +120,28 @@ def test_crear_tablas_es_idempotente_y_conserva_los_datos(engine):
     with preparado.connect() as conexion:
         total = conexion.execute(select(func.count()).select_from(modelo.seleccion)).scalar()
     assert total == 1
+
+
+def test_origen_directo():
+    assert modelo.ORIGEN_DIRECTO == "directo"
+
+
+def test_estadistica_directo_tiene_indice_por_partido(engine):
+    indices = inspect(engine).get_indexes("estadistica_directo")
+    assert ["partido_id"] in [i["column_names"] for i in indices]
+
+
+def test_crear_tablas_anade_las_del_directo_a_una_base_existente():
+    engine = create_engine("sqlite://")
+    modelo.crear_tablas(engine)
+    preparado = modelo.preparar_engine(engine)
+    with preparado.begin() as conexion:
+        conexion.exec_driver_sql("DROP TABLE estadistica_directo")
+        conexion.exec_driver_sql("DROP TABLE partido_directo")
+    assert "partido_directo" not in inspect(engine).get_table_names()
+
+    modelo.crear_tablas(engine)
+
+    nombres = set(inspect(engine).get_table_names())
+    assert {"partido_directo", "estadistica_directo"} <= nombres
+    engine.dispose()
