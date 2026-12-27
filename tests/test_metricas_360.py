@@ -273,3 +273,40 @@ def test_cargar_vacio_borra_las_metricas_360_anteriores(base, engine):
 
     assert contar(engine, tablas.rivales_superados_jugador) == 0
     assert contar(engine, tablas.presion_recibir_jugador) == 0
+
+
+# --- casos límite (cobertura del 100 % en métricas) ---
+
+
+def test_rivales_superados_sin_siguiente_evento_del_receptor_o_en_otra_parte():
+    yo = (True, 0, 0, True, False)
+    pases = pd.DataFrame(
+        [
+            # El receptor no vuelve a tocar el balón: no se puede medir.
+            evento("p1", 1, "A", "A1", "Pass", 40, pass_recipient="A9", pass_outcome=None),
+            # El receptor toca el balón en la otra parte: no cuenta.
+            evento("p2", 2, "A", "A2", "Pass", 40, pass_recipient="A1", pass_outcome=None),
+            evento("r2", 3, "A", "A1", "Ball Receipt", 60, periodo=2),
+        ]
+    )
+    fotos = fotos_df(foto("p1", [yo, rival(70)]), foto("p2", [yo, rival(70)]),
+                     foto("r2", [yo]))
+
+    assert rivales_superados(pases, fotos).empty
+
+
+def test_presion_al_recibir_sin_recepciones_medibles_sale_vacia():
+    recepciones = pd.DataFrame([evento("p", 1, "A", "A1", "Pass", 60)]).assign(
+        ball_receipt_outcome=None
+    )
+
+    resultado = presion_al_recibir(recepciones, fotos_df(foto("p", [rival(61)])))
+
+    assert resultado.empty
+
+
+def test_altura_de_la_linea_defensiva_necesita_dos_selecciones():
+    eventos = pd.DataFrame([evento("e1", 1, "A", "A1", "Pass", 60)])
+
+    with pytest.raises(ValueError, match="2 selecciones"):
+        altura_linea_defensiva(fotos_df(foto("e1", [rival(30)])), eventos)
