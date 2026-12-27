@@ -43,6 +43,7 @@ services:
       - ./pizarra:/opt/airflow/pizarra
       - ./data:/opt/airflow/data
       - ./informes:/opt/airflow/informes:ro   # informes verificados, para el RAG
+      - ./modelos:/opt/airflow/modelos:ro     # xG propio (scripts/entrenar_xg.py)
     extra_hosts:
       - "host.docker.internal:host-gateway"   # en Linux; Docker Desktop ya lo trae
     depends_on:

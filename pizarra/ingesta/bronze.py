@@ -9,12 +9,15 @@ Uso: ``python -m pizarra.ingesta.bronze --limite 2 --base data``
 
 import argparse
 import json
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
 from statsbombpy import sb
 
 from pizarra.torneos import EURO_2024, TORNEOS, Torneo, torneo as torneo_de
+
+logger = logging.getLogger(__name__)
 
 # Euro 2024 (el torneo por defecto)
 COMPETICION = EURO_2024.competicion_id
@@ -62,20 +65,38 @@ def descargar_partidos(
     return sorted(partido["match_id"] for partido in partidos.values())
 
 
-def descargar_partido(base: str | Path, match_id: int) -> dict[str, Path]:
-    """Descarga eventos, alineaciones y datos 360 de un partido.
+TIPOS_PARTIDO = ("eventos", "alineaciones", "frames360")
 
-    Devuelve la ruta de cada fichero, indexada por tipo.
+
+def _sin_360(error: Exception) -> bool:
+    """¿Es el 404 con el que StatsBomb Open Data responde a un partido sin datos 360?"""
+    respuesta = getattr(error, "response", None)
+    return getattr(respuesta, "status_code", None) == 404
+
+
+def descargar_partido(
+    base: str | Path, match_id: int, tipos: tuple[str, ...] = TIPOS_PARTIDO
+) -> dict[str, Path]:
+    """Descarga eventos, alineaciones y datos 360 de un partido (o solo los `tipos`).
+
+    Devuelve la ruta de cada fichero descargado, indexada por tipo. Muchos partidos
+    no tienen datos 360 (ninguno de la Copa América 2024): StatsBomb responde 404,
+    y entonces el partido sigue sin `frames360`, sin error.
     """
     descargas = {
         "eventos": lambda: sb.events(match_id=match_id, fmt="dict"),
         "alineaciones": lambda: sb.lineups(match_id=match_id, fmt="dict"),
         "frames360": lambda: sb.frames(match_id=match_id, fmt="dict"),
     }
-    return {
-        tipo: _descargar_si_falta(ruta_bronze(base, tipo, match_id), descargar)
-        for tipo, descargar in descargas.items()
-    }
+    rutas = {}
+    for tipo in tipos:
+        try:
+            rutas[tipo] = _descargar_si_falta(ruta_bronze(base, tipo, match_id), descargas[tipo])
+        except Exception as error:
+            if tipo != "frames360" or not _sin_360(error):
+                raise
+            logger.info("Partido %s sin datos 360 en StatsBomb Open Data", match_id)
+    return rutas
 
 
 def main(argv: list[str] | None = None) -> None:

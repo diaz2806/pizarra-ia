@@ -24,13 +24,16 @@ def test_no_hay_errores_de_importacion(dagbag):
 def test_tareas_y_orden(dagbag):
     dag = dagbag.dags["pizarra_ingesta"]
     anteriores = {
-        "listar_partidos": "crear_tablas",
+        "entrenar_xt": "crear_tablas",
+        "xg_propio": "entrenar_xt",
+        "listar_partidos": "xg_propio",
         "partido.bronze": "listar_partidos",
         "partido.silver": "partido.bronze",
         "partido.gold": "partido.silver",
         "partido.metricas": "partido.gold",
         "estilos": "partido.metricas",
         "comprobar_calidad": "estilos",
+        "indexar_rag": "comprobar_calidad",
     }
 
     assert set(dag.task_ids) == {"crear_tablas", *anteriores}

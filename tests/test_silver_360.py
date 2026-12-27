@@ -252,3 +252,51 @@ def test_calidad_no_avisa_si_tiene_360(base, engine, caplog):
         pipeline.comprobar_calidad(engine, partidos_esperados=1)
 
     assert "360" not in caplog.text
+
+
+def test_una_foto_girada_se_pone_en_el_sentido_de_su_evento():
+    """En la final real, 166 de 2882 fotos vienen giradas 180° respecto a su evento."""
+    import pandas as pd
+
+    from pizarra.ingesta.silver import areas_360_silver, fotos_360_silver, fotos_volteadas
+
+    frames = [
+        {  # actor en el simétrico del evento (100, 20): girada
+            "event_uuid": "girada",
+            "visible_area": [10.0, 10.0, 30.0, 10.0, 30.0, 70.0],
+            "freeze_frame": [
+                {"teammate": True, "actor": True, "keeper": False, "location": [20.0, 60.0]},
+                {"teammate": False, "actor": False, "keeper": False, "location": [25.0, 55.0]},
+            ],
+        },
+        {  # actor donde el evento: bien
+            "event_uuid": "bien",
+            "visible_area": [],
+            "freeze_frame": [
+                {"teammate": True, "actor": True, "keeper": False, "location": [50.0, 40.0]},
+            ],
+        },
+        {  # sin actor: no se puede saber, se deja
+            "event_uuid": "sin_actor",
+            "visible_area": [],
+            "freeze_frame": [
+                {"teammate": False, "actor": False, "keeper": False, "location": [5.0, 5.0]},
+            ],
+        },
+    ]
+    eventos = pd.DataFrame(
+        {"id": ["girada", "bien", "sin_actor"], "x": [100.0, 50.0, 60.0], "y": [20.0, 40.0, 40.0]}
+    )
+
+    volteadas = fotos_volteadas(frames, eventos)
+    fotos = fotos_360_silver(frames, volteadas)
+    areas = areas_360_silver(frames, volteadas)
+
+    assert volteadas == {"girada"}
+    girada = fotos[fotos.evento_id == "girada"][["x", "y"]].values.tolist()
+    assert girada == [[100.0, 20.0], [95.0, 25.0]]
+    assert fotos[fotos.evento_id == "sin_actor"][["x", "y"]].values.tolist() == [[5.0, 5.0]]
+    assert areas.set_index("evento_id").loc["girada", "poligono"] == [
+        [110.0, 70.0], [90.0, 70.0], [90.0, 10.0]
+    ]
+    assert fotos_volteadas(frames, None) == frozenset()

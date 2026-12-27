@@ -92,3 +92,32 @@ def test_linea_de_comandos_respeta_el_limite(tmp_path, sb):
 
     eventos = tmp_path / "bronze" / "eventos"
     assert sorted(ruta.name for ruta in eventos.iterdir()) == ["10.json", "20.json"]
+
+
+class _Error404(Exception):
+    """Como el HTTPError de requests con el que statsbombpy avisa de un 404."""
+
+    def __init__(self, codigo=404):
+        super().__init__(f"{codigo} Client Error")
+        self.response = type("Respuesta", (), {"status_code": codigo})()
+
+
+def test_un_partido_sin_360_se_descarga_igual(tmp_path, sb):
+    sb.frames.side_effect = _Error404()
+
+    rutas = bronze.descargar_partido(tmp_path, 10)
+
+    assert set(rutas) == {"eventos", "alineaciones"}
+    assert not bronze.ruta_bronze(tmp_path, "frames360", 10).exists()
+
+
+def test_otro_error_al_bajar_el_360_no_se_esconde(tmp_path, sb):
+    sb.frames.side_effect = _Error404(500)
+
+    with pytest.raises(_Error404):
+        bronze.descargar_partido(tmp_path, 10)
+
+
+def test_solo_los_tipos_pedidos(tmp_path, sb):
+    assert set(bronze.descargar_partido(tmp_path, 10, tipos=("eventos",))) == {"eventos"}
+    sb.frames.assert_not_called()

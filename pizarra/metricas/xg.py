@@ -5,6 +5,9 @@ usa el 360, para que sirvan también con los eventos del adaptador de Wyscout (l
 columnas que Wyscout no tiene cuentan como `False` o `Other`).
 """
 
+import os
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -137,7 +140,13 @@ COMPETICIONES_ENTRENAMIENTO = {
     "Copa África 2023": (1267, 107),
     "Bundesliga 2023/24": (9, 281),
 }
-RUTA_MODELO = "modelos/xg.joblib"
+# Ruta absoluta desde la raíz del repositorio, para que valga igual desde un script, la
+# API o el contenedor de Airflow (que monta `modelos/` en /opt/airflow/modelos). Se puede
+# cambiar con la variable de entorno PIZARRA_MODELO_XG.
+RUTA_MODELO = os.environ.get(
+    "PIZARRA_MODELO_XG",
+    str(Path(__file__).resolve().parents[2] / "modelos" / "xg.joblib"),
+)
 MODELO_LOGISTICO = "logistica"
 MODELO_ARBOLES = "gradient_boosting"
 PLIEGUES = 5

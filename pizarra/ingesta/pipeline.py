@@ -20,6 +20,7 @@ from pizarra.torneos import EURO_2024, TORNEOS
 from pizarra.ingesta.silver import (
     alineacion_silver,
     areas_360_silver,
+    fotos_volteadas,
     fotos_360_silver,
     cambio_tactico_silver,
     eventos_silver,
@@ -103,7 +104,8 @@ def transformar_partido(base, match_id, torneo=EURO_2024):
     ruta_360 = ruta_bronze(base, "frames360", match_id)
     if ruta_360.exists():
         frames = json.loads(ruta_360.read_text(encoding="utf-8"))
-        tablas_360 = (fotos_360_silver(frames), areas_360_silver(frames))
+        volteadas = fotos_volteadas(frames, tablas[1])
+        tablas_360 = (fotos_360_silver(frames, volteadas), areas_360_silver(frames, volteadas))
     else:
         tablas_360 = ()
     for tipo, tabla in zip(TABLAS_SILVER, tablas):
@@ -177,8 +179,13 @@ def calcular_xg_propio_gold(engine, base, modelo_xg=CARGAR):
     tiros ha actualizado.
     """
     if modelo_xg is CARGAR:
-        modelo_xg = xg.cargar_modelo()
+        try:
+            modelo_xg = xg.cargar_modelo()
+        except Exception:  # p. ej. otra versión de scikit-learn: no debe parar el DAG
+            registro.exception("No se ha podido cargar el modelo de xG propio")
+            modelo_xg = None
     if modelo_xg is None:
+        registro.warning("Sin modelo de xG propio en %s: no se calcula", xg.RUTA_MODELO)
         return 0
     engine = modelo.preparar_engine(engine)
     tabla = modelo.evento

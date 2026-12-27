@@ -33,6 +33,7 @@ from pizarra.ingesta.bronze import (  # noqa: E402
 from pizarra.ingesta.silver import eventos_silver  # noqa: E402
 from pizarra.metricas.xg import (  # noqa: E402
     COMPETICIONES_ENTRENAMIENTO,
+    RUTA_MODELO,
     entrenar_xg,
     evaluar_xg,
     guardar_modelo,
@@ -51,7 +52,7 @@ def tiros_de_competicion(base, comp, temporada, descargar=True):
     tiros = []
     for match_id in ids:
         if descargar:
-            descargar_partido(base, match_id)
+            descargar_partido(base, match_id, tipos=("eventos",))  # el xG no usa 360
         ruta = ruta_bronze(base, "eventos", match_id)
         if not ruta.exists():
             continue
@@ -145,7 +146,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Entrena y evalúa el xG propio.")
     parser.add_argument("--base", default="data", help="carpeta base de datos")
     parser.add_argument("--sin-descarga", action="store_true", help="usa solo lo que hay en Bronze")
-    parser.add_argument("--modelo", default="modelos/xg.joblib")
+    parser.add_argument("--modelo", default=RUTA_MODELO)
     parser.add_argument("--doc", default="docs/xg-propio.md")
     parser.add_argument("--grafico", default="docs/img/xg-calibracion.png")
     args = parser.parse_args(argv)
