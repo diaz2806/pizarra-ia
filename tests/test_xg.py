@@ -198,3 +198,17 @@ def test_script_escribe_informe_y_grafico(tmp_path):
     texto = script.informe_markdown(informe, evaluacion, fecha="2027-01-01")
     assert "xG de StatsBomb" in texto and "| 100 |" in texto
     assert "Ningún tiro de la Euro 2024" in texto
+
+
+def test_sin_tiros_con_coordenadas_no_hay_xg_propio():
+    from pizarra.metricas.xg import ModeloXg, xg_propio_eventos
+
+    class SinUso:
+        def predict_proba(self, _):
+            raise AssertionError("no debería predecir nada")
+
+    modelo = ModeloXg(SinUso(), tasa_penalti=0.78)
+    tiro = pd.DataFrame([{"tipo": "Shot", "x": None, "y": None, "period": 1}])
+
+    assert modelo.predecir(pd.DataFrame()).size == 0
+    assert xg_propio_eventos(tiro, modelo).isna().all()
