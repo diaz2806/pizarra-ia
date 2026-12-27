@@ -26,6 +26,7 @@ PREGUNTAS = {
     for caso in yaml.safe_load(
         (RAIZ / "eval" / "regresion" / "preguntas.yaml").read_text(encoding="utf-8")
     )
+    if caso.get("origen", "euro2024") == "euro2024"  # las de la Copa: test_evaluacion_copa
 }
 
 

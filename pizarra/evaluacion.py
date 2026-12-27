@@ -25,10 +25,16 @@ from pizarra.agentes.observador import Observador, tarjeta_de_expulsion
 from pizarra.consultas import _simplificar
 from pizarra.metricas.dominio import TRAMOS
 from pizarra.replay.fuente import ORDEN, ReplaySource
+from pizarra.torneos import torneo
 
 # xG a partir del cual un tiro que no es gol se propone como momento clave. Es más
-# bajo que el del Observador a propósito (ADR 0003).
+# bajo que `XG_OCASION` del Observador (0,3) a propósito (ADR 0003): el borrador
+# propone de más para que Alberto descarte a mano, y los momentos clave ya completados
+# de la Euro se hicieron con 0,2. Subirlo a 0,3 cambiaría esas referencias, y con ellas
+# la cobertura medida: las ocasiones de xG entre 0,2 y 0,3 cuentan como momento y el
+# Observador no avisa de ellas. El umbral del Observador no se toca (se quiere probar tal cual).
 XG_MOMENTO_OCASION = 0.2
+TORNEO_POR_DEFECTO = "euro2024"  # `torneo` de un fichero de momentos clave que no lo dice
 
 SEGUNDOS_JUEZ = 300.0  # `PIZARRA_JUEZ_SEGUNDOS`: tiempo máximo de cada llamada del juez
 
@@ -601,15 +607,20 @@ def resumir(casos):
     }
 
 
-def evaluar_observador(eventos, momentos, margen_min=2):
+def evaluar_observador(eventos, momentos, margen_min=2, rejilla=None):
     """Precisión y cobertura del Observador en un partido (`precision_cobertura`).
 
     Solo cuentan las alertas de los tipos que hay en `momentos`: de las demás no se
-    sabe si aciertan. Los momentos de un tipo que el Observador no tiene (`ocasion`)
-    sí bajan la cobertura.
+    sabe si aciertan. Los momentos de un tipo que el Observador no tiene (hoy todos
+    los de `momentos_borrador` tienen regla, también `ocasion`) bajarían la cobertura.
+    La alerta `ocasion` exige xG >= `XG_OCASION`, más que el de los momentos.
+
+    `rejilla` es la de `gold.xt_rejilla` (`rejilla_gold`). Con ella el Observador puede
+    emitir `amenaza_sostenida`, que se mide si hay momentos de ese tipo; sin ella esa
+    regla no avisa.
     """
     tipos = {momento["tipo"] for momento in momentos}
-    observador = Observador()
+    observador = Observador(rejilla=rejilla)
     alertas = [
         alerta
         for evento in ReplaySource(eventos, dormir=lambda segundos: None)
@@ -630,12 +641,16 @@ def es_borrador(fichero):
     return "BORRADOR" in str(fichero.get("nota", ""))
 
 
-def evaluar_observador_todos(carpeta, leer_eventos, margen_min=2):
+def evaluar_observador_todos(carpeta, leer_eventos, margen_min=2, rejilla=None):
     """Evalúa al Observador en cada `*.json` de `carpeta` (momentos clave).
 
     `leer_eventos(partido_id)` devuelve los eventos o lanza `FileNotFoundError`.
     Los borradores (`es_borrador`) y los partidos sin eventos no se miden: van a
     `sin_completar` y `sin_eventos`. Reutiliza `evaluar_observador`.
+
+    El torneo de cada partido es el `torneo` (origen) de su fichero; sin él, la Euro.
+    Cada partido lleva su `torneo`, y `torneos` agrupa por torneo los partidos medidos
+    con sus totales y las medias de precisión y cobertura (`None` si ninguno la tiene).
     """
     partidos, sin_completar, sin_eventos = [], [], []
     for ruta in sorted(carpeta.glob("*.json")):
@@ -649,46 +664,92 @@ def evaluar_observador_todos(carpeta, leer_eventos, margen_min=2):
         except FileNotFoundError:
             sin_eventos.append(partido_id)
             continue
-        resultado = evaluar_observador(eventos, fichero["momentos"], margen_min)
-        partidos.append({"partido_id": partido_id, **resultado})
+        resultado = evaluar_observador(eventos, fichero["momentos"], margen_min, rejilla)
+        partidos.append(
+            {
+                "partido_id": partido_id,
+                "torneo": fichero.get("torneo", TORNEO_POR_DEFECTO),
+                **resultado,
+            }
+        )
     return {
         "partidos": partidos,
+        "torneos": _por_torneo(partidos),
         "sin_completar": sin_completar,
         "sin_eventos": sin_eventos,
     }
 
 
-def observador_todos_markdown(resumen, fecha=None):
-    """Tabla Markdown de `evaluar_observador_todos`, con una fila de total.
+def _media(clave, partidos):
+    valores = [p[clave] for p in partidos if p[clave] is not None]
+    return sum(valores) / len(valores) if valores else None
 
-    La precisión y la cobertura del total son las medias de los partidos medidos.
+
+def _totales(partidos):
+    return {
+        "partidos": len(partidos),
+        "momentos": sum(p["momentos"] for p in partidos),
+        "alertas": sum(p["alertas"] for p in partidos),
+        "precision": _media("precision", partidos),
+        "cobertura": _media("cobertura", partidos),
+    }
+
+
+def _por_torneo(partidos):
+    """Torneo (origen) -> totales y medias de sus partidos, en orden de aparición."""
+    grupos = {}
+    for partido in partidos:
+        grupos.setdefault(partido["torneo"], []).append(partido)
+    return {torneo_: _totales(grupo) for torneo_, grupo in grupos.items()}
+
+
+def observador_todos_markdown(resumen, fecha=None):
+    """Tablas Markdown de `evaluar_observador_todos`: por torneo y por partido.
+
+    Primero una tabla con una columna por torneo (partidos, momentos, alertas,
+    precisión y cobertura) y otra de total; después, los partidos con su torneo.
+    La precisión y la cobertura de torneos y total son las medias de los partidos
+    medidos.
     """
 
     def porcentaje(valor):
         return "—" if valor is None else _porcentaje(valor)
 
-    def media(clave, partidos):
-        valores = [p[clave] for p in partidos if p[clave] is not None]
-        return sum(valores) / len(valores) if valores else None
+    def nombre(origen):
+        try:
+            return torneo(origen).nombre
+        except ValueError:
+            return origen
 
     partidos = resumen["partidos"]
+    torneos = resumen.get("torneos") or _por_torneo(partidos)
+    columnas = [(nombre(origen), datos) for origen, datos in torneos.items()]
+    columnas.append(("**Total**", _totales(partidos)))
     titulo = "# Observador en todos los partidos"
     lineas = [f"{titulo} ({fecha})" if fecha else titulo, ""]
     lineas += [
-        "| Partido | Momentos | Alertas | Precisión | Cobertura |",
-        "| --- | ---: | ---: | ---: | ---: |",
+        "| | " + " | ".join(cabecera for cabecera, _ in columnas) + " |",
+        "| --- |" + " ---: |" * len(columnas),
+    ]
+    for etiqueta, clave, formato in (
+        ("Partidos", "partidos", str),
+        ("Momentos", "momentos", str),
+        ("Alertas", "alertas", str),
+        ("Precisión", "precision", porcentaje),
+        ("Cobertura", "cobertura", porcentaje),
+    ):
+        celdas = " | ".join(formato(datos[clave]) for _, datos in columnas)
+        lineas.append(f"| {etiqueta} | {celdas} |")
+    lineas += [
+        "",
+        "| Partido | Torneo | Momentos | Alertas | Precisión | Cobertura |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
     ]
     for p in partidos:
         lineas.append(
-            f"| {p['partido_id']} | {p['momentos']} | {p['alertas']} | "
-            f"{porcentaje(p['precision'])} | {porcentaje(p['cobertura'])} |"
+            f"| {p['partido_id']} | {nombre(p['torneo'])} | {p['momentos']} | "
+            f"{p['alertas']} | {porcentaje(p['precision'])} | {porcentaje(p['cobertura'])} |"
         )
-    lineas.append(
-        f"| **Total** | {sum(p['momentos'] for p in partidos)} | "
-        f"{sum(p['alertas'] for p in partidos)} | "
-        f"{porcentaje(media('precision', partidos))} | "
-        f"{porcentaje(media('cobertura', partidos))} |"
-    )
     for titulo, clave in (
         ("Sin completar (borrador)", "sin_completar"),
         ("Sin eventos de Silver", "sin_eventos"),
