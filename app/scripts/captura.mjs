@@ -37,6 +37,9 @@ const RUTAS = {
   'mi-partido-wyscout-sin-xg': '/partido/2000000003',
   // T2601: un partido decidido en los penaltis: «(4–5 pen.)» bajo el resultado.
   'partido-tanda': '/partido/2000000004',
+  // T2903 (ADR 0015): la lista de directos y un partido a mitad (2H, 63'), con mocks.
+  'directo-lista': '/directo',
+  'directo-partido': '/directo/2100000001',
   // T2303: una ruta desconocida (captura `no-encontrada`); `sin-conexion` va en `sinConexion()`.
   'no-encontrada': '/jugada/que-no-existe',
 }

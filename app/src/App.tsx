@@ -16,6 +16,8 @@ import './estilos/animaciones.css'
 const Camisetas = lazy(() => import('./paginas/Camisetas/Camisetas'))
 const ComoFunciona = lazy(() => import('./paginas/ComoFunciona/ComoFunciona'))
 const Comparar = lazy(() => import('./paginas/Comparar/Comparar'))
+const Directo = lazy(() => import('./paginas/Directo/Directo'))
+const DirectoPartido = lazy(() => import('./paginas/Directo/DirectoPartido'))
 const Informe = lazy(() => import('./paginas/Informe/Informe'))
 const Jugador = lazy(() => import('./paginas/Jugador/Jugador'))
 const MiPartido = lazy(() => import('./paginas/MiPartido/MiPartido'))
@@ -117,6 +119,8 @@ export default function App() {
           <Route path="/torneo" element={<Torneo />} />
           <Route path="/rival" element={<Rival />} />
           <Route path="/mi-partido" element={<MiPartido />} />
+          <Route path="/directo" element={<Directo />} />
+          <Route path="/directo/:id" element={<DirectoPartido />} />
           <Route path="/camisetas" element={<Camisetas />} />
           <Route path="/como-funciona" element={<ComoFunciona />} />
           <Route path="*" element={<NoEncontrada />} />

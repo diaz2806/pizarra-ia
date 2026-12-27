@@ -1,12 +1,37 @@
-import { ArrowLeftRight, CircleHelp, Upload } from 'lucide-react'
+import { ArrowLeftRight, CircleHelp, Radio, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
+import { api, modoDemo } from '../../api'
+import { enJuego } from '../../paginas/Directo/estado'
 import { useTorneo } from '../../useTorneo'
 import estilos from './Cabecera.module.css'
 
+/**
+ * ¿Hay un partido jugándose ahora (ADR 0015)? Se mira al entrar y al cambiar de página; si la
+ * API no responde, el punto simplemente no sale. La demo estática no tiene directos.
+ */
+function useHayPartidoEnJuego(pathname: string): boolean {
+  const [hay, setHay] = useState(false)
+  useEffect(() => {
+    if (modoDemo) return
+    let vigente = true
+    api.directo().then(
+      ({ datos }) => vigente && setHay(datos.some((partido) => enJuego(partido.estado))),
+      () => vigente && setHay(false),
+    )
+    return () => {
+      vigente = false
+    }
+  }, [pathname])
+  return hay
+}
+
 export default function Cabecera() {
-  const enPartido = useLocation().pathname.startsWith('/partido/')
+  const { pathname } = useLocation()
+  const enPartido = pathname.startsWith('/partido/')
   const { torneo, enlace } = useTorneo()
+  const hayDirecto = useHayPartidoEnJuego(pathname)
 
   return (
     <header className={`${estilos.cabecera} no-imprimir`}>
@@ -18,6 +43,16 @@ export default function Cabecera() {
       </Link>
       <nav className={estilos.selector} aria-label="Partido">
         <span className={estilos.torneo}>{torneo.nombre}</span>
+        <Link to="/directo" className={estilos.cambiar}>
+          <Radio size={16} aria-hidden="true" />
+          <span className={estilos.texto}>En directo</span>
+          {hayDirecto && (
+            <>
+              <i className={estilos.enJuego} aria-hidden="true" />
+              <span className="solo-lectores">: hay un partido en juego</span>
+            </>
+          )}
+        </Link>
         <Link to="/mi-partido" className={estilos.cambiar}>
           <Upload size={16} aria-hidden="true" />
           <span className={estilos.texto}>Mi partido</span>
