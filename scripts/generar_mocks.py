@@ -35,6 +35,7 @@ from pizarra.ingesta.silver import partido_silver  # noqa: E402
 from pizarra.metricas.calcular import cargar_estilos, cargar_rejilla  # noqa: E402
 from pizarra.metricas.xt import rejilla_xt  # noqa: E402
 from pizarra.replay.fuente import ReplaySource  # noqa: E402
+from pizarra.selecciones import nombre_es  # noqa: E402
 
 FINAL = 3943043
 FIXTURES = RAIZ / "tests" / "fixtures"
@@ -232,6 +233,177 @@ def ejemplo_como_funciona(consultas):
     }
 
 
+def _frase_alerta(alerta):
+    """El guion del Analista para una alerta, según su tipo (T2701).
+
+    Solo usa cifras de la propia alerta (el Crítico las comprueba contra ella) y los
+    tipos que el replay de ejemplo no trae van sin cifras, porque no se pueden verificar.
+    """
+    d = alerta.datos
+    quien = nombre_es(alerta.seleccion)
+    if alerta.tipo == "gol":
+        return (
+            f"Gol de {quien} en el minuto {alerta.minuto}: lo marca {d['jugador']} con un "
+            f"tiro de xG {_numero(d['xg'], 2)}. Es una ocasión de las que se convierten "
+            "poco, así que el mérito está en el remate más que en la jugada previa."
+        )
+    if alerta.tipo == "amenaza_sostenida":
+        return (
+            f"{quien} sostiene la amenaza: suma un xT de {_numero(d['xt'], 2)} en "
+            f"{d['acciones']} acciones entre los minutos {d['desde_minuto']} y "
+            f"{d['hasta_minuto']}. Está instalada cerca del área rival y encadena "
+            "jugadas peligrosas sin soltar la posesión."
+        )
+    if alerta.tipo == "cambio_dominio":
+        return (
+            f"{quien} se hace con el dominio: su field tilt pasa de "
+            f"{_numero(d['field_tilt_anterior'], 0)} a {_numero(d['field_tilt'], 0)}, con "
+            f"{d['pases_ultimo_tercio']} de sus {d['pases_ultimo_tercio_total']} pases en "
+            "el último tercio. Junta el juego arriba y empuja al rival hacia su área."
+        )
+    if alerta.tipo == "racha_tiros":
+        return (
+            f"{quien} encadena {d['tiros']} tiros en {d['segundos']} segundos. Es una racha "
+            "de presión sobre la portería rival: el partido se juega cerca de su área."
+        )
+    if alerta.tipo == "cambio_sistema":
+        return (
+            f"{quien} cambia de dibujo y pasa a un {d['formacion']}. Busca reorganizar a "
+            "sus jugadores para cambiar el ritmo del partido."
+        )
+    if alerta.tipo == "penalti":
+        return f"Penalti para {quien}: una ocasión clara que cambia el partido."
+    if alerta.tipo == "ocasion":
+        return f"Ocasión de {quien}: llega con ventaja al remate y obliga a defender atrás."
+    if alerta.tipo == "expulsion":
+        return f"Expulsión en {quien}: se queda con uno menos y tendrá que defender más bajo."
+    raise AssertionError(f"Sin guion para la alerta {alerta.tipo}")
+
+
+def explicaciones(consultas, alertas):
+    """Una explicación del Analista por alerta del replay, con el guion de su tipo (T2701).
+
+    La clave es `tipo@minuto:segundo`. El Crítico tiene que darlas por verificadas.
+    """
+    resultado = {}
+    for alerta in alertas:
+        guion = _frase_alerta(alerta)
+        # Repetido por si el Crítico lo rechaza: así falla el `assert` con su veredicto.
+        llm = LLMFalso([guion] * (MAX_REESCRITURAS + 1))
+        respuesta = Analista(llm, consultas).explicar(alerta, FINAL)
+        assert respuesta.verificada, (alerta.tipo, respuesta.veredicto)
+        clave = f"{alerta.tipo}@{alerta.minuto}:{alerta.segundo}"
+        resultado[clave] = asdict(respuesta)
+    return resultado
+
+
+def _pregunta_con_guion(consultas, pregunta, herramienta, texto, argumentos=None):
+    """Una pregunta propuesta: una llamada real a la herramienta y un texto con sus cifras."""
+    llm = LLMFalso(
+        [
+            RespuestaLLM(
+                llamadas=[
+                    LlamadaHerramienta(
+                        "1", herramienta, {"partido_id": FINAL, **(argumentos or {})}
+                    )
+                ]
+            ),
+            texto,
+        ]
+    )
+    respuesta = Analista(llm, consultas).responder(pregunta, FINAL)
+    assert respuesta.verificada and not respuesta.veredicto.cifras_sin_respaldo, (
+        pregunta,
+        respuesta.veredicto,
+    )
+    return asdict(respuesta)
+
+
+def preguntas_propuestas(consultas):
+    """Las preguntas propuestas del chat (`Pregunta/propuestas.json`) con su guion (T2701).
+
+    Las cifras salen de lo que devuelven las herramientas, no están escritas a mano.
+    """
+    propuestas = json.loads(
+        (RAIZ / "app" / "src" / "componentes" / "Pregunta" / "propuestas.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    resumen = {f["seleccion"]: f for f in consultas.resumen_partido(FINAL)["datos"]}
+    esp, ing = resumen["Spain"], resumen["England"]
+    ppda = {f["seleccion"]: f["ppda"] for f in consultas.metricas_partido(FINAL)["datos"]}
+    tramos = {
+        (f["tramo"], f["seleccion"]): f for f in consultas.metricas_tramos(FINAL)["datos"]
+    }
+    ultimo = {s: tramos[("75-90+", s)] for s in SELECCIONES}
+    descanso = {s: tramos[("45-60", s)] for s in SELECCIONES}
+    assert esp["tiros"] > ing["tiros"] and ppda["Spain"] < ppda["England"]
+    assert ultimo["Spain"]["field_tilt"] > ultimo["England"]["field_tilt"]
+    assert descanso["England"]["tiros"] == 0 < descanso["Spain"]["tiros"]
+    guiones = {
+        "¿Cómo llegaron los goles?": (
+            "resumen_partido",
+            f"España marcó {esp['goles']} goles y Inglaterra {ing['goles']}. España llegó "
+            f"con {esp['tiros']} tiros y un xG de {_numero(esp['xg'], 2)}; Inglaterra, con "
+            f"{ing['tiros']} tiros y un xG de {_numero(ing['xg'], 2)}. El resultado "
+            "premia a quien generó las ocasiones más claras.",
+        ),
+        "¿Cómo presionó cada selección?": (
+            "metricas_partido",
+            f"España presionó más: su PPDA fue {_numero(ppda['Spain'], 1)} frente a "
+            f"{_numero(ppda['England'], 1)} de Inglaterra. Cuanto menor es el PPDA, "
+            "menos pases deja hacer al rival antes de intervenir.",
+        ),
+        "¿Quién dominó el último tramo?": (
+            "metricas_tramos",
+            f"España dominó el último tramo: su field tilt fue "
+            f"{_numero(ultimo['Spain']['field_tilt'], 1)} frente a "
+            f"{_numero(ultimo['England']['field_tilt'], 1)} de Inglaterra, que aun así "
+            f"tiró {ultimo['England']['tiros']} veces por {ultimo['Spain']['tiros']} de "
+            "España.",
+        ),
+        "¿Qué cambió después del descanso?": (
+            "metricas_tramos",
+            f"Tras el descanso, España disparó {descanso['Spain']['tiros']} veces en el "
+            f"primer cuarto de hora, con un xG de {_numero(descanso['Spain']['xg'], 2)}, "
+            "mientras Inglaterra no logró tirar. España salió a por el partido.",
+        ),
+    }
+    assert set(guiones) == set(propuestas), "Falta el guion de alguna pregunta propuesta"
+    return {
+        pregunta: _pregunta_con_guion(consultas, pregunta, *guiones[pregunta])
+        for pregunta in propuestas
+    }
+
+
+# Párrafos del informe de partido (`informe.PREGUNTAS`) y de selección: sin cifras, porque
+# las del informe ya están en sus tablas (T2701).
+LECTURA_PARTIDO = (
+    "Las dos selecciones empezaron con el mismo dibujo; la diferencia estuvo en quién "
+    "llevó la iniciativa con el balón, que fue España.",
+    "España presionó más: dejó menos pases al rival antes de intervenir. Inglaterra, en "
+    "cambio, recuperó el balón más arriba en el campo.",
+    "El dominio fue de España en la primera parte; en la segunda Inglaterra tuvo tramos "
+    "de más presencia en campo rival, pero el último tramo volvió a ser español.",
+    "España marcó más goles y generó más ocasiones; Inglaterra respondió con un gol que "
+    "mantuvo el partido abierto.",
+)
+LECTURA_SELECCION = {
+    "Spain": (
+        "El recorrido de España en estos datos se apoya en tener el balón y presionar "
+        "para recuperarlo.",
+        "Sus medias de PPDA y field tilt apuntan a una selección que presiona y juega "
+        "en campo rival.",
+    ),
+    "England": (
+        "El recorrido de Inglaterra en estos datos se apoya en un juego más directo y "
+        "reactivo.",
+        "Sus medias de PPDA y field tilt describen una selección que, en la final, "
+        "presionó menos y jugó menos en campo rival que su rival.",
+    ),
+}
+
+
 SELECCIONES = ("Spain", "England")
 # Con las dos selecciones de la final no hay torneo que agrupar en `ESTILOS_K` (3) estilos:
 # se agrupan en dos. Es una decisión solo de los datos de ejemplo.
@@ -252,7 +424,10 @@ def selecciones(engine, consultas):
     for nombre in SELECCIONES:
         estilo = consultas.estilo_juego(nombre)
         assert estilo["datos"], f"Sin estilo de {nombre} en el Gold de ejemplo"
-        informe = generar_informe_seleccion(nombre, Analista(LLMFalso(), consultas), consultas)
+        informe = generar_informe_seleccion(
+            nombre, Analista(LLMFalso(list(LECTURA_SELECCION[nombre])), consultas), consultas
+        )
+        assert "Párrafo no verificado" not in informe, informe
         ppda = consultas.metricas_partido(FINAL, nombre)["datos"][0]["ppda"]
         # El LLM falso recomienda con una cifra que sí está en los datos de la ficha.
         recomendacion = (
@@ -308,7 +483,6 @@ def main():
         pipeline.cargar_silver(engine, base, FINAL)
         pipeline.cargar_metricas_silver(engine, base, FINAL)
         consultas = Consultas(engine)
-        analista = Analista(LLMFalso(), consultas)
 
         partidos = lista_partidos(consultas)
         guardar("partidos.json", partidos)
@@ -353,12 +527,16 @@ def main():
         gol = next(alerta for alerta in alertas if alerta.tipo == "gol")
         guardar("selecciones.json", selecciones(engine, consultas))
         guardar("comprobar.json", comprobar())
+        preguntas = preguntas_propuestas(consultas)
+        explicacion_gol = explicaciones(consultas, [gol])[f"gol@{gol.minuto}:{gol.segundo}"]
         guardar(
             "respuestas.json",
             {
-                "explicar": asdict(analista.explicar(gol, FINAL)),
+                "explicar": explicacion_gol,
+                "explicaciones": explicaciones(consultas, alertas),
                 "rechazada": explicacion_rechazada(consultas, gol),
-                "pregunta": asdict(analista.responder("¿Cómo fue el partido?", FINAL)),
+                "preguntas": preguntas,
+                "pregunta": next(iter(preguntas.values())),
                 "ejemplo": ejemplo_como_funciona(consultas),
             },
         )
@@ -369,7 +547,10 @@ def main():
             "ejemplo-como-funciona.json",
             {"alerta": asdict(amenaza), "ejemplo": ejemplo_como_funciona(consultas)},
         )
-        markdown = generar_informe(FINAL, analista, consultas)
+        markdown = generar_informe(
+            FINAL, Analista(LLMFalso(list(LECTURA_PARTIDO)), consultas), consultas
+        )
+        assert "Párrafo no verificado" not in markdown, markdown
         guardar("informe.json", {"markdown": markdown})
         # El informe por secciones (`/informe/datos`): las mismas consultas, las alertas del
         # replay de arriba y el Markdown de ejemplo para la descarga.
