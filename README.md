@@ -254,6 +254,31 @@ Por la API: `POST /api/mi-partido/comprobar` (comprobar sin guardar), `POST /api
 aceptan desde la propia app (protección contra CSRF). Los datos de un proveedor comercial van con su
 licencia: no se publican en la demo.
 
+## Modo directo
+
+TacticFox puede leer un partido **mientras se juega** con [API-Football](https://www.api-football.com/)
+y grabarlo en Bronze, Silver y Gold (ADR [0015](docs/adr/0015-modo-directo-con-api-football.md)).
+Sin coordenadas: no hay xT, red de pases ni mapa de tiros de ese partido. Los datos de API-Football
+no se publican en la demo.
+
+- **La clave:** crea una cuenta gratuita en <https://dashboard.api-football.com/register> y copia la
+  clave del panel. Ponla en `.env` como `API_FOOTBALL_KEY=...` (no se sube al repo). El plan gratuito
+  da 100 peticiones al día: **cabe un partido al día**.
+- **Lanzarlo** (con la base de datos en marcha y `PIZARRA_DB_URL_ESCRITURA` en `.env`):
+
+  ```
+  python scripts/directo.py --fixture 1208397
+  python scripts/directo.py --buscar "Barcelona"
+  ```
+
+  `--buscar` gasta 1 petición en los partidos en juego y para si hay varios o ninguno.
+  Antes del partido espera a la hora de inicio sin gastar peticiones; en juego pregunta cada 80 s
+  (`--cada`, mínimo 60), cada 5 min en el descanso, y para en `FT`, `AET` o `PEN`.
+- **Presupuesto:** el contador del día (UTC) está en `data/directo/cupo-<fecha>.json`; al llegar a
+  `API_FOOTBALL_MAX_DIA` (95 por defecto) el proceso se para y lo dice. También se para si la API
+  informa de que no quedan peticiones. Un fallo de red o un 5xx no lo para: espera 30 s y reintenta.
+- Cada respuesta queda en crudo en `data/directo/<fixture>/<n>.json`.
+
 ## Servidor MCP `pizarra-mcp`
 
 Expone Gold como 17 herramientas de solo lectura (el catálogo de `pizarra/herramientas.py`,

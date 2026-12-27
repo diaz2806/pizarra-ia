@@ -13,39 +13,24 @@ un partido terminado se graba por su id.
 
 import argparse
 import json
-import os
 import sys
-import urllib.parse
-import urllib.request
 from datetime import datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-BASE = "https://v3.football.api-sports.io"
+sys.path.insert(0, str(RAIZ))
+
+from pizarra.ingesta import directo  # noqa: E402
+
 SALIDA = RAIZ / "tests" / "fixtures" / "api_football"
 
 
-def clave():
-    valor = os.environ.get("API_FOOTBALL_KEY")
-    env = RAIZ / ".env"
-    if not valor and env.exists():
-        for linea in env.read_text(encoding="utf-8-sig").splitlines():
-            nombre, _, resto = linea.partition("=")
-            if nombre.strip() == "API_FOOTBALL_KEY":
-                valor = resto.strip().strip('"').strip("'")
-    if not valor:
-        sys.exit("Falta API_FOOTBALL_KEY (en el entorno o en .env).")
-    return valor
-
-
 def pedir(ruta, parametros):
-    url = f"{BASE}/{ruta}?{urllib.parse.urlencode(parametros)}"
-    peticion = urllib.request.Request(url, headers={"x-apisports-key": clave()})
-    with urllib.request.urlopen(peticion, timeout=30) as respuesta:
-        quedan = respuesta.headers.get("x-ratelimit-requests-remaining")
-        datos = json.load(respuesta)
-    if datos.get("errors"):
-        sys.exit(f"La API devolvió errores: {datos['errors']}")
+    """La petición de `pizarra.ingesta.directo`, con los errores como salida del script."""
+    try:
+        datos, quedan = directo.pedir(ruta, parametros)
+    except (directo.ErrorClave, directo.ErrorRed, directo.ErrorApi) as error:
+        sys.exit(str(error))
     print(f"Peticiones que quedan hoy: {quedan}")
     return datos
 
