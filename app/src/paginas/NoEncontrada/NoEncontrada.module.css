@@ -12,6 +12,14 @@
   text-align: center;
 }
 
+/* Contenido del panel envuelto en un `role="alert"` (Sin conexión): mismo reparto. */
+.aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--espacio-lg);
+}
+
 .titulo {
   margin: 0;
   font-family: var(--cond);

@@ -88,10 +88,13 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
   const hayPropio = datos.datos.some((tiro) => tiro.xg_propio != null)
   const sinStatsBomb = datos.datos.every((tiro) => tiro.xg === null)
   const conInterruptor = hayPropio && !sinStatsBomb && partido.fase === 'Final' && partido.origen !== 'subido'
-  const usaPropio = hayPropio && (sinStatsBomb || (conInterruptor && elegido === 'propio'))
-  const tiros = usaPropio
-    ? datos.datos.map((tiro) => ({ ...tiro, xg: tiro.xg_propio ?? null }))
-    : datos.datos
+  const usaPropio = conInterruptor && elegido === 'propio'
+  // Con el interruptor en «xG propio», todos el propio; si no, cada tiro el de StatsBomb y,
+  // sin él, el propio (como `fuente_xg` en la API): un partido mixto no pierde ningún xG.
+  const tiros = datos.datos.map((tiro) => ({
+    ...tiro,
+    xg: usaPropio ? (tiro.xg_propio ?? null) : (tiro.xg ?? tiro.xg_propio ?? null),
+  }))
   const goles = tiros.filter((tiro) => tiro.es_gol).length
   const resumen = `Mapa de tiros: ${tiros.length} tiros y ${goles} goles. Cada selección ataca hacia la portería rival.`
 
@@ -99,7 +102,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
     <>
       {titulo}
       {conInterruptor && (
-        <div role="group" aria-label="Modelo de xG" className={estilos.leyenda}>
+        <div role="group" aria-label="Modelo de xG" className={estilos.opciones}>
           {(['statsbomb', 'propio'] as const).map((opcion) => (
             <button
               key={opcion}
@@ -155,7 +158,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
           <i className={estilos.punto} style={{ background: 'var(--amarilla)' }} />
           Gol
         </span>
-        <span>Tamaño = {usaPropio ? 'xG propio (modelo de TacticFox)' : 'xG'}</span>
+        <span>Tamaño = {usaPropio || (sinStatsBomb && hayPropio) ? 'xG propio (modelo de TacticFox)' : 'xG'}</span>
         {tiros.some((tiro) => tiro.xg === null) && <span>Trazo discontinuo = sin xG (tamaño fijo)</span>}
         <span>Círculo vacío = tiro sin gol</span>
       </div>

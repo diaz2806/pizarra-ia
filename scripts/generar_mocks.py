@@ -164,7 +164,22 @@ def partido_con_tanda(partidos):
 ID_SUBIDO_WYSCOUT = ID_SUBIDO + 2
 
 
-def subido_sin_xg(partidos, metricas):
+def xg_propio_de_ejemplo(tiros):
+    """Los tiros de la final con un `xg_propio` de ejemplo (ADR 0017).
+
+    El Gold de ejemplo no tiene modelo entrenado (`scripts/entrenar_xg.py` necesita
+    descargar cuatro torneos), así que en los datos de ejemplo el xG propio se inventa a
+    partir del de StatsBomb: lo justo para que el interruptor «xG StatsBomb | xG propio» y
+    las notas de la app salgan en las capturas. No es el modelo de verdad.
+    """
+    copia = json.loads(json.dumps(tiros))
+    for tiro in copia["datos"]:
+        if tiro.get("xg") is not None:
+            tiro["xg_propio"] = round(min(0.95, tiro["xg"] * 0.85 + 0.02), 2)
+    return copia
+
+
+def subido_sin_xg(partidos, metricas, tiros=None):
     """Un partido subido de Wyscout de ejemplo (T1402): la final, con otro id y sin xG.
 
     Wyscout no trae xG, así que `resumen_partido` lo manda como `null` (no 0). Aquí se
@@ -181,7 +196,15 @@ def subido_sin_xg(partidos, metricas):
         fila["xg"] = None
     for fila in sin_xg["tramos"]["datos"]:
         fila["xg"] = None
-    return {"partido": partido, "metricas": sin_xg}
+    resultado = {"partido": partido, "metricas": sin_xg}
+    if tiros is not None:
+        # Como llegarían de la API: sin xG de StatsBomb y con el propio (`fuente_xg`).
+        sin_statsbomb = json.loads(json.dumps(tiros))
+        for tiro in sin_statsbomb["datos"]:
+            tiro["xg"] = None
+            tiro["fuente_xg"] = "propio" if tiro.get("xg_propio") is not None else None
+        resultado["tiros"] = sin_statsbomb
+    return resultado
 
 
 def jugadores(consultas):
@@ -495,7 +518,7 @@ def main():
             "resumen": consultas.resumen_partido(FINAL),
         }
         guardar("metricas.json", metricas_final)
-        guardar("subido-wyscout.json", subido_sin_xg(partidos, metricas_final))
+        guardar("subido-wyscout.json", subido_sin_xg(partidos, metricas_final, xg_propio_de_ejemplo(consultas.tiros(FINAL))))
         guardar(
             "red-pases.json",
             {
@@ -504,7 +527,8 @@ def main():
             },
         )
         guardar("xt-jugadores.json", consultas.xt_ranking(FINAL))
-        guardar("tiros.json", consultas.tiros(FINAL))
+        tiros_final = xg_propio_de_ejemplo(consultas.tiros(FINAL))
+        guardar("tiros.json", tiros_final)
         # Sin Gold completo no hay `gold.xt_rejilla`: se carga la entrenada con la propia
         # final (como el xT del replay) para que la capa Amenaza tenga datos.
         eventos_final = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")
@@ -534,7 +558,10 @@ def main():
             {
                 "explicar": explicacion_gol,
                 "explicaciones": explicaciones(consultas, alertas),
-                "rechazada": explicacion_rechazada(consultas, gol),
+                # Una alerta táctica: las de gol tienen texto de respaldo (#275).
+                "rechazada": explicacion_rechazada(
+                    consultas, next(a for a in alertas if a.tipo == "cambio_sistema")
+                ),
                 "preguntas": preguntas,
                 "pregunta": next(iter(preguntas.values())),
                 "ejemplo": ejemplo_como_funciona(consultas),

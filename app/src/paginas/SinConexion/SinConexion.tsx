@@ -17,16 +17,19 @@ export default function SinConexion({
 }) {
   useTituloPagina('Sin conexión')
   return (
-    <main className={estilos.pagina} role="alert" data-sin-conexion>
-      <h1 className={estilos.titulo}>Sin conexión con la API</h1>
-      <p className={estilos.texto}>
-        No hay conexión con la API. Comprueba la conexión y vuelve a intentarlo.
-      </p>
-      <div className={estilos.salidas}>
-        <button type="button" className="boton-principal" onClick={alReintentar}>
-          Reintentar
-        </button>
-        {children}
+    // `main` sigue siendo la región principal; el aviso va dentro, en su propio `role="alert"`.
+    <main className={estilos.pagina} data-sin-conexion>
+      <div role="alert" className={estilos.aviso}>
+        <h1 className={estilos.titulo}>Sin conexión con la API</h1>
+        <p className={estilos.texto}>
+          No hay conexión con la API. Comprueba la conexión y vuelve a intentarlo.
+        </p>
+        <div className={estilos.salidas}>
+          <button type="button" className="boton-principal" onClick={alReintentar}>
+            Reintentar
+          </button>
+          {children}
+        </div>
       </div>
     </main>
   )

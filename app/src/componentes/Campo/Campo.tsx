@@ -123,9 +123,9 @@ export default function Campo({
           {/* Debajo de las jugadas: la estructura de los dos equipos y, encima, el juego. */}
           {ver360 && (
             <Vista360
-              foto={foto.foto}
-              anterior={foto.anterior}
-              sinImagen={sinImagen360}
+              foto={eventoActual ? foto.foto : null}
+              anterior={eventoActual ? foto.anterior : null}
+              sinImagen={sinImagen360 || foto.desfasada}
               lados={campo}
             />
           )}
@@ -165,9 +165,14 @@ export default function Campo({
           </div>
         )}
         {aviso && <p className={estilos.aviso}>{aviso}</p>}
-        {sinImagen360 && (
-          <p className={estilos.nota360} role="status" data-sin-360>
-            Sin imagen 360 en este momento
+        {/* Siempre montada: un lector de pantalla anuncia el cambio de texto de una región viva. */}
+        {ver360 && (
+          <p
+            className={sinImagen360 ? estilos.nota360 : estilos.nota360Oculta}
+            role="status"
+            data-sin-360={sinImagen360 || undefined}
+          >
+            {sinImagen360 ? 'Sin imagen 360 en este momento' : ''}
           </p>
         )}
       </div>

@@ -637,6 +637,8 @@ const ID_SUBIDO_WYSCOUT = 2_000_000_003
 const wyscout = subidoWyscoutJson as unknown as {
   partido: Consulta<Partido>
   metricas: Metricas
+  /** Los tiros de la final sin xG de StatsBomb y con el propio (ADR 0017). */
+  tiros: Consulta<TiroDePartido[]>
 }
 
 function conWyscout(base: ClienteApi): ClienteApi {
@@ -646,6 +648,7 @@ function conWyscout(base: ClienteApi): ClienteApi {
       if (args[0] !== ID_SUBIDO_WYSCOUT) return metodo(...args)
       if (nombre === 'partido') return Promise.resolve(wyscout.partido)
       if (nombre === 'metricas') return Promise.resolve(conPartidoId(wyscout.metricas, ID_SUBIDO_WYSCOUT))
+      if (nombre === 'tiros') return Promise.resolve(conPartidoId(wyscout.tiros, ID_SUBIDO_WYSCOUT))
       const resultado = metodo(FINAL, ...args.slice(1))
       return resultado instanceof Promise
         ? resultado.then((r) => conPartidoId(r, ID_SUBIDO_WYSCOUT))
