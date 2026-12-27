@@ -125,6 +125,11 @@ main:has(> [data-forma]) {
   min-height: 100svh;
 }
 
+/* En el panel «Sin conexión» el pie no repite que son datos de ejemplo (T2705). */
+.app:has([data-sin-conexion]) .pie-ejemplo {
+  display: none;
+}
+
 .pie {
   margin-top: 28px;
   color: var(--cal-tenue);

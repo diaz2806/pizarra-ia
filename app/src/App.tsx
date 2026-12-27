@@ -126,7 +126,9 @@ export default function App() {
       </ProveedorFuentes>
       <footer className="pie">
         Datos de StatsBomb Open Data.
-        {usaMocks && ' Estás viendo datos de ejemplo, sin conexión con la API.'}
+        {usaMocks && (
+          <span className="pie-ejemplo"> Estás viendo datos de ejemplo, sin conexión con la API.</span>
+        )}
       </footer>
     </div>
   )

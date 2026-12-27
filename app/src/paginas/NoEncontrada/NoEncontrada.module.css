@@ -29,6 +29,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: var(--espacio-md);
 }
 
@@ -46,6 +47,23 @@
 }
 
 .enlace:hover {
+  border-color: var(--amarilla);
+}
+
+/* Salida secundaria dentro de «Sin conexión»: como `.enlace`, objetivo táctil de 44 px. */
+.salidas > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--espacio-xl);
+  border: 1px solid var(--linea);
+  border-radius: 999px;
+  background: var(--grada-alta);
+  color: var(--cal);
+  text-decoration: none;
+}
+
+.salidas > a:hover {
   border-color: var(--amarilla);
 }
 
