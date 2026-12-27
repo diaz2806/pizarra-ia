@@ -36,12 +36,16 @@ PREGUNTAS = (
 RESULTADOS = {"G": "Victoria", "E": "Empate", "P": "Derrota"}
 
 
-def generar_informe_seleccion(seleccion, analista, consultas):
-    """Markdown con el informe de una selección (nombre o id en Gold).
+def generar_informe_seleccion(seleccion, analista, consultas, origen="euro2024"):
+    """Markdown con el informe de una selección (nombre o id en Gold) en el torneo `origen`.
 
     Lanza `ValueError` si la selección no existe, no ha jugado o no tiene métricas.
     """
-    listado = consultas.listar_partidos()
+    listado = (
+        consultas.listar_partidos()
+        if origen == "euro2024"
+        else consultas.listar_partidos(origen=origen)
+    )
     ident, nombre = _buscar(seleccion, listado["datos"])
     propios = [
         fila

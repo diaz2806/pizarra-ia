@@ -15,7 +15,9 @@ Variables de entorno:
 
 Uso: python scripts/evaluar.py --partido 3943043
      python scripts/evaluar.py --partido 3942819 --borrador   (momentos clave)
-     python scripts/evaluar.py --observador-todos   (resumen del Observador)
+     python scripts/evaluar.py --partido 3943077 --borrador   (final de la Copa América)
+     python scripts/evaluar.py --observador-todos   (Observador, por torneo; con
+                     PIZARRA_DB_URL usa la rejilla de xT de Gold)
 """
 
 import argparse
@@ -29,6 +31,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))  # para importar `pizarra` al lanzarlo como script
 
 import yaml  # noqa: E402
+from sqlalchemy import create_engine  # noqa: E402
 
 from pizarra.agentes.llm import crear_llm  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
@@ -45,7 +48,10 @@ from pizarra.evaluacion import (  # noqa: E402
     resumir,
 )
 from pizarra.gold.modelo import aviso_base_desactualizada, columnas_que_faltan  # noqa: E402
+from pizarra.ingesta.bronze import ruta_bronze  # noqa: E402
 from pizarra.ingesta.pipeline import leer_eventos_silver  # noqa: E402
+from pizarra.metricas.calcular import rejilla_gold  # noqa: E402
+from pizarra.torneos import EURO_2024, TORNEOS  # noqa: E402
 
 PARTIDO_DE_LAS_PREGUNTAS = 3943043
 PREGUNTAS = RAIZ / "eval" / "regresion" / "preguntas.yaml"
@@ -91,6 +97,12 @@ def main(argumentos=None):
         help="no evalúa: escribe el borrador de momentos clave del partido desde "
         "Silver (PIZARRA_DATOS) para completarlo a mano",
     )
+    parser.add_argument(
+        "--torneo",
+        choices=[t.origen for t in TORNEOS],
+        help="con --borrador, el torneo del partido (por defecto, el de las listas de "
+        "partidos de Bronze, o la Euro)",
+    )
     opciones = parser.parse_args(argumentos)
     if opciones.observador_todos:
         _observador_todos(opciones.salida)
@@ -99,7 +111,7 @@ def main(argumentos=None):
         parser.error("hace falta --partido o --observador-todos")
     partido_id = opciones.partido
     if opciones.borrador:
-        _escribir_borrador(partido_id)
+        _escribir_borrador(partido_id, opciones.torneo)
         return
     todas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
     preguntas = [
@@ -195,11 +207,51 @@ def _datos():
     return os.environ.get("PIZARRA_DATOS") or RAIZ / "data"
 
 
+def _rejilla():
+    """La rejilla de xT de Gold si hay base, para que se mida `amenaza_sostenida`.
+
+    Sin `PIZARRA_DB_URL`, sin rejilla o sin poder leerla, `None` (y se avisa): el
+    Observador sigue midiéndose, pero esa regla no avisa.
+    """
+    url = os.environ.get(VARIABLE_URL)
+    if not url:
+        print("Aviso: sin PIZARRA_DB_URL no hay rejilla de xT; no se mide amenaza_sostenida.")
+        return None
+    try:
+        rejilla = rejilla_gold(create_engine(url))
+    except Exception as error:  # la URL puede llevar la clave: solo el tipo
+        print(f"Aviso: no se ha podido leer la rejilla de xT ({type(error).__name__}).")
+        return None
+    if rejilla is None:
+        print("Aviso: Gold no tiene rejilla de xT; no se mide amenaza_sostenida.")
+    return rejilla
+
+
+def _torneo_de(partido_id, datos, preferido=None):
+    """Origen del torneo de un partido: el pedido o el de la lista de Bronze que lo tiene.
+
+    Sin ninguna de las dos cosas, la Euro.
+    """
+    if preferido:
+        return preferido
+    for torneo in TORNEOS:
+        ruta = ruta_bronze(datos, "partidos", f"{torneo.competicion_id}_{torneo.temporada_id}")
+        try:
+            lista = json.loads(ruta.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if any(partido.get("match_id") == int(partido_id) for partido in lista):
+            return torneo.origen
+    return EURO_2024.origen
+
+
 def _observador_todos(salida, momentos=None):
     """Escribe `observador-<fecha>.md` con todos los momentos clave completados."""
     datos = _datos()
     resumen = evaluar_observador_todos(
-        momentos or MOMENTOS, lambda partido_id: leer_eventos_silver(datos, partido_id)
+        momentos or MOMENTOS,
+        lambda partido_id: leer_eventos_silver(datos, partido_id),
+        rejilla=_rejilla(),
     )
     fecha = f"{datetime.now():%Y-%m-%d}"
     salida.mkdir(parents=True, exist_ok=True)
@@ -212,8 +264,13 @@ def _observador_todos(salida, momentos=None):
     return destino
 
 
-def _escribir_borrador(partido_id):
-    """Guarda `momentos_clave/<partido>.json` como borrador; no pisa uno existente."""
+def _escribir_borrador(partido_id, torneo=None):
+    """Guarda `momentos_clave/<partido>.json` como borrador; no pisa uno existente.
+
+    Vale para cualquier torneo con eventos en Silver (Euro o Copa América). El fichero
+    lleva el `torneo` (origen) para agrupar la evaluación; sin `torneo`, se busca en las
+    listas de partidos de Bronze.
+    """
     destino = MOMENTOS / f"{partido_id}.json"
     if destino.exists():
         raise SystemExit(f"Ya existe {destino}: no se sobrescribe")
@@ -223,6 +280,7 @@ def _escribir_borrador(partido_id):
         raise SystemExit(f"Faltan los eventos de Silver: {error.filename}") from None
     fichero = {
         "partido_id": partido_id,
+        "torneo": _torneo_de(partido_id, _datos(), torneo),
         "borrador": True,
         "nota": "BORRADOR generado con pizarra.evaluacion.momentos_borrador. "
         "Pendiente de completar a mano; al terminar, poner borrador a false. "
@@ -248,7 +306,7 @@ def _observador(partido_id):
         print(f"Observador sin evaluar: no existe {error.filename}")
         return None
     return {
-        **evaluar_observador(eventos, fichero["momentos"]),
+        **evaluar_observador(eventos, fichero["momentos"], rejilla=_rejilla()),
         "borrador": fichero["borrador"],
     }
 

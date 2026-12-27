@@ -88,6 +88,7 @@ Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…).
 | Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
 | --- | --- | --- | --- | --- | --- |
 | `fase` | query | texto o nulo | no |  |  |
+| `torneo` | query | texto | no | `euro2024` |  |
 
 **Respuesta**
 
@@ -431,6 +432,7 @@ Estilo de juego de la selección en el torneo, con las que se le parecen.
 | Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
 | --- | --- | --- | --- | --- | --- |
 | `seleccion` | path | texto | sí |  |  |
+| `torneo` | query | texto | no | `euro2024` |  |
 
 **Respuesta**
 
@@ -448,6 +450,7 @@ Informe de la selección en Markdown (nombre o id), guardado en `informes/`.
 | --- | --- | --- | --- | --- | --- |
 | `seleccion` | path | texto | sí |  |  |
 | `regenerar` | query | booleano | no | `False` |  |
+| `torneo` | query | texto | no | `euro2024` |  |
 
 **Respuesta**
 
@@ -465,6 +468,7 @@ Informe de la selección en Markdown (nombre o id), guardado en `informes/`.
 | --- | --- | --- | --- | --- | --- |
 | `seleccion` | path | texto | sí |  |  |
 | `regenerar` | query | booleano | no | `False` |  |
+| `torneo` | query | texto | no | `euro2024` |  |
 
 **Respuesta**
 
@@ -481,6 +485,7 @@ Los máximos goleadores del torneo, con el xG de sus tiros.
 | Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
 | --- | --- | --- | --- | --- | --- |
 | `limite` | query | entero | no | `10` |  |
+| `torneo` | query | texto | no | `euro2024` |  |
 
 **Respuesta**
 
@@ -521,6 +526,22 @@ Como `/api/partidos/{partido_id}/pregunta/flujo`, sobre todo el torneo.
 ## `GET /api/torneo/ranking`
 
 Una fila por selección con sus cifras de todo el torneo, de más a menos goles.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `torneo` | query | texto | no | `euro2024` |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
+## `GET /api/torneos`
+
+Los torneos que hay (`origen` es el valor de `?torneo=`), la Euro primero.
 
 **Respuesta**
 

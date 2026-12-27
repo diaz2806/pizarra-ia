@@ -23,6 +23,7 @@ from pizarra.metricas.calcular import rejilla_gold
 from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO
 from pizarra.metricas.lectura import lectura_partido, lectura_tramos, lectura_xt
 from pizarra.metricas.xt import COLUMNAS, FILAS, xt_por_zonas
+from pizarra.torneos import TORNEOS
 
 # El mismo formato ("4-2-3-1") que la formación inicial de las métricas.
 from pizarra.metricas.formaciones import _presentar as presentar_formacion
@@ -215,24 +216,35 @@ class Consultas:
         tabla = modelo.seleccion.c
         return self._filas(select(tabla.nombre).where(tabla.id == seleccion_id))[0]["nombre"]
 
-    def _selecciones_solo_subidas(self):
-        """Ids de las selecciones que solo aparecen en partidos subidos."""
-        por_origen = {modelo.ORIGEN_EURO: set(), modelo.ORIGEN_SUBIDO: set()}
+    def _selecciones_de_otros_origenes(self, origen):
+        """Ids de las selecciones que solo aparecen en partidos de otro origen."""
+        propias, ajenas = set(), set()
         tabla = modelo.partido.c
         for fila in self._filas(select(tabla.origen, tabla.local_id, tabla.visitante_id)):
-            por_origen.setdefault(fila["origen"], set()).update(
-                (fila["local_id"], fila["visitante_id"])
-            )
-        return por_origen[modelo.ORIGEN_SUBIDO] - por_origen[modelo.ORIGEN_EURO]
+            destino = propias if fila["origen"] == origen else ajenas
+            destino.update((fila["local_id"], fila["visitante_id"]))
+        return ajenas - propias
+
+    def _selecciones_del_origen(self, origen):
+        """Ids (ordenados) de las selecciones que han jugado algún partido de `origen`."""
+        tabla = modelo.partido.c
+        ids = set()
+        for fila in self._filas(
+            select(tabla.local_id, tabla.visitante_id).where(tabla.origen == origen)
+        ):
+            ids.update((fila["local_id"], fila["visitante_id"]))
+        return sorted(ids)
 
     def listar_partidos(self, fase=None, origen=modelo.ORIGEN_EURO):
         """Partidos por fecha; `fase` como en StatsBomb (`Group Stage`, `Final`…).
 
-        Por defecto solo los de la Euro 2024. `origen='subido'` da los que ha subido el
-        usuario (ADR 0010) y `'todos'`, unos y otros. Cada partido trae su `origen`.
+        Por defecto solo los de la Euro 2024. `origen` es un torneo (`copa_america2024`,
+        ADR 0016), `'subido'` para los que ha subido el usuario (ADR 0010) o `'todos'`.
+        Cada partido trae su `origen`.
         """
-        if origen not in (modelo.ORIGEN_EURO, modelo.ORIGEN_SUBIDO, "todos"):
-            raise ValueError(f"`origen` no admite {origen!r}: euro2024, subido o todos")
+        validos = (*(t.origen for t in TORNEOS), modelo.ORIGEN_SUBIDO, "todos")
+        if origen not in validos:
+            raise ValueError(f"`origen` no admite {origen!r}: {', '.join(validos)}")
         consulta = _consulta_partidos()
         if fase is not None:
             consulta = consulta.where(
@@ -563,9 +575,9 @@ class Consultas:
         respuesta["fuente"]["truncado"] = len(ocasiones) > limite
         return respuesta
 
-    def ranking_torneo(self, seleccion=None):
-        """Una fila por selección con sus cifras de todo el torneo (o solo la de
-        `seleccion`, por nombre o id).
+    def ranking_torneo(self, seleccion=None, origen=modelo.ORIGEN_EURO):
+        """Una fila por selección con sus cifras de todo el torneo `origen` (la Euro por
+        defecto; ADR 0016), o solo la de `seleccion`, por nombre o id.
 
         Cuenta solo los partidos con eventos en Gold (`partidos`); una selección que no
         ha jugado sale con `partidos` 0 y el resto a 0 o nulo, sin dividir por cero.
@@ -579,9 +591,9 @@ class Consultas:
 
         De más a menos goles; a igualdad, más xG y luego el nombre.
         """
-        # Los partidos subidos (ADR 0010) no cuentan: `listar_partidos()` solo da los de
-        # la Euro y aquí no salen las selecciones que solo han jugado uno subido.
-        solo_subidas = self._selecciones_solo_subidas()
+        # Los partidos de otro origen (subidos, ADR 0010, u otro torneo) no cuentan: aquí
+        # no salen las selecciones que solo han jugado uno de ellos.
+        ajenas = self._selecciones_de_otros_origenes(origen)
         filas = {
             fila["id"]: {
                 "seleccion_id": fila["id"],
@@ -596,7 +608,7 @@ class Consultas:
                 "_tilt": [],
             }
             for fila in self._filas(select(modelo.seleccion.c.id, modelo.seleccion.c.nombre))
-            if fila["id"] not in solo_subidas
+            if fila["id"] not in ajenas
         }
         ppda = {
             (fila["partido_id"], fila["seleccion_id"]): fila["ppda"]
@@ -608,7 +620,7 @@ class Consultas:
                 )
             )
         }
-        for partido in self.listar_partidos()["datos"]:
+        for partido in self.listar_partidos(origen=origen)["datos"]:
             for resumen in self.resumen_partido(partido["id"])["datos"]:
                 fila = filas[resumen["seleccion_id"]]
                 fila["partidos"] += 1
@@ -658,10 +670,11 @@ class Consultas:
             modelo.partido,
             metricas.metrica_partido,
             seleccion_id=seleccion_id,
+            origen=None if origen == modelo.ORIGEN_EURO else origen,
         )
 
-    def goleadores_torneo(self, limite=10):
-        """Los máximos goleadores del torneo, con el xG de todos sus tiros.
+    def goleadores_torneo(self, limite=10, origen=modelo.ORIGEN_EURO):
+        """Los máximos goleadores del torneo `origen` (la Euro por defecto), con el xG de todos sus tiros.
 
         `goles`: tiros que acaban en gol, sin la tanda de penaltis; un gol en propia
         puerta no cuenta para quien lo mete. `xg`: suma del xG de todos sus tiros
@@ -695,9 +708,7 @@ class Consultas:
                 evento.tipo == "Shot",
                 evento.periodo < TANDA_DE_PENALTIS,
                 evento.partido_id.in_(
-                    select(modelo.partido.c.id).where(
-                        modelo.partido.c.origen == modelo.ORIGEN_EURO
-                    )
+                    select(modelo.partido.c.id).where(modelo.partido.c.origen == origen)
                 ),
             )
             .group_by(
@@ -721,11 +732,9 @@ class Consultas:
                 .where(
                     tabla.c.jugador_id.in_(ids),
                     tabla.c.dorsal.is_not(None),
-                    # Solo la Euro: un partido subido no cambia el dorsal del torneo.
+                    # Solo el torneo: un partido de otro origen no cambia su dorsal.
                     tabla.c.partido_id.in_(
-                        select(modelo.partido.c.id).where(
-                            modelo.partido.c.origen == modelo.ORIGEN_EURO
-                        )
+                        select(modelo.partido.c.id).where(modelo.partido.c.origen == origen)
                     ),
                 )
                 .group_by(tabla.c.jugador_id)
@@ -751,6 +760,7 @@ class Consultas:
             modelo.jugador,
             modelo.alineacion,
             limite=limite,
+            origen=None if origen == modelo.ORIGEN_EURO else origen,
         )
 
     def tiros(self, partido_id):
@@ -1591,8 +1601,12 @@ class Consultas:
             )
         return _respuesta(datos, *fuente, partido_id=partido_id)
 
-    def estilo_juego(self, seleccion):
-        """Estilo de juego de una selección en todo el torneo.
+    def estilo_juego(self, seleccion, origen=modelo.ORIGEN_EURO):
+        """Estilo de juego de una selección en todo el torneo `origen` (la Euro por defecto).
+
+        Cada torneo se agrupa por separado (ADR 0016): `grupo`, `similares`,
+        `media_torneo` y `rango_torneo` son solo de las selecciones de ese torneo, y una
+        selección que no lo ha jugado sale vacía.
 
         `datos` trae su `grupo`, la `etiqueta`, los rasgos (medias por partido) y
         `similares`: las otras selecciones del mismo grupo. Además trae `media_torneo`
@@ -1604,8 +1618,12 @@ class Consultas:
         if seleccion_id is None:
             raise ValueError("estilo_juego necesita una selección")
         tabla = metricas.estilo_seleccion
+        del_torneo = self._selecciones_del_origen(origen)
         filas = self._filas(
-            _con_seleccion(tabla).where(tabla.c.seleccion_id == seleccion_id)
+            _con_seleccion(tabla).where(
+                tabla.c.seleccion_id == seleccion_id,
+                tabla.c.seleccion_id.in_(del_torneo),
+            )
         )
         datos = {}
         if filas:
@@ -1618,11 +1636,16 @@ class Consultas:
                 .where(
                     tabla.c.grupo == datos["grupo"],
                     tabla.c.seleccion_id != seleccion_id,
+                    tabla.c.seleccion_id.in_(del_torneo),
                 )
                 .order_by(modelo.seleccion.c.nombre)
             )
             datos["similares"] = [fila["nombre"] for fila in companeras]
-            todas = self._filas(select(*(tabla.c[r] for r in _RASGOS_ESTILO)))
+            todas = self._filas(
+                select(*(tabla.c[r] for r in _RASGOS_ESTILO)).where(
+                    tabla.c.seleccion_id.in_(del_torneo)
+                )
+            )
             media, rango = {}, {}
             for rasgo in _RASGOS_ESTILO:
                 valores = [f[rasgo] for f in todas if f[rasgo] is not None]
@@ -1633,7 +1656,12 @@ class Consultas:
                 }
             datos["media_torneo"] = media
             datos["rango_torneo"] = rango
-        return _respuesta(datos, tabla, seleccion_id=seleccion_id)
+        return _respuesta(
+            datos,
+            tabla,
+            seleccion_id=seleccion_id,
+            origen=None if origen == modelo.ORIGEN_EURO else origen,
+        )
 
     def red_pases(self, partido_id, seleccion, dorsales=False):
         """`datos` tiene `nodos` (jugadores y posición media) y `aristas` (parejas).
