@@ -597,6 +597,8 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/fotos-360",
         "/api/partidos/{partido_id}/jugadores/{jugador_id}",
         "/api/partidos/{partido_id}/replay",
+        "/api/directo",
+        "/api/directo/{partido_id}/flujo",
         "/api/partidos/{partido_id}/explicar",
         "/api/partidos/{partido_id}/pregunta",
         "/api/partidos/{partido_id}/pregunta/flujo",
@@ -941,3 +943,72 @@ def test_regenerar_desde_otro_sitio_se_rechaza(cliente):
     respuesta = cliente.get(f"{URL}/informe?regenerar=true", headers={"Sec-Fetch-Site": "cross-site"})
 
     assert respuesta.status_code == 403
+
+
+class DirectoFalso:
+    """Un directo que avanza una vuelta cada vez que se piden las estadísticas."""
+
+    def __init__(self, estados, lecturas):
+        self.estados, self.lecturas, self.n = estados, lecturas, 0
+
+    def estado_directo(self, partido_id):
+        return {"estado": self.estados[min(self.n, len(self.estados) - 1)], "minuto": 12}
+
+    def ultima_lectura_directo(self, partido_id):
+        lectura = self.lecturas[min(self.n, len(self.lecturas) - 1)]
+        self.n += 1
+        return lectura
+
+
+def _lectura(minuto, tiros):
+    return {"minuto": minuto, "segundo": 0, "periodo": 1,
+            "por_seleccion": {"Spain": {"tiros": tiros}, "England": {"tiros": 0}}}
+
+
+def test_flujo_del_directo_avisa_de_las_estadisticas_y_acaba_en_ft(crear):
+    falso = DirectoFalso(["1H", "1H", "FT"], [_lectura(10, 0), _lectura(11, 0), _lectura(12, 3)])
+    cliente = crear(consultas=falso)
+    recibidos = mensajes(cliente.get(f"/api/directo/{FINAL}/flujo"))
+
+    assert recibidos[-1] == ("fin", {})
+    assert [e["estado"] for e in de(recibidos, "estado")] == ["1H", "1H", "FT"]
+    assert [e["minuto"] for e in de(recibidos, "estadisticas")] == [10, 11, 12]
+    racha = [a for a in de(recibidos, "alerta") if a["tipo"] == "racha_tiros_directo"]
+    assert [(a["seleccion"], a["datos"]["tiros_inicio"], a["datos"]["tiros_fin"]) for a in racha] == [
+        ("Spain", 0, 3)
+    ]
+    assert len(de(recibidos, "evento")) > 1000  # los eventos del Silver, una vez cada uno
+
+
+def test_flujo_de_un_partido_que_no_es_directo_da_404(cliente):
+    assert cliente.get(f"/api/directo/{FINAL}/flujo").status_code == 404
+
+
+def test_listar_el_directo(consultas, cliente):
+    from datetime import datetime
+
+    assert cliente.get("/api/directo").json()["datos"] == []
+    with consultas._engine.begin() as conexion:
+        conexion.execute(
+            modelo.partido.update()
+            .where(modelo.partido.c.id == FINAL)
+            .values(origen=modelo.ORIGEN_DIRECTO)
+        )
+        conexion.execute(
+            modelo.partido_directo.insert(),
+            [{"partido_id": FINAL, "fixture_id": 7, "estado": "2H", "minuto": 63,
+              "actualizado": datetime(2026, 12, 27, 20, 0)}],
+        )
+    try:
+        [fila] = cliente.get("/api/directo").json()["datos"]
+        assert (fila["id"], fila["estado"], fila["minuto"]) == (FINAL, "2H", 63)
+        assert (fila["goles_local"], fila["goles_visitante"]) == (2, 1)
+        assert consultas.estado_directo(FINAL) == {"estado": "2H", "minuto": 63}
+    finally:
+        with consultas._engine.begin() as conexion:
+            conexion.execute(modelo.partido_directo.delete())
+            conexion.execute(
+                modelo.partido.update()
+                .where(modelo.partido.c.id == FINAL)
+                .values(origen=modelo.ORIGEN_EURO)
+            )

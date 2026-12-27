@@ -119,6 +119,19 @@ def _consulta_partidos():
     )
 
 
+def _periodo_directo(estado, minuto):
+    """Parte (1-5) de un directo según el estado de API-Football y el minuto."""
+    if estado in ("1H", "HT"):
+        return 1
+    if estado in ("2H", "FT"):
+        return 2
+    if estado in ("ET", "BT", "AET"):
+        return 3 if minuto <= 105 else 4
+    if estado in ("P", "PEN"):
+        return 5
+    return 1 if minuto <= 45 else 2
+
+
 def _con_seleccion(tabla):
     """Filas de una tabla de métricas con el nombre de su selección."""
     return select(*tabla.c, modelo.seleccion.c.nombre.label("seleccion")).join_from(
@@ -258,6 +271,67 @@ class Consultas:
         return _respuesta(
             datos, modelo.partido, fase=fase, origen=None if origen == modelo.ORIGEN_EURO else origen
         )
+
+    def partidos_directo(self):
+        """Partidos grabados de un directo (`origen = 'directo'`, ADR 0015).
+
+        Cada uno trae su `estado` (`1H`, `HT`, `FT`...), `minuto`, `actualizado` y el
+        marcador (`goles_local`, `goles_visitante`).
+        """
+        directo = modelo.partido_directo.c
+        consulta = _consulta_partidos().add_columns(
+            directo.fixture_id, directo.estado, directo.minuto, directo.actualizado
+        )
+        consulta = consulta.join(
+            modelo.partido_directo, modelo.partido_directo.c.partido_id == modelo.partido.c.id
+        ).where(modelo.partido.c.origen == modelo.ORIGEN_DIRECTO)
+        datos = self._filas(consulta)
+        for fila in datos:
+            fila["fecha"] = fila["fecha"].isoformat()
+            fila["actualizado"] = fila["actualizado"].isoformat()
+        return _respuesta(datos, modelo.partido, modelo.partido_directo)
+
+    def estado_directo(self, partido_id):
+        """`{"estado", "minuto"}` de un partido grabado de un directo; `ValueError` si no lo es."""
+        tabla = modelo.partido_directo.c
+        filas = self._filas(
+            select(tabla.estado, tabla.minuto).where(tabla.partido_id == partido_id)
+        )
+        if not filas:
+            raise ValueError(f"El partido {partido_id} no es un directo")
+        return filas[0]
+
+    def ultima_lectura_directo(self, partido_id):
+        """Las estadísticas de la última lectura de un directo, o `None` si no hay.
+
+        `{"minuto", "segundo", "periodo", "por_seleccion": {nombre: {clave: valor}}}`,
+        lo que espera `Observador.procesar_estadisticas`. El periodo sale del estado
+        (`partido_directo`) y del minuto; el segundo no se conoce y es 0.
+        """
+        tabla = modelo.estadistica_directo.c
+        [ultima] = self._filas(
+            select(func.max(tabla.instante).label("instante")).where(
+                tabla.partido_id == partido_id
+            )
+        )
+        if ultima["instante"] is None:
+            return None
+        filas = self._filas(
+            select(tabla.minuto, tabla.clave, tabla.valor, modelo.seleccion.c.nombre)
+            .join(modelo.seleccion, tabla.seleccion_id == modelo.seleccion.c.id)
+            .where(tabla.partido_id == partido_id, tabla.instante == ultima["instante"])
+        )
+        por_seleccion = {}
+        for fila in filas:
+            por_seleccion.setdefault(fila["nombre"], {})[fila["clave"]] = fila["valor"]
+        minuto = filas[0]["minuto"] or 0
+        estado = self.estado_directo(partido_id)["estado"]
+        return {
+            "minuto": minuto,
+            "segundo": 0,
+            "periodo": _periodo_directo(estado, minuto),
+            "por_seleccion": por_seleccion,
+        }
 
     def partido(self, partido_id):
         """Fecha, fase, selecciones y marcador de un partido.

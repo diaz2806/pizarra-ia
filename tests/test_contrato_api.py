@@ -6,6 +6,7 @@ ruta nueva que no esté en `EXENTAS` debe devolver `fuente` con tablas del model
 """
 
 import re
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -31,6 +32,8 @@ EXENTAS = {
     # Flujo SSE de eventos en bruto y alertas: las cifras de las alertas se
     # explican y verifican por `/explicar`; el flujo no es una respuesta con tablas.
     "/api/partidos/{partido_id}/replay",
+    # Flujo SSE de un directo: lo mismo que el replay, más estado y estadísticas.
+    "/api/directo/{partido_id}/flujo",
     # Markdown generado con cifras de Gold, pero es texto sin estructura: su versión
     # con `fuente` por sección es `/api/partidos/{partido_id}/informe/datos`.
     "/api/partidos/{partido_id}/informe",
@@ -81,6 +84,13 @@ def cliente(consultas, datos, tmp_path_factory):  # noqa: F811
         .limit(1)
     )
     VALORES_RUTA["evento_id"] = primero["id"]
+    # La final como un directo ya terminado, para `/api/directo/{partido_id}/flujo`.
+    with consultas._engine.begin() as conexion:
+        conexion.execute(
+            modelo.partido_directo.insert(),
+            [{"partido_id": FINAL, "fixture_id": 1, "estado": "FT", "minuto": 90,
+              "actualizado": datetime(2026, 12, 27)}],
+        )
     with consultas._engine.begin() as conexion:
         conexion.execute(
             modelo.foto_360.insert(),
@@ -95,6 +105,7 @@ def cliente(consultas, datos, tmp_path_factory):  # noqa: F811
     yield TestClient(app), app
     with consultas._engine.begin() as conexion:
         conexion.execute(tabla.delete())
+        conexion.execute(modelo.partido_directo.delete())
         conexion.execute(modelo.area_visible_360.delete())
         conexion.execute(modelo.foto_360.delete())
 
