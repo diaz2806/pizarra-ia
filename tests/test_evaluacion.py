@@ -459,3 +459,116 @@ def test_el_script_escribe_la_tabla_del_observador(json_eventos, tmp_path, monke
     assert f"| {FINAL} | Euro 2024 |" in texto
     assert "| | Euro 2024 | **Total** |" in texto
     assert "**Sin completar (borrador):** 1" in texto
+
+
+# --- Directo grabado (T2905, ADR 0015) ---------------------------------------------------------
+
+import copy  # noqa: E402
+import os  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+from pizarra.evaluacion import (  # noqa: E402
+    directo_markdown,
+    evaluar_directo,
+    leer_lecturas,
+)
+
+GRABADA = Path(__file__).parent / "fixtures" / "api_football" / "fixture_1557527_FT.json"
+SAQUE = datetime(2026, 12, 26, 12, 30)  # `fixture.date` de la respuesta grabada
+
+
+def _lectura(completa, hasta, estado):
+    respuesta = copy.deepcopy(completa)
+    respuesta["events"] = [e for e in completa["events"] if e["time"]["elapsed"] <= hasta]
+    respuesta["fixture"]["status"] = {"short": estado, "elapsed": hasta, "extra": None}
+    return respuesta
+
+
+@pytest.fixture
+def carpeta_directo(tmp_path):
+    """Lecturas recortadas a mano: (minuto del marcador, estado, minutos desde el saque)."""
+    completa = json.loads(GRABADA.read_text(encoding="utf-8"))["response"][0]
+    carpeta = tmp_path / "directo" / "1557527"
+    carpeta.mkdir(parents=True)
+    plan = [
+        (10, "1H", 11),
+        (18, "1H", 20),  # el gol del 16' (a los 16 min) se ve 4 min después
+        (45, "HT", 50),
+        (45, "HT", 65),  # el descanso dura 15 minutos entre las dos lecturas en HT
+        (70, "2H", 105),
+        (90, "FT", 135),
+    ]
+    for numero, (hasta, estado, minutos) in enumerate(plan, start=1):
+        ruta = carpeta / f"{numero}.json"
+        ruta.write_text(json.dumps(_lectura(completa, hasta, estado)), encoding="utf-8")
+        hora = SAQUE.replace(tzinfo=timezone.utc) + timedelta(minutes=minutos)
+        os.utime(ruta, (hora.timestamp(), hora.timestamp()))
+    return carpeta
+
+
+def test_leer_lecturas_en_orden_numerico(carpeta_directo):
+    (carpeta_directo / "10.json").write_text(
+        (carpeta_directo / "6.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (carpeta_directo / "cupo-2026-12-26.json").write_text("{}", encoding="utf-8")
+    lecturas = leer_lecturas(carpeta_directo)
+    assert len(lecturas) == 7
+    assert lecturas[0][0] == SAQUE + timedelta(minutes=11)
+    assert lecturas[1][0] == SAQUE + timedelta(minutes=20)
+
+
+def test_el_directo_mide_aciertos_y_retraso_del_aviso(carpeta_directo):
+    resultado = evaluar_directo(leer_lecturas(carpeta_directo))
+    momentos = {(d["tipo"], d["minuto"]): d for d in resultado["detalle"]}
+    # Gol del 16': ocurre a las 12:46 y se ve en la lectura de las 12:50.
+    assert momentos[("gol", 16)]["retraso"] == 4 * 60
+    # Autogol del 28': a las 12:58, visto en la primera lectura en HT (13:20).
+    assert momentos[("gol", 28)]["retraso"] == 22 * 60
+    assert resultado["precision"] == 1.0
+    assert resultado["cobertura"] == 1.0
+    assert resultado["lecturas"] == 6
+    assert resultado["retraso_maximo"] >= resultado["retraso_medio"] > 0
+    assert resultado["descanso_segundos"] == 15 * 60
+
+
+def test_un_momento_que_ya_estaba_en_la_primera_lectura_no_tiene_retraso(carpeta_directo):
+    # Se empieza a grabar tarde: sin las dos primeras lecturas, el gol del 16' ya está.
+    (carpeta_directo / "1.json").unlink()
+    (carpeta_directo / "2.json").unlink()
+    resultado = evaluar_directo(leer_lecturas(carpeta_directo))
+    gol = next(d for d in resultado["detalle"] if (d["tipo"], d["minuto"]) == ("gol", 16))
+    assert gol["retraso"] is None
+    assert gol["motivo_sin_retraso"] == "ya estaba en la primera lectura"
+
+
+def test_sin_dos_lecturas_en_el_descanso_no_se_mide_la_segunda_parte(carpeta_directo):
+    (carpeta_directo / "4.json").unlink()
+    resultado = evaluar_directo(leer_lecturas(carpeta_directo))
+    assert resultado["descanso_segundos"] is None
+    segunda = [d for d in resultado["detalle"] if d["periodo"] == 2]
+    assert all(d["retraso"] is None for d in segunda)
+
+
+def test_un_aviso_sin_momento_en_la_respuesta_final_baja_la_precision(carpeta_directo):
+    # El gol del 16' se avisa en el directo, pero la respuesta final ya no lo tiene (anulado).
+    lecturas = leer_lecturas(carpeta_directo)
+    hora, final = lecturas[-1]
+    final = copy.deepcopy(final)
+    final["events"] = [
+        e for e in final["events"] if not (e["type"] == "Goal" and e["time"]["elapsed"] == 16)
+    ]
+    resultado = evaluar_directo([*lecturas[:-1], (hora, final)])
+    assert resultado["precision"] < 1.0
+
+
+def test_sin_lecturas_falla():
+    with pytest.raises(ValueError):
+        evaluar_directo([])
+
+
+def test_el_informe_del_directo(carpeta_directo):
+    resultado = evaluar_directo(leer_lecturas(carpeta_directo))
+    texto = directo_markdown(resultado, 2101557527, "2026-12-27")
+    assert "# Evaluación del directo 2101557527 (2026-12-27)" in texto
+    assert "Retraso del aviso: media" in texto
+    assert "| 16 | gol |" in texto

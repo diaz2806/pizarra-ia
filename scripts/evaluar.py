@@ -16,6 +16,7 @@ Variables de entorno:
 Uso: python scripts/evaluar.py --partido 3943043
      python scripts/evaluar.py --partido 3942819 --borrador   (momentos clave)
      python scripts/evaluar.py --partido 3943077 --borrador   (final de la Copa América)
+     python scripts/evaluar.py --directo 2101557527   (directo grabado en data/directo/)
      python scripts/evaluar.py --observador-todos   (Observador, por torneo; con
                      PIZARRA_DB_URL usa la rejilla de xT de Gold)
 """
@@ -37,6 +38,9 @@ from pizarra.agentes.llm import crear_llm  # noqa: E402
 from pizarra.consultas import Consultas  # noqa: E402
 from pizarra.evaluacion import (  # noqa: E402
     crear_juez,
+    directo_markdown,
+    evaluar_directo,
+    leer_lecturas,
     esperadas_de_gold,
     evaluar_caso,
     evaluar_observador,
@@ -103,7 +107,17 @@ def main(argumentos=None):
         help="con --borrador, el torneo del partido (por defecto, el de las listas de "
         "partidos de Bronze, o la Euro)",
     )
+    parser.add_argument(
+        "--directo",
+        type=int,
+        help="no usa el Analista: vuelve a pasar por el Observador las lecturas de "
+        "data/directo/<fixture>/ y mide aciertos y retraso del aviso (id del partido, "
+        "2100000000 + fixture, o el fixture)",
+    )
     opciones = parser.parse_args(argumentos)
+    if opciones.directo is not None:
+        _evaluar_directo(opciones.directo, opciones.salida)
+        return
     if opciones.observador_todos:
         _observador_todos(opciones.salida)
         return
@@ -201,6 +215,31 @@ def main(argumentos=None):
     print(f"Resultados en {base}.json y {base}.md")
     if all(caso["resultado"] == "error" for caso in casos):
         raise SystemExit("Todas las preguntas han fallado: ¿está disponible el modelo?")
+
+
+def _evaluar_directo(numero, salida):
+    """Escribe `directo-<partido>-<fecha>.md` con la evaluación de un directo grabado."""
+    from pizarra.ingesta.directo import ID_BASE
+
+    fixture = numero - ID_BASE if numero >= ID_BASE else numero
+    partido_id = ID_BASE + fixture
+    carpeta = Path(_datos()) / "directo" / str(fixture)
+    lecturas = leer_lecturas(carpeta)
+    if not lecturas:
+        raise SystemExit(f"No hay lecturas grabadas en {carpeta}")
+    evaluacion = evaluar_directo(lecturas, rejilla=None)
+    ahora = datetime.now()
+    salida.mkdir(parents=True, exist_ok=True)
+    destino = salida / f"directo-{partido_id}-{ahora:%Y-%m-%d}.md"
+    destino.write_text(
+        directo_markdown(evaluacion, partido_id, f"{ahora:%Y-%m-%d}"), encoding="utf-8"
+    )
+    print(
+        f"Directo {partido_id}: {evaluacion['lecturas']} lecturas, "
+        f"{evaluacion['momentos']} momentos, retraso medio {evaluacion['retraso_medio']} s. "
+        f"Resultados en {destino}"
+    )
+    return destino
 
 
 def _datos():
