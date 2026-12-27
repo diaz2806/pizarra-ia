@@ -51,7 +51,9 @@ def json_eventos():
 
 @pytest.fixture(scope="module")
 def preguntas():
-    return yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
+    """Las preguntas de la Euro; las de la Copa América están en `test_evaluacion_copa.py`."""
+    todas = yaml.safe_load(PREGUNTAS.read_text(encoding="utf-8"))
+    return [p for p in todas if p.get("origen", "euro2024") == "euro2024"]
 
 
 @pytest.fixture(scope="module")
@@ -423,6 +425,7 @@ def test_observador_todos_mide_la_final_y_salta_el_borrador(json_eventos, tmp_pa
     # Mismo cálculo que `evaluar_observador`, sin duplicarlo.
     assert resumen["partidos"][0] == {
         "partido_id": FINAL,
+        "torneo": "euro2024",  # sin `torneo` en el fichero, la Euro
         **evaluar_observador(eventos, momentos),
     }
 
@@ -452,7 +455,7 @@ def test_el_script_escribe_la_tabla_del_observador(json_eventos, tmp_path, monke
     assert destino.name == f"observador-{date.today():%Y-%m-%d}.md"
     texto = destino.read_text(encoding="utf-8")
     print(texto)
-    assert "| Partido | Momentos | Alertas | Precisión | Cobertura |" in texto
-    assert f"| {FINAL} |" in texto
-    assert "| **Total** |" in texto
+    assert "| Partido | Torneo | Momentos | Alertas | Precisión | Cobertura |" in texto
+    assert f"| {FINAL} | Euro 2024 |" in texto
+    assert "| | Euro 2024 | **Total** |" in texto
     assert "**Sin completar (borrador):** 1" in texto

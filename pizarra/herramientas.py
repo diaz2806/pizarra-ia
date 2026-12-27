@@ -8,6 +8,7 @@ una llamada contra ese schema y `ejecutar` la lanza; los dos fallan con un
 
 from pizarra.consultas import MAX_JUGADORES
 from pizarra.rag import MAX_FRAGMENTOS
+from pizarra.torneos import TORNEOS
 
 MAX_EVENTOS = 100  # filas de `eventos` por llamada: el contexto es finito
 _MAX_ENTERO = 2**31 - 1  # los ids de Gold son `Integer`
@@ -84,6 +85,11 @@ _PARTIDO_ID = _entero(
     "Id del partido (columna `id` de `listar_partidos`).", 1, _MAX_ENTERO
 )
 _SELECCION = _texto("Nombre en inglés de la selección (`Spain`) o su id.")
+_TORNEO = _texto(
+    "Torneo: `euro2024` (por defecto) o `copa_america2024`. Pásalo solo si la pregunta "
+    "es de la Copa América.",
+    [t.origen for t in TORNEOS],
+)
 _PERIODO = _entero(
     "1 y 2 son las partes, 3 y 4 la prórroga y 5 la tanda de penaltis.", 1, 5
 )
@@ -104,6 +110,7 @@ HERRAMIENTAS = [
         "listar_partidos",
         f"Partidos del torneo por fecha. Columnas: {_COLUMNAS_PARTIDO}",
         fase=_texto("Solo los partidos de esta fase.", FASES),
+        torneo=_TORNEO,
     ),
     _herramienta(
         "partido",
@@ -347,6 +354,7 @@ HERRAMIENTAS = [
         "selecciones en el torneo; no sumes partidos tú.",
         [],
         seleccion=_SELECCION,
+        torneo=_TORNEO,
     ),
     _herramienta(
         "estilo_juego",
@@ -356,6 +364,7 @@ HERRAMIENTAS = [
         "aún no se han calculado los estilos.",
         ["seleccion"],
         seleccion=_SELECCION,
+        torneo=_TORNEO,
     ),
 ]
 ESQUEMAS = {h["nombre"]: h["parametros"] for h in HERRAMIENTAS}
@@ -392,6 +401,9 @@ def validar(nombre, argumentos):
 
 def ejecutar(consultas, nombre, argumentos):
     """Lanza una llamada ya validada, con el tope de filas de `eventos`."""
+    if "torneo" in argumentos:  # en Gold es el `origen` del partido
+        argumentos = {**argumentos}
+        argumentos["origen"] = argumentos.pop("torneo")
     if nombre == "eventos":
         limite = min(argumentos.get("limite", MAX_EVENTOS), MAX_EVENTOS)
         argumentos = {**argumentos, "limite": limite}
