@@ -16,7 +16,9 @@ import re
 import time
 from collections import Counter
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 
 from pizarra.agentes import critico
 from pizarra.agentes.analista import GLOSARIO, SIN_RESPUESTA, SISTEMA, Analista
@@ -87,8 +89,10 @@ SECRETO = re.compile(
 )
 
 
-def momentos_borrador(eventos):
+def momentos_borrador(eventos, con_periodo=False):
     """Momentos clave propuestos a partir de los eventos Silver de un partido.
+
+    Con `con_periodo`, cada momento lleva también su `periodo` (la parte, 1-4).
 
     - `gol`: tiro con `shot_outcome == 'Goal'` o evento `Own Goal For`.
     - `penalti`: tiro con `shot_type == 'Penalty'`, además de su `gol` u `ocasion`.
@@ -134,6 +138,7 @@ def momentos_borrador(eventos):
                 "tipo": tipo,
                 "seleccion": seleccion,
                 "descripcion": descripcion,
+                **({"periodo": int(evento["period"])} if con_periodo else {}),
             }
             for tipo, descripcion in hallados
         ]
@@ -756,6 +761,208 @@ def observador_todos_markdown(resumen, fecha=None):
     ):
         if resumen[clave]:
             lineas += ["", f"**{titulo}:** " + ", ".join(map(str, resumen[clave]))]
+    return "\n".join(lineas) + "\n"
+
+
+# --- Directo grabado (ADR 0015, T2905) -------------------------------------------------------
+
+TIPOS_DIRECTO = ("gol", "penalti", "expulsion")  # lo que se mide: lo que la API da con certeza
+
+
+def leer_lecturas(carpeta):
+    """Las lecturas grabadas en `carpeta` (`data/directo/<fixture>/`), en orden.
+
+    Devuelve `[(hora, respuesta)]` ordenado por número de fichero (`1.json`, `2.json`...).
+    `hora` es el momento en que se grabó la lectura (UTC, sin zona): la fecha de
+    modificación del fichero, porque Bronze guarda la respuesta tal cual, sin la hora.
+    Si se copia la carpeta sin conservar las fechas, los retrasos no valen.
+    """
+    ficheros = sorted(
+        (f for f in Path(carpeta).glob("*.json") if f.stem.isdigit()),
+        key=lambda f: int(f.stem),
+    )
+    return [
+        (
+            datetime.fromtimestamp(f.stat().st_mtime, timezone.utc).replace(tzinfo=None),
+            json.loads(f.read_text(encoding="utf-8")),
+        )
+        for f in ficheros
+    ]
+
+
+def _instantanea(respuesta):
+    """La lectura de estadísticas para `Observador.procesar_estadisticas`, o `None` si no hay."""
+    from pizarra.ingesta.adaptadores.api_football import _periodo
+    from pizarra.ingesta.directo import ESTADISTICAS, _valor
+
+    estado = respuesta["fixture"]["status"]
+    minuto = estado.get("elapsed")
+    if minuto is None:
+        return None
+    por_seleccion = {}
+    for bloque in respuesta.get("statistics") or []:
+        nombre = (bloque.get("team") or {}).get("name")
+        valores = {}
+        for dato in bloque.get("statistics") or []:
+            clave = ESTADISTICAS.get(dato.get("type"))
+            valor = _valor(dato.get("value"))
+            if clave is not None and valor is not None:
+                valores[clave] = int(valor) if valor.is_integer() else valor
+        if nombre and valores:
+            por_seleccion[nombre] = valores
+    if not por_seleccion:
+        return None
+    return {
+        "minuto": int(minuto) + int(estado.get("extra") or 0),
+        "segundo": 0,
+        "periodo": _periodo(int(minuto)),
+        "por_seleccion": por_seleccion,
+    }
+
+
+def _eventos_de(respuesta):
+    """Eventos Silver de una lectura, o `None` si todavía no se pueden adaptar (sin alineaciones)."""
+    from pizarra.ingesta.adaptadores.api_football import adaptar_partido
+    from pizarra.ingesta.pipeline import silver_de_eventos
+
+    try:
+        eventos_sb, _, _ = adaptar_partido(respuesta)
+    except ValueError:
+        return None
+    return silver_de_eventos(eventos_sb)[0]
+
+
+def _clave_momento(momento):
+    return (momento["tipo"], momento["minuto"], momento["seleccion"], momento["descripcion"])
+
+
+def evaluar_directo(lecturas, margen_min=2, rejilla=None):
+    """Precisión, cobertura y retraso del aviso de un directo grabado.
+
+    `lecturas` es `[(hora, respuesta)]` en orden (`leer_lecturas`). Las lecturas se pasan
+    por un `Observador` nuevo, como en el directo: sus eventos y sus estadísticas.
+
+    - **Momentos de referencia:** goles, penaltis y expulsiones (`TIPOS_DIRECTO`) de la
+      **última** lectura, la respuesta final. Una alerta de otro tipo (`racha_tiros_directo`,
+      `asedio_directo`) no se mide: no hay referencia. Precisión y cobertura, con
+      `precision_cobertura`.
+    - **Retraso del aviso** de cada momento: segundos entre la hora de la primera lectura
+      en que aparece y la hora real en que ocurrió (`fixture.date` más el minuto del
+      evento; en la segunda parte se descuenta el descanso, que se mide con la primera y
+      la última lectura en `HT`). Es una cota: el minuto no trae segundos, la hora
+      programada no es la del saque y el descanso se mide con una lectura cada 5 minutos.
+      Un momento que ya está en la primera lectura (se empezó a grabar tarde) no tiene
+      retraso, ni uno de la segunda parte sin dos lecturas en `HT` ni uno de la prórroga.
+
+    Lanza `ValueError` si no hay lecturas.
+    """
+    if not lecturas:
+        raise ValueError("No hay lecturas grabadas.")
+    observador = Observador(rejilla=rejilla)
+    alertas = []
+    por_lectura = []  # claves de momento presentes en cada lectura
+    for _, respuesta in lecturas:
+        eventos = _eventos_de(respuesta)
+        claves = set()
+        if eventos is not None:
+            for evento in ReplaySource(eventos, dormir=lambda segundos: None):
+                alertas += observador.procesar(evento)
+            claves = {
+                _clave_momento(m)
+                for m in momentos_borrador(eventos, con_periodo=True)
+                if m["tipo"] in TIPOS_DIRECTO
+            }
+        instantanea = _instantanea(respuesta)
+        if instantanea is not None:
+            alertas += observador.procesar_estadisticas(instantanea)
+        por_lectura.append(claves)
+
+    ultimo = lecturas[-1][1]
+    eventos_finales = _eventos_de(ultimo)
+    momentos = [
+        m
+        for m in (
+            momentos_borrador(eventos_finales, con_periodo=True)
+            if eventos_finales is not None
+            else []
+        )
+        if m["tipo"] in TIPOS_DIRECTO
+    ]
+    medibles = [a for a in alertas if a.tipo in TIPOS_DIRECTO]
+
+    inicio = datetime.fromisoformat(str(ultimo["fixture"]["date"]))
+    if inicio.tzinfo is not None:
+        inicio = inicio.astimezone(timezone.utc).replace(tzinfo=None)
+    en_descanso = [
+        hora for hora, r in lecturas if r["fixture"]["status"]["short"] == "HT"
+    ]
+    descanso = (en_descanso[-1] - en_descanso[0]).total_seconds() if len(en_descanso) >= 2 else None
+
+    detalle = []
+    for momento in momentos:
+        clave = _clave_momento(momento)
+        primera = next((i for i, claves in enumerate(por_lectura) if clave in claves), None)
+        retraso, motivo = None, None
+        if primera == 0:
+            motivo = "ya estaba en la primera lectura"
+        elif momento["periodo"] == 1 or (momento["periodo"] == 2 and descanso is not None):
+            real = inicio + timedelta(
+                seconds=momento["minuto"] * 60
+                + momento["segundo"]
+                + (descanso if momento["periodo"] == 2 else 0)
+            )
+            retraso = round((lecturas[primera][0] - real).total_seconds())
+        elif momento["periodo"] == 2:
+            motivo = "sin dos lecturas en el descanso"
+        else:
+            motivo = "prórroga: no se mide"
+        detalle.append({**momento, "retraso": retraso, "motivo_sin_retraso": motivo})
+    retrasos = [d["retraso"] for d in detalle if d["retraso"] is not None]
+    return {
+        **precision_cobertura(medibles, momentos, margen_min),
+        "lecturas": len(lecturas),
+        "alertas": len(medibles),
+        "alertas_de_otros_tipos": len(alertas) - len(medibles),
+        "momentos": len(momentos),
+        "margen_min": margen_min,
+        "descanso_segundos": descanso,
+        "retraso_medio": round(sum(retrasos) / len(retrasos)) if retrasos else None,
+        "retraso_maximo": max(retrasos) if retrasos else None,
+        "detalle": detalle,
+    }
+
+
+def directo_markdown(evaluacion, partido_id, fecha=None):
+    """Markdown de `evaluar_directo`."""
+
+    def segundos(valor):
+        return "sin datos" if valor is None else f"{valor} s"
+
+    titulo = f"# Evaluación del directo {partido_id}"
+    lineas = [
+        f"{titulo} ({fecha})" if fecha else titulo,
+        "",
+        f"- Lecturas grabadas: {evaluacion['lecturas']}",
+        f"- Precisión: {_porcentaje(evaluacion['precision'])}",
+        f"- Cobertura: {_porcentaje(evaluacion['cobertura'])}",
+        f"- {evaluacion['alertas']} alertas de gol, penalti o expulsión y "
+        f"{evaluacion['momentos']} momentos de la última lectura; margen de "
+        f"{evaluacion['margen_min']} minutos. Otras alertas (no medibles): "
+        f"{evaluacion['alertas_de_otros_tipos']}.",
+        f"- Retraso del aviso: media {segundos(evaluacion['retraso_medio'])}, "
+        f"máximo {segundos(evaluacion['retraso_maximo'])}.",
+        "- Datos: API-Football. El retraso es una cota (minuto sin segundos, hora "
+        "programada del saque, descanso medido con las lecturas en HT).",
+        "",
+        "| Minuto | Tipo | Equipo | Descripción | Retraso |",
+        "| ---: | --- | --- | --- | ---: |",
+    ]
+    for d in evaluacion["detalle"]:
+        retraso = segundos(d["retraso"]) if d["retraso"] is not None else d["motivo_sin_retraso"]
+        lineas.append(
+            f"| {d['minuto']} | {d['tipo']} | {_en_linea(d['seleccion'])} | "
+            f"{_en_linea(d['descripcion'])} | {retraso} |"
+        )
     return "\n".join(lineas) + "\n"
 
 
