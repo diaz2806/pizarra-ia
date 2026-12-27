@@ -434,6 +434,16 @@
   transform: translateX(-50%);
 }
 
+/* La región viva vacía: montada para los lectores de pantalla, sin ocupar sitio. */
+.nota360Oculta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Sin movimiento: las marcas aparecen ya dibujadas (base.css también lo fuerza). */
 @media (prefers-reduced-motion: reduce) {
   .fotoEntra {

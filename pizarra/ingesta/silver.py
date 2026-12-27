@@ -182,16 +182,56 @@ def _frames(frames):
     return frames
 
 
-def fotos_360_silver(frames):
+def fotos_volteadas(frames, eventos):
+    """Ids de los eventos cuya foto 360 viene en el sentido contrario al del evento.
+
+    Casi todas las fotos están en el mismo campo de 120×80 y en el mismo sentido que su
+    evento: el jugador `actor` está en la `x`/`y` del evento. Unas pocas (en la final,
+    166 de 2882: recepciones fallidas, duelos, regates sufridos, faltas recibidas…)
+    vienen giradas 180°: el `actor` está en `(120 − x, 80 − y)`. Se detectan
+    comparando la distancia del `actor` al evento y a su simétrico. Sin `actor` visible
+    o sin coordenadas en el evento no se puede saber, y la foto se deja como viene.
+    """
+    if eventos is None or not len(eventos):
+        return frozenset()
+    posiciones = {
+        fila.id: (fila.x, fila.y)
+        for fila in eventos[["id", "x", "y"]].dropna().itertuples(index=False)
+    }
+    volteadas = set()
+    for foto in _frames(frames):
+        evento = posiciones.get(foto["event_uuid"])
+        actor = next(
+            (j["location"] for j in foto.get("freeze_frame") or [] if j.get("actor")), None
+        )
+        if evento is None or actor is None:
+            continue
+        directa = (actor[0] - evento[0]) ** 2 + (actor[1] - evento[1]) ** 2
+        espejo = (LARGO_360 - actor[0] - evento[0]) ** 2 + (ANCHO_360 - actor[1] - evento[1]) ** 2
+        if espejo < directa:
+            volteadas.add(foto["event_uuid"])
+    return frozenset(volteadas)
+
+
+LARGO_360, ANCHO_360 = 120.0, 80.0
+
+
+def _punto(x, y, voltear):
+    return (LARGO_360 - x, ANCHO_360 - y) if voltear else (x, y)
+
+
+def fotos_360_silver(frames, volteadas=frozenset()):
     """Una fila por jugador visible y evento: `evento_id, orden, companero, actor,
     portero, x, y` (ADR 0018). `orden` es la posición del jugador en el `freeze_frame`.
 
     Las coordenadas 360 están en el mismo campo de 120×80 que los eventos (x a lo
-    largo, y a lo ancho, mismo sentido), sin conversión: en la foto de un evento, el
-    jugador con `actor` está en la `x`/`y` del evento (con una décima de margen por el
-    redondeo; lo comprueba `tests/test_silver_360.py`). Los jugadores no tienen
-    identidad: solo se sabe si es compañero del que actúa, si es el que actúa y si es
-    portero. Sin fichero 360 (`None` o vacío), devuelve una tabla vacía válida.
+    largo, y a lo ancho, mismo sentido): en la foto de un evento, el jugador con
+    `actor` está en la `x`/`y` del evento (con una décima de margen por el redondeo;
+    lo comprueba `tests/test_silver_360.py`). Las fotos de `volteadas` (ver
+    `fotos_volteadas`) vienen giradas 180° y se ponen en el sentido del evento. Los
+    jugadores no tienen identidad: solo se sabe si es compañero del que actúa, si es
+    el que actúa y si es portero. Sin fichero 360 (`None` o vacío), devuelve una tabla
+    vacía válida.
     """
     filas = [
         {
@@ -200,8 +240,10 @@ def fotos_360_silver(frames):
             "companero": bool(jugador.get("teammate", False)),
             "actor": bool(jugador.get("actor", False)),
             "portero": bool(jugador.get("keeper", False)),
-            "x": jugador["location"][0],
-            "y": jugador["location"][1],
+            **dict(zip(("x", "y"), _punto(
+                jugador["location"][0], jugador["location"][1],
+                foto["event_uuid"] in volteadas,
+            ))),
         }
         for foto in _frames(frames)
         for orden, jugador in enumerate(foto.get("freeze_frame") or [])
@@ -209,15 +251,19 @@ def fotos_360_silver(frames):
     return ESQUEMA_FOTO_360.validate(pd.DataFrame(filas, columns=COLUMNAS_FOTO_360))
 
 
-def areas_360_silver(frames):
+def areas_360_silver(frames, volteadas=frozenset()):
     """Una fila por evento con foto: `evento_id, poligono`, el área visible como lista
     de pares `[x, y]` (el `visible_area` de StatsBomb viene como `[x1, y1, x2, y2, …]`).
-    Solo recoge lo que se ve en cámara; fuera del polígono no hay datos.
+    Solo recoge lo que se ve en cámara; fuera del polígono no hay datos. Las de
+    `volteadas` se giran como sus fotos (`fotos_360_silver`).
     """
     filas = []
     for foto in _frames(frames):
         plano = foto.get("visible_area") or []
-        pares = [[plano[i], plano[i + 1]] for i in range(0, len(plano) - 1, 2)]
+        voltear = foto["event_uuid"] in volteadas
+        pares = [
+            list(_punto(plano[i], plano[i + 1], voltear)) for i in range(0, len(plano) - 1, 2)
+        ]
         filas.append({"evento_id": foto["event_uuid"], "poligono": pares})
     return ESQUEMA_AREA_360.validate(
         pd.DataFrame(filas, columns=["evento_id", "poligono"])

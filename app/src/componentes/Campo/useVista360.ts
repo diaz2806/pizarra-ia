@@ -28,15 +28,23 @@ interface Estado {
   foto: Foto360 | null
   /** La foto que acaba de ser sustituida: se desvanece mientras entra la nueva. */
   anterior: Foto360 | null
-  /** El evento actual no tiene foto: `foto` es la última, con menos opacidad. */
+  /** El evento actual no tiene foto (comprobado): `foto` es la última, con menos opacidad. */
   sinImagen: boolean
+  /**
+   * `foto` no es la del evento actual: aún no ha llegado la suya (en el replay a ×10 o ×30
+   * los eventos pasan más rápido que las fotos). Se pinta atenuada, sin aviso.
+   */
+  desfasada: boolean
 }
 
-const VACIO: Estado = { foto: null, anterior: null, sinImagen: false }
+const VACIO: Estado = { foto: null, anterior: null, sinImagen: false, desfasada: false }
 
 /**
  * La foto 360 del evento `eventoId`, con la última que hubo si el evento no tiene.
  * `eventoId` `undefined` es «aún no hay evento actual»; `null`, un evento sin id (sin foto).
+ *
+ * Las fotos se piden como mucho una cada `ESPERA_FOTO` ms y siempre la del evento más
+ * reciente (no se cancela la espera en cada evento: si no, reproduciendo no llegaría ninguna).
  */
 export function useFoto360(
   partidoId: number,
@@ -45,51 +53,74 @@ export function useFoto360(
 ): Estado {
   const cache = useRef(new Map<string, Consulta<Foto360> | null>())
   const [estado, setEstado] = useState<Estado>(VACIO)
+  const actual = useRef(eventoId)
+  const pendiente = useRef<string | null>(null)
+  const temporizador = useRef<number | null>(null)
+  actual.current = eventoId
+
+  // Pone en el estado la consulta de `id`: si ya no es el evento actual, la foto queda
+  // desfasada (atenuada); si no tiene foto y es el actual, «sin imagen».
+  const aplicar = useRef((id: string | null, consulta: Consulta<Foto360> | null) => {
+    setEstado((antes) => {
+      const esActual = id === actual.current
+      const nueva = consulta?.datos ?? null
+      if (!nueva) return esActual ? { ...antes, anterior: null, sinImagen: true, desfasada: false } : antes
+      if (antes.foto?.evento_id === nueva.evento_id) {
+        return { ...antes, sinImagen: false, desfasada: !esActual }
+      }
+      return { foto: nueva, anterior: antes.foto, sinImagen: false, desfasada: !esActual }
+    })
+  })
 
   useEffect(() => {
     cache.current.clear()
+    pendiente.current = null
     setEstado(VACIO)
   }, [partidoId])
 
+  // Apagada, se olvida la última foto: al volver a encenderla no se ve una de otro minuto.
+  useEffect(() => {
+    if (!activo) setEstado(VACIO)
+  }, [activo])
+
+  useEffect(
+    () => () => {
+      if (temporizador.current !== null) window.clearTimeout(temporizador.current)
+    },
+    [],
+  )
+
   useEffect(() => {
     if (!activo || eventoId === undefined) return
-    let vigente = true
-    const aplicar = (consulta: Consulta<Foto360> | null) => {
-      if (!vigente) return
-      setEstado((antes) => {
-        const nueva = consulta?.datos ?? null
-        if (!nueva) return { ...antes, anterior: null, sinImagen: true }
-        if (antes.foto?.evento_id === nueva.evento_id) return { ...antes, sinImagen: false }
-        return { foto: nueva, anterior: antes.foto, sinImagen: false }
-      })
-    }
     if (eventoId === null) {
-      aplicar(null)
-      return () => {
-        vigente = false
-      }
+      aplicar.current(null, null)
+      return
     }
     const guardada = cache.current.get(eventoId)
     if (guardada !== undefined) {
-      aplicar(guardada)
-      return () => {
-        vigente = false
-      }
+      aplicar.current(eventoId, guardada)
+      return
     }
-    const espera = window.setTimeout(() => {
-      api.foto360(partidoId, eventoId).then(
+    // Mientras llega la suya, la foto que hay es de otro evento.
+    setEstado((antes) =>
+      antes.foto && antes.foto.evento_id !== eventoId ? { ...antes, desfasada: true } : antes,
+    )
+    pendiente.current = eventoId
+    if (temporizador.current !== null) return
+    temporizador.current = window.setTimeout(() => {
+      temporizador.current = null
+      const id = pendiente.current
+      pendiente.current = null
+      if (!id) return
+      api.foto360(partidoId, id).then(
         (consulta) => {
-          cache.current.set(eventoId, consulta)
-          aplicar(consulta)
+          cache.current.set(id, consulta)
+          aplicar.current(id, consulta)
         },
         // Un fallo de red no se guarda: se trata como «sin imagen» y se reintenta al volver.
-        () => aplicar(null),
+        () => aplicar.current(id, null),
       )
     }, ESPERA_FOTO)
-    return () => {
-      vigente = false
-      window.clearTimeout(espera)
-    }
   }, [partidoId, eventoId, activo])
 
   // La foto anterior solo vive lo que dura el fundido.
