@@ -4,6 +4,35 @@
 
 TacticFox · versión 0.1.0. Para regenerar este documento: `python scripts/generar_doc_api.py`.
 
+## `GET /api/directo`
+
+Partidos en directo y grabados, con estado, minuto y marcador (ADR 0015).
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+
+## `GET /api/directo/{partido_id}/flujo`
+
+Server-Sent Events de un partido en directo, hasta que acaba.
+
+Los mismos mensajes que el replay (`evento`, `alerta`, `explicacion`, `fin`)
+más `estado` (`{"estado", "minuto"}` en cada lectura) y `estadisticas` (la
+instantánea de totales, cuando cambia). Termina con `fin` al llegar a un estado
+final (`FT`, `AET`, `PEN`); hay que cerrar la conexión entonces.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/mi-partido`
 
 Los partidos que ha subido el usuario.

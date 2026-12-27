@@ -52,7 +52,7 @@ from pizarra.ingesta.gold import resultado_eventos
 from pizarra.ingesta import subida
 from pizarra.ingesta.pipeline import leer_eventos_silver
 from pizarra.metricas.calcular import rejilla_gold
-from pizarra.replay.fuente import ReplaySource
+from pizarra.replay.fuente import FuenteDirecto, ReplaySource
 from pizarra.torneos import EURO_2024, TORNEOS
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -65,6 +65,7 @@ MAX_PREGUNTA = 500
 MAX_SELECCION = 60  # caracteres del nombre o id de una selección
 FORMATOS_SUBIDA = ("statsbomb", "wyscout")  # `formato` de POST /api/mi-partido
 MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
+CADA_DIRECTO = 5  # segundos entre dos lecturas de Gold en el flujo de un directo
 MAX_JUGADORES_360 = 100  # jugadores de un partido (con suplentes caben de sobra)
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
@@ -577,6 +578,46 @@ def crear_app(
             headers={"Cache-Control": "no-cache"},
         )
 
+    @app.get("/api/directo")
+    def listar_directo():
+        """Partidos en directo y grabados, con estado, minuto y marcador (ADR 0015)."""
+        return gold().partidos_directo()
+
+    @app.get("/api/directo/{partido_id}/flujo", response_class=StreamingResponse)
+    def flujo_directo(partido_id: PartidoId):
+        """Server-Sent Events de un partido en directo, hasta que acaba.
+
+        Los mismos mensajes que el replay (`evento`, `alerta`, `explicacion`, `fin`)
+        más `estado` (`{"estado", "minuto"}` en cada lectura) y `estadisticas` (la
+        instantánea de totales, cuando cambia). Termina con `fin` al llegar a un estado
+        final (`FT`, `AET`, `PEN`); hay que cerrar la conexión entonces.
+        """
+        consultas = gold()
+        try:
+            consultas.estado_directo(partido_id)
+        except ValueError:
+            raise HTTPException(404, "No existe ese directo") from None
+
+        def leer_eventos():
+            try:
+                return eventos_o_404(partido_id)
+            except HTTPException:  # el primer evento aún no se ha grabado
+                return None
+
+        fuente = FuenteDirecto(
+            leer_eventos,
+            lambda: consultas.estado_directo(partido_id),
+            lambda: consultas.ultima_lectura_directo(partido_id),
+            cada=CADA_DIRECTO,
+            dormir=dormir,
+        )
+        # Sin rejilla: en directo no hay coordenadas ni, por tanto, `amenaza_sostenida`.
+        return StreamingResponse(
+            _emitir_entregas(fuente.entregas(), Observador(), partido_id, explicador),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
+
     @app.post("/api/partidos/{partido_id}/explicar")
     def explicar(partido_id: PartidoId, pedida: AlertaPedida):
         """Explicación del Analista de una alerta, con fuentes y veredicto."""
@@ -803,19 +844,42 @@ def _emitir(eventos, fuente, partido_id=None, explicador=None, rejilla=None):
     """
     observador = Observador(rejilla)
     anteriores = ReplaySource(eventos, dormir=_no_esperar)
-    pendientes = []  # alertas de este replay sin explicación enviada
-    for numero, evento in enumerate(fuente):
-        if numero == 0:
-            # El Observador necesita lo ya jugado para avisar igual que desde el 0.
-            for anterior in anteriores:
-                if anterior["id"] == evento["id"]:
-                    break
-                observador.procesar(anterior)
-        yield _mensaje(
-            "evento",
-            {campo: evento.get(columna) for campo, columna in CAMPOS_EVENTO.items()},
-        )
-        for alerta in observador.procesar(evento):
+
+    def entregas():
+        for numero, evento in enumerate(fuente):
+            if numero == 0:
+                # El Observador necesita lo ya jugado para avisar igual que desde el 0.
+                for anterior in anteriores:
+                    if anterior["id"] == evento["id"]:
+                        break
+                    observador.procesar(anterior)
+            yield "evento", evento
+
+    yield from _emitir_entregas(entregas(), observador, partido_id, explicador)
+
+
+def _emitir_entregas(entregas, observador, partido_id=None, explicador=None):
+    """Mensajes SSE de unas `entregas` `(clase, dato)`, comunes al replay y al directo.
+
+    `evento` (lo procesa el Observador), `estadisticas` (`procesar_estadisticas`; sale
+    también como mensaje `estadisticas`) y `estado` (sale como `estado`). Las alertas
+    de ambas salen como `alerta` y, con `explicador`, también sus explicaciones.
+    """
+    pendientes = []  # alertas de este flujo sin explicación enviada
+    for clase, dato in entregas:
+        if clase == "evento":
+            yield _mensaje(
+                "evento",
+                {campo: dato.get(columna) for campo, columna in CAMPOS_EVENTO.items()},
+            )
+            alertas = observador.procesar(dato)
+        elif clase == "estadisticas":
+            yield _mensaje("estadisticas", dato)
+            alertas = observador.procesar_estadisticas(dato)
+        else:
+            yield _mensaje(clase, dato)
+            alertas = []
+        for alerta in alertas:
             yield _mensaje("alerta", asdict(alerta))
             if explicador is not None:
                 explicador.pedir(partido_id, alerta)

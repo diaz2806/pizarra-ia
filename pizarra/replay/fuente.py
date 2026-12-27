@@ -39,9 +39,7 @@ class ReplaySource(FuenteEventos):
             raise ValueError(f"La velocidad debe ser mayor que 0, no {velocidad}")
         ordenados = eventos.sort_values(ORDEN)
         ordenados = ordenados[(ordenados["minute"] >= desde_minuto).cummax()]
-        # Sin esto los huecos saldrían como NaN o pd.NA según la columna.
-        sin_huecos = ordenados.astype(object).where(ordenados.notna(), None)
-        self._eventos = sin_huecos.to_dict("records")
+        self._eventos = _registros(ordenados)
         self._velocidad = velocidad
         self._dormir = dormir
 
@@ -55,6 +53,72 @@ class ReplaySource(FuenteEventos):
             anterior = evento
             # Copia: quien consume no debe alterar las siguientes reproducciones.
             yield dict(evento)
+
+
+def _registros(eventos):
+    """Una fila por evento, como diccionario y con `None` en los huecos."""
+    # Sin `astype(object)` los huecos saldrían como NaN o pd.NA según la columna.
+    return eventos.astype(object).where(eventos.notna(), None).to_dict("records")
+
+
+ESTADOS_FINALES = ("FT", "AET", "PEN")  # ADR 0015: al llegar a uno, el directo acaba
+
+
+class FuenteDirecto(FuenteEventos):
+    """Sigue un partido en directo releyendo lo que graba `scripts/directo.py` (ADR 0015).
+
+    - `leer_eventos()`: DataFrame Silver del partido hasta ahora (vacío o `None` si aún
+      no hay nada).
+    - `leer_estado()`: `{"estado": "2H", "minuto": 63}`, el estado de API-Football.
+    - `leer_estadisticas()`: la última instantánea de estadísticas
+      (`Observador.procesar_estadisticas`) o `None` si no hay ninguna.
+    - `cada`: segundos entre una lectura y la siguiente; `dormir` los espera.
+
+    En cada vuelta lee el estado, los eventos y las estadísticas, entrega lo nuevo y,
+    si el estado es final (`ESTADOS_FINALES`), termina. Se lee el estado antes que los
+    eventos: así, cuando es final, ya están todos los eventos que va a haber.
+
+    Al iterarla (puerto `FuenteEventos`) entrega solo los eventos, en orden de juego,
+    sin repetir ninguno. `entregas()` entrega además el estado y las estadísticas.
+    """
+
+    def __init__(
+        self, leer_eventos, leer_estado, leer_estadisticas, cada=5, dormir=time.sleep
+    ):
+        if cada <= 0:
+            raise ValueError(f"`cada` debe ser mayor que 0, no {cada}")
+        self._leer_eventos = leer_eventos
+        self._leer_estado = leer_estado
+        self._leer_estadisticas = leer_estadisticas
+        self._cada = cada
+        self._dormir = dormir
+
+    def entregas(self):
+        """Pares `(clase, dato)`: `evento` (uno por evento nuevo), `estadisticas` (solo
+        si cambian) y `estado` (en cada vuelta, después de lo anterior)."""
+        entregados = set()
+        ultima = None
+        while True:
+            estado = self._leer_estado()
+            eventos = self._leer_eventos()
+            if eventos is not None and len(eventos):
+                for evento in _registros(eventos.sort_values(ORDEN)):
+                    if evento["id"] not in entregados:
+                        entregados.add(evento["id"])
+                        yield "evento", evento
+            instantanea = self._leer_estadisticas()
+            if instantanea is not None and instantanea != ultima:
+                ultima = instantanea
+                yield "estadisticas", dict(instantanea)
+            yield "estado", dict(estado)
+            if estado["estado"] in ESTADOS_FINALES:
+                return
+            self._dormir(self._cada)
+
+    def __iter__(self):
+        for clase, dato in self.entregas():
+            if clase == "evento":
+                yield dato
 
 
 def _segundos(evento):
