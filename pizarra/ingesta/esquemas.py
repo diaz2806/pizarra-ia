@@ -68,6 +68,7 @@ ESQUEMA_PARTIDO = pa.DataFrameSchema(
         "away_team": pa.Column(str),
         "home_score": pa.Column(int, pa.Check.ge(0)),
         "away_score": pa.Column(int, pa.Check.ge(0)),
+        "origen": pa.Column(str, required=False),
     },
     coerce=True,
 )

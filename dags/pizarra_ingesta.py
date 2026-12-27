@@ -1,4 +1,5 @@
-"""DAG de ingesta de la Euro 2024: Bronze → Silver → Gold → métricas → estilos. Se lanza a mano.
+"""DAG de ingesta de los torneos (Euro 2024 y Copa América 2024, `pizarra/torneos.py`):
+Bronze → Silver → Gold → métricas → estilos. Se lanza a mano.
 
 Antes de los partidos, la rejilla de xT se entrena una vez con Wyscout (`data/wyscout`,
 ver el README); si ya está en Gold o faltan los ficheros, la tarea no hace nada. Las
@@ -28,6 +29,7 @@ if str(RAIZ) not in sys.path:
 from pizarra.gold import modelo  # noqa: E402
 from pizarra.ingesta import pipeline  # noqa: E402
 from pizarra.ingesta.bronze import descargar_partido, descargar_partidos  # noqa: E402
+from pizarra.torneos import TORNEOS, torneo  # noqa: E402
 
 BASE = RAIZ / "data"
 
@@ -69,28 +71,35 @@ def pizarra_ingesta():
 
     @task(retries=2)
     def listar_partidos():
-        return descargar_partidos(BASE)
+        # Los partidos de todos los torneos (ADR 0016), cada uno con su origen.
+        return [
+            {"origen": torneo.origen, "match_id": match_id}
+            for torneo in TORNEOS
+            for match_id in descargar_partidos(BASE, torneo)
+        ]
 
     @task(retries=2)
-    def bronze(match_id):
-        descargar_partido(BASE, match_id)
-        return match_id
+    def bronze(partido):
+        descargar_partido(BASE, partido["match_id"])
+        return partido
 
     @task
-    def silver(match_id):
-        pipeline.transformar_partido(BASE, match_id)
-        return match_id
+    def silver(partido):
+        pipeline.transformar_partido(BASE, partido["match_id"], torneo(partido["origen"]))
+        return partido
 
     @task
-    def gold(match_id):
+    def gold(partido):
         with _engine_gold() as engine:
-            pipeline.cargar_silver(engine, BASE, match_id)
-        return match_id
+            pipeline.cargar_silver(
+                engine, BASE, partido["match_id"], torneo(partido["origen"])
+            )
+        return partido
 
     @task
-    def metricas(match_id):
+    def metricas(partido):
         with _engine_gold() as engine:
-            pipeline.cargar_metricas_silver(engine, BASE, match_id)
+            pipeline.cargar_metricas_silver(engine, BASE, partido["match_id"])
 
     @task
     def entrenar_xt():
@@ -125,13 +134,13 @@ def pizarra_ingesta():
 
     # Grupo mapeado: cada partido avanza sin esperar a los demás.
     @task_group
-    def partido(match_id):
-        metricas(gold(silver(bronze(match_id))))
+    def partido(datos):
+        metricas(gold(silver(bronze(datos))))
 
     partidos = listar_partidos()
     # Las métricas de cada partido leen la rejilla de xT: se entrena antes.
     crear_tablas() >> entrenar_xt() >> xg_propio() >> partidos
-    partido.expand(match_id=partidos) >> estilos() >> comprobar_calidad() >> indexar_rag()
+    partido.expand(datos=partidos) >> estilos() >> comprobar_calidad() >> indexar_rag()
 
 
 pizarra_ingesta()
