@@ -58,6 +58,8 @@ ACCIONES_JUGADOR = {
 }
 ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
 TANDA_DE_PENALTIS = 5  # `periodo` que no forma parte del juego
+MAX_MINUTOS_FOTOS = 10  # de diferencia entre `desde` y `hasta` en `fotos_360`
+SIN_DATOS_360 = "Sin datos 360 en este partido: no hay cifras, no es un cero."
 
 
 def _respuesta(datos, *tablas, **filtros):
@@ -69,6 +71,26 @@ def _respuesta(datos, *tablas, **filtros):
             "filtros": {k: v for k, v in filtros.items() if v is not None},
         },
     }
+
+
+def _xg_efectivo(evento):
+    """xG de un tiro: el de StatsBomb y, si no hay, el propio (ADR 0017)."""
+    return func.coalesce(evento.xg, evento.xg_propio)
+
+
+def _fuente_xg(tiros_propios, tiros_con_xg):
+    """`"propio"` si algún tiro usa el xG propio, `"statsbomb"` si no y hay xG, y `None`
+    si no hay xG de ningún tipo."""
+    if tiros_propios:
+        return "propio"
+    return "statsbomb" if tiros_con_xg else None
+
+
+def _fuente_tiro(tiro):
+    """`fuente_xg` de un tiro con `xg` (efectivo) y `xg_statsbomb`; `None` sin xG."""
+    if tiro["xg"] is None:
+        return None
+    return "statsbomb" if tiro["xg_statsbomb"] is not None else "propio"
 
 
 def _simplificar(texto):
@@ -294,7 +316,10 @@ class Consultas:
 
         - `acierto_pase`: % de `pases_completados` sobre `pases` (nulo sin pases).
         - `xg`: suma del xG de sus tiros; nulo si tiene tiros y ninguno trae xG (un partido
-          de Wyscout no lo trae: no es un 0, es que no hay dato).
+          de Wyscout no lo trae: no es un 0, es que no hay dato). Es el xG de StatsBomb
+          y, en un tiro que no lo tiene, el `xg_propio` del modelo de TacticFox.
+        - `fuente_xg`: `"propio"` si algún tiro usa el xG propio, `"statsbomb"` si no,
+          nulo si no hay xG de ningún tipo.
         - `pases_ultimo_tercio`: pases completados que salen desde `x` >= 80, como en
           `dominio_por_tramos`.
         - `field_tilt`: % de `pases_ultimo_tercio` de la selección sobre el de ambas, en
@@ -330,8 +355,9 @@ class Consultas:
                 tiro,
                 func.lower(evento.resultado).in_(["goal", "saved", "saved to post"]),
             ),
-            "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
-            "tiros_con_xg": contar(tiro, evento.xg.is_not(None)),
+            "xg": func.sum(case((tiro, _xg_efectivo(evento)), else_=0.0)),
+            "tiros_con_xg": contar(tiro, _xg_efectivo(evento).is_not(None)),
+            "tiros_xg_propio": contar(tiro, evento.xg.is_(None), evento.xg_propio.is_not(None)),
             "pases": contar(pase),
             "pases_completados": contar(pase, evento.resultado.is_(None)),
             "pases_ultimo_tercio": contar(
@@ -385,6 +411,7 @@ class Consultas:
         for fila in datos:
             con_xg = fila.pop("tiros_con_xg")
             fila["xg"] = round(float(fila["xg"]), 2) if con_xg or not fila["tiros"] else None
+            fila["fuente_xg"] = _fuente_xg(fila.pop("tiros_xg_propio"), con_xg)
             fila["cambios_de_sistema"] = por_seleccion.get(fila["seleccion_id"], 0)
             fila["cambios_de_sistema_partido"] = sum(por_seleccion.values())
             fila["cambios_tacticos"] = tacticos.get(fila["seleccion_id"], 0)
@@ -436,7 +463,8 @@ class Consultas:
                 evento.jugador_id,
                 jugador.c.nombre.label("jugador"),
                 jugador.c.apodo,
-                evento.xg,
+                _xg_efectivo(evento).label("xg"),
+                evento.xg.label("xg_statsbomb"),
                 evento.resultado,
                 evento.subtipo,
             )
@@ -468,6 +496,7 @@ class Consultas:
                         "jugador": tiro["jugador"],
                         "apodo": tiro["apodo"],
                         "xg": round(tiro["xg"] or 0.0, 2),
+                        "fuente_xg": _fuente_tiro(tiro),
                         "resultado": tiro["resultado"],
                         "penalti": tiro["subtipo"] == "Penalty",
                         "es_gol": es_gol,
@@ -486,6 +515,7 @@ class Consultas:
                 "apodo": tiro["apodo"],
                 "en_propia_puerta": tiro["tipo"] == "Own Goal For",
                 "xg": round(tiro["xg"], 2) if tiro["xg"] is not None else None,
+                "fuente_xg": _fuente_tiro(tiro),
                 "penalti": tiro["subtipo"] == "Penalty",
                 "asistente": None,
                 "marcador": (
@@ -729,8 +759,9 @@ class Consultas:
         Para el mapa de tiros. Cada tiro trae `minuto`, `segundo`, `periodo`,
         `seleccion`, `jugador`, `apodo` (el `player_nickname` de StatsBomb o `None`), `x` e
         `y` (campo de 120×80 de StatsBomb, atacando hacia
-        la derecha), `xg` (`None` si StatsBomb no lo da), `resultado`, `es_gol` y
-        `penalti`. Sin la tanda de penaltis. Los goles en propia puerta no son tiros y
+        la derecha), `xg` (el de StatsBomb; `None` si no lo da), `xg_propio` (el del
+        modelo de TacticFox, `None` sin modelo), `fuente_xg` (`"statsbomb"`, `"propio"`
+        si solo hay el propio, o `None`), `resultado`, `es_gol` y `penalti`. Sin la tanda de penaltis. Los goles en propia puerta no son tiros y
         no salen.
         """
         self._comprobar_partido(partido_id)
@@ -746,6 +777,7 @@ class Consultas:
                 evento.x,
                 evento.y,
                 evento.xg,
+                evento.xg_propio,
                 evento.resultado,
                 evento.subtipo,
             )
@@ -772,6 +804,14 @@ class Consultas:
                 "x": fila["x"],
                 "y": fila["y"],
                 "xg": round(fila["xg"], 2) if fila["xg"] is not None else None,
+                "xg_propio": (
+                    round(fila["xg_propio"], 2) if fila["xg_propio"] is not None else None
+                ),
+                "fuente_xg": (
+                    "statsbomb"
+                    if fila["xg"] is not None
+                    else "propio" if fila["xg_propio"] is not None else None
+                ),
                 "resultado": fila["resultado"],
                 "es_gol": fila["resultado"] == "Goal",
                 "penalti": fila["subtipo"] == "Penalty",
@@ -850,8 +890,9 @@ class Consultas:
                 func.lower(evento.resultado).in_(["goal", "saved", "saved to post"]),
             ),
             "goles": contar(tiro, evento.resultado == "Goal"),
-            "xg": func.sum(case((tiro, evento.xg), else_=0.0)),
-            "tiros_con_xg": contar(tiro, evento.xg.is_not(None)),
+            "xg": func.sum(case((tiro, _xg_efectivo(evento)), else_=0.0)),
+            "tiros_con_xg": contar(tiro, _xg_efectivo(evento).is_not(None)),
+            "tiros_xg_propio": contar(tiro, evento.xg.is_(None), evento.xg_propio.is_not(None)),
             "regates_completados": contar(
                 evento.tipo == "Dribble", evento.resultado == "Complete"
             ),
@@ -896,6 +937,7 @@ class Consultas:
             fila["xg"] = (
                 round(float(fila["xg"] or 0.0), 2) if con_xg or not fila["tiros"] else None
             )
+            fila["fuente_xg"] = _fuente_xg(fila.pop("tiros_xg_propio"), con_xg)
         if jugador is not None:
             if isinstance(jugador, int) or str(jugador).isdigit():
                 filas = [f for f in filas if f["jugador_id"] == int(jugador)]
@@ -1238,6 +1280,245 @@ class Consultas:
         )
         respuesta["lectura"] = lectura_xt(respuesta["datos"])
         return respuesta
+
+    # --- Datos 360 (ADR 0018) -------------------------------------------------------
+    # Solo cuentan lo que se ve en cámara. Un partido sin 360 (subido, directo) no
+    # tiene filas: se responde `datos` vacío con un `aviso`, nunca ceros.
+
+    def _tiene_360(self, partido_id):
+        foto = modelo.foto_360.c
+        return bool(
+            self._filas(select(foto.evento_id).where(foto.partido_id == partido_id).limit(1))
+        )
+
+    def _respuesta_360(self, datos, vacio, partido_id, *tablas, **filtros):
+        respuesta = _respuesta(datos, *tablas, partido_id=partido_id, **filtros)
+        if not self._tiene_360(partido_id):
+            respuesta["datos"] = vacio
+            respuesta["aviso"] = SIN_DATOS_360
+        return respuesta
+
+    @staticmethod
+    def _por_jugador(filas, jugador):
+        """Las `filas` (con `jugador_id`, `jugador` y `apodo`) del jugador pedido."""
+        if jugador is None:
+            return filas
+        if isinstance(jugador, int) or str(jugador).isdigit():
+            return [f for f in filas if f["jugador_id"] == int(jugador)]
+        palabras = _simplificar(str(jugador)).split()
+        return [
+            f
+            for f in filas
+            if all(p in _simplificar(f"{f['jugador']} {f['apodo'] or ''}") for p in palabras)
+        ]
+
+    def _jugadores_360(self, tabla, partido_id, seleccion_id, jugador):
+        consulta = (
+            select(
+                tabla.c.jugador_id,
+                modelo.jugador.c.nombre.label("jugador"),
+                modelo.jugador.c.apodo,
+                tabla.c.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+                *[c for c in tabla.c if c.name not in ("partido_id", "jugador_id", "seleccion_id")],
+            )
+            .select_from(
+                tabla.join(modelo.jugador, tabla.c.jugador_id == modelo.jugador.c.id).join(
+                    modelo.seleccion, tabla.c.seleccion_id == modelo.seleccion.c.id
+                )
+            )
+            .where(tabla.c.partido_id == partido_id)
+        )
+        if seleccion_id is not None:
+            consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
+        return self._por_jugador(self._filas(consulta), jugador)
+
+    def rivales_superados(
+        self, partido_id, seleccion=None, jugador=None, limite=MAX_JUGADORES
+    ):
+        """Rivales superados por los pases (ver `pizarra.metricas.presion`), por selección
+        y por jugador (de más a menos).
+
+        `datos` trae `selecciones` y `jugadores`; cada fila lleva `pases` (los medibles,
+        con foto 360 en el origen y en el destino), `rivales_superados` y `por_pase`,
+        la media por pase medible. Solo cuenta lo que se ve en cámara. Sin 360, `datos`
+        va vacío y `aviso` lo dice.
+        """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        limite = max(int(limite), 0)
+        tabla = metricas.rivales_superados_seleccion
+        consulta = _con_seleccion(tabla).where(tabla.c.partido_id == partido_id)
+        if seleccion_id is not None:
+            consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
+        selecciones = self._filas(consulta.order_by(tabla.c.seleccion_id))
+        jugadores = self._jugadores_360(
+            metricas.rivales_superados_jugador, partido_id, seleccion_id, jugador
+        )
+        for fila in selecciones + jugadores:
+            fila["por_pase"] = round(fila["rivales_superados"] / fila["pases"], 2) if fila["pases"] else None
+        jugadores.sort(key=lambda f: (-f["rivales_superados"], -f["pases"], f["jugador"]))
+        if jugador is not None:
+            selecciones = [s for s in selecciones if s["seleccion_id"] in {j["seleccion_id"] for j in jugadores}]
+        respuesta = self._respuesta_360(
+            {"selecciones": selecciones, "jugadores": jugadores[:limite]},
+            {"selecciones": [], "jugadores": []},
+            partido_id,
+            metricas.rivales_superados_seleccion,
+            metricas.rivales_superados_jugador,
+            seleccion_id=seleccion_id,
+            jugador=jugador,
+            limite=limite,
+        )
+        respuesta["fuente"]["truncado"] = len(jugadores) > limite
+        return respuesta
+
+    def presion(self, partido_id, seleccion=None, jugador=None, limite=MAX_JUGADORES):
+        """Presión al recibir (ver `pizarra.metricas.presion`): rivales a menos de 5 m
+        de quien recibe, de media por recepción medible.
+
+        `datos` trae `partido` (todas las recepciones medibles), `selecciones` y
+        `jugadores` (de más a menos presión), cada uno con `recepciones` y
+        `presion_media`. Las medias de selección y partido son medias ponderadas por
+        recepciones de las de los jugadores. Sin 360, `datos` va vacío y `aviso` lo dice.
+        """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        limite = max(int(limite), 0)
+        todos = self._jugadores_360(
+            metricas.presion_recibir_jugador, partido_id, seleccion_id, None
+        )
+        jugadores = self._por_jugador(todos, jugador)
+
+        def media(filas):
+            recepciones = sum(f["recepciones"] for f in filas)
+            if not recepciones:
+                return {"recepciones": 0, "presion_media": None}
+            total = sum(f["recepciones"] * f["presion_media"] for f in filas)
+            return {"recepciones": recepciones, "presion_media": round(total / recepciones, 2)}
+
+        selecciones = []
+        for ident in sorted({f["seleccion_id"] for f in jugadores}):
+            filas = [f for f in jugadores if f["seleccion_id"] == ident]
+            selecciones.append(
+                {"seleccion_id": ident, "seleccion": filas[0]["seleccion"], **media(filas)}
+            )
+        jugadores.sort(key=lambda f: (-f["presion_media"], -f["recepciones"], f["jugador"]))
+        respuesta = self._respuesta_360(
+            {"partido": media(jugadores), "selecciones": selecciones, "jugadores": jugadores[:limite]},
+            {"partido": None, "selecciones": [], "jugadores": []},
+            partido_id,
+            metricas.presion_recibir_jugador,
+            seleccion_id=seleccion_id,
+            jugador=jugador,
+            limite=limite,
+        )
+        respuesta["fuente"]["truncado"] = len(jugadores) > limite
+        return respuesta
+
+    def linea_defensiva(self, partido_id, seleccion=None):
+        """Altura de la línea defensiva por tramo y selección (ver `pizarra.metricas.presion`).
+
+        `altura`: x media de 0 (su portería) a 120 de los cuatro defensas visibles más
+        retrasados cuando el rival tiene el balón; `eventos`, los eventos con foto que
+        entran en la media. Los tramos sin cuatro defensas visibles no salen. Sin 360,
+        `datos` va vacío y `aviso` lo dice.
+        """
+        self._comprobar_partido(partido_id)
+        seleccion_id = self._seleccion_id(seleccion)
+        tabla = metricas.linea_defensiva_tramo
+        consulta = _con_seleccion(tabla).where(tabla.c.partido_id == partido_id)
+        if seleccion_id is not None:
+            consulta = consulta.where(tabla.c.seleccion_id == seleccion_id)
+        filas = self._filas(consulta)
+        filas.sort(key=lambda f: (f["seleccion_id"], ORDEN_TRAMOS.index(f["tramo"])
+                                  if f["tramo"] in ORDEN_TRAMOS else len(ORDEN_TRAMOS)))
+        return self._respuesta_360(
+            filas, [], partido_id, tabla, seleccion_id=seleccion_id
+        )
+
+    def _fotos(self, partido_id, condiciones):
+        """Eventos con foto 360 que cumplen `condiciones` (sobre `gold.evento`), en orden
+        de juego, cada uno con sus `jugadores` y su `area_visible`."""
+        evento, foto = modelo.evento.c, modelo.foto_360.c
+        eventos = self._filas(
+            select(
+                evento.id.label("evento_id"),
+                evento.periodo,
+                evento.minuto,
+                evento.segundo,
+                evento.tipo,
+                evento.seleccion_id,
+                modelo.seleccion.c.nombre.label("seleccion"),
+            )
+            .select_from(
+                modelo.evento.join(
+                    modelo.seleccion, evento.seleccion_id == modelo.seleccion.c.id
+                )
+            )
+            .where(
+                evento.partido_id == partido_id,
+                *condiciones,
+                evento.id.in_(select(foto.evento_id).where(foto.partido_id == partido_id)),
+            )
+            .order_by(evento.indice)
+        )
+        ids = [e["evento_id"] for e in eventos]
+        jugadores = {i: [] for i in ids}
+        areas = {}
+        # Por lotes: SQLite limita los parámetros de un `IN`.
+        for inicio in range(0, len(ids), 200):
+            lote = ids[inicio : inicio + 200]
+            for fila in self._filas(
+                select(foto.evento_id, foto.companero, foto.actor, foto.portero, foto.x, foto.y)
+                .where(foto.evento_id.in_(lote))
+                .order_by(foto.evento_id, foto.orden)
+            ):
+                jugadores[fila.pop("evento_id")].append(fila)
+            area = modelo.area_visible_360.c
+            for fila in self._filas(
+                select(area.evento_id, area.poligono).where(area.evento_id.in_(lote))
+            ):
+                areas[fila["evento_id"]] = fila["poligono"]
+        for e in eventos:
+            e["jugadores"] = jugadores[e["evento_id"]]
+            e["area_visible"] = areas.get(e["evento_id"])
+        return eventos
+
+    def foto_360(self, partido_id, evento_id):
+        """La foto 360 de un evento: `jugadores` (`companero`, `actor`, `portero`, `x`, `y`)
+        y `area_visible` (polígono de pares [x, y]). Los jugadores no tienen nombre.
+
+        `ValueError` si el partido no existe o el evento no tiene foto.
+        """
+        self._comprobar_partido(partido_id)
+        eventos = self._fotos(partido_id, [modelo.evento.c.id == str(evento_id)])
+        if not eventos:
+            raise ValueError(f"No hay foto 360 del evento {evento_id} en el partido {partido_id}")
+        return _respuesta(
+            eventos[0], modelo.foto_360, modelo.area_visible_360, modelo.evento,
+            partido_id=partido_id, evento_id=str(evento_id),
+        )
+
+    def fotos_360(self, partido_id, desde, hasta):
+        """Las fotos 360 de los eventos entre los minutos `desde` y `hasta` (incluidos),
+        en orden de juego. El minuto es el del marcador: el 45 puede salir de las dos
+        partes (mira `periodo`). Sin 360, `datos` va vacío y `aviso` lo dice."""
+        self._comprobar_partido(partido_id)
+        evento = modelo.evento.c
+        desde, hasta = int(desde), int(hasta)
+        if hasta < desde:
+            raise ValueError("`hasta` no puede ser menor que `desde`")
+        if hasta - desde > MAX_MINUTOS_FOTOS:
+            raise ValueError(f"Como mucho {MAX_MINUTOS_FOTOS} minutos de diferencia")
+        eventos = self._fotos(
+            partido_id,
+            [evento.minuto >= desde, evento.minuto <= hasta, evento.periodo < TANDA_DE_PENALTIS],
+        )
+        return self._respuesta_360(
+            eventos, [], partido_id, modelo.foto_360, modelo.area_visible_360, modelo.evento,
+            desde=desde, hasta=hasta,
+        )
 
     def xt_zonas(self, partido_id):
         """xT que generó cada selección desde cada zona del campo (rejilla 12 x 8).

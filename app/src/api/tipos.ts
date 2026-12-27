@@ -12,6 +12,68 @@ export interface Fuente {
 export interface Consulta<T> {
   datos: T
   fuente: Fuente
+  /** Lo que falta en los datos (p. ej. «sin datos 360»); `datos` va entonces vacío. */
+  aviso?: string
+}
+
+/** Un jugador de una foto 360 (ADR 0018): sin nombre; solo se sabe de qué lado está. */
+export interface JugadorVisible {
+  /** Compañero de quien hace el evento (o él mismo). */
+  companero: boolean
+  /** Quien hace el evento. */
+  actor: boolean
+  portero: boolean
+  /** Campo de 120 × 80, como los eventos: la selección del evento ataca hacia x = 120. */
+  x: number
+  y: number
+}
+
+/** `GET /api/partidos/{id}/foto-360/{evento_id}`: todos los jugadores que se ven en cámara. */
+export interface Foto360 {
+  evento_id: string
+  periodo: number
+  minuto: number
+  segundo: number
+  tipo: string
+  seleccion_id: number
+  /** Nombre en Gold (`Spain`) de la selección del evento: de quien son los `companero`. */
+  seleccion: string
+  jugadores: JugadorVisible[]
+  /** Lo que abarca la cámara, como pares [x, y]; `null` si no se guardó. */
+  area_visible: [number, number][] | null
+}
+
+/** Rivales superados por los pases (`GET /api/partidos/{id}/rivales-superados`). */
+export interface RivalesSuperados {
+  selecciones: FilaRivalesSuperados[]
+  jugadores: (FilaRivalesSuperados & { jugador_id: number; jugador: string; apodo: string | null })[]
+}
+
+export interface FilaRivalesSuperados {
+  seleccion_id: number
+  seleccion: string
+  /** Pases medibles: con foto 360 en el origen y en el destino. */
+  pases: number
+  rivales_superados: number
+  /** Media por pase medible; `null` sin pases medibles. */
+  por_pase: number | null
+}
+
+/** Presión al recibir (`GET /api/partidos/{id}/presion-al-recibir`). */
+export interface PresionAlRecibir {
+  partido: { recepciones: number; presion_media: number | null } | null
+  selecciones: { seleccion_id: number; seleccion: string; recepciones: number; presion_media: number | null }[]
+  jugadores: {
+    jugador_id: number
+    jugador: string
+    apodo: string | null
+    seleccion_id: number
+    seleccion: string
+    /** Recepciones con foto 360. */
+    recepciones: number
+    /** Rivales a menos de 5 m de quien recibe, de media. */
+    presion_media: number
+  }[]
 }
 
 export interface Partido {
@@ -101,6 +163,8 @@ export interface ResumenSeleccion {
   tiros_a_puerta: number
   /** `null` si los datos de origen no traen xG (Wyscout): no es un 0. */
   xg: number | null
+  /** `propio` si algún tiro usa el xG del modelo de TacticFox (ADR 0017). */
+  fuente_xg?: 'statsbomb' | 'propio' | null
   pases: number
   pases_completados: number
   pases_ultimo_tercio: number
@@ -176,8 +240,12 @@ export interface TiroDePartido {
   /** Campo de 120 × 80 de StatsBomb; cada selección ataca hacia x = 120. */
   x: number | null
   y: number | null
-  /** `null` si StatsBomb no lo da. */
+  /** El de StatsBomb; `null` si no lo da (Wyscout). */
   xg: number | null
+  /** El del modelo propio de TacticFox (ADR 0017); `null` si no hay modelo. */
+  xg_propio?: number | null
+  /** De dónde sale el xG que se usa si no se elige: `statsbomb`, `propio` o `null`. */
+  fuente_xg?: 'statsbomb' | 'propio' | null
   resultado: string | null
   es_gol: boolean
   penalti: boolean
@@ -234,8 +302,10 @@ export interface EstadisticasJugador {
   tiros: number
   tiros_a_puerta: number
   goles: number
-  /** Nulo si tiró y ningún tiro trae xG (Wyscout). */
+  /** Nulo si tiró y ningún tiro trae xG (Wyscout sin modelo propio). */
   xg: number | null
+  /** `propio` si algún tiro usa el xG del modelo de TacticFox (ADR 0017). */
+  fuente_xg?: 'statsbomb' | 'propio' | null
   regates_completados: number
   recuperaciones: number
   intercepciones: number
@@ -341,6 +411,8 @@ export interface EventoReplay {
   fin_y: number | null
   xg: number | null
   resultado: string | null
+  /** Id del evento en Gold: con él se pide su foto 360. `null`/ausente si el origen no lo trae. */
+  evento_id?: string | null
 }
 
 /** Tipos de alerta que el Vestuario trata de forma propia (el resto se pintan en genérico). */
@@ -434,6 +506,12 @@ export interface ClienteApi {
   xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
   xtZonas(id: number): Promise<Consulta<XtZonas>>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
+  /** La foto 360 de un evento; `null` si ese evento no tiene (no es un error). */
+  foto360(id: number, eventoId: string): Promise<Consulta<Foto360> | null>
+  /** Rivales superados del partido; `null` si el partido no tiene esos datos. */
+  rivalesSuperados(id: number): Promise<Consulta<RivalesSuperados> | null>
+  /** Presión al recibir del partido; `null` si el partido no tiene esos datos. */
+  presionAlRecibir(id: number): Promise<Consulta<PresionAlRecibir> | null>
   /** Devuelve la función que detiene el replay. */
   replay(id: number, opciones: OpcionesReplay, manejadores: ManejadoresReplay): () => void
   explicar(id: number, alerta: Alerta): Promise<Respuesta>

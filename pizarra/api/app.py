@@ -64,6 +64,7 @@ MAX_PREGUNTA = 500
 MAX_SELECCION = 60  # caracteres del nombre o id de una selección
 FORMATOS_SUBIDA = ("statsbomb", "wyscout")  # `formato` de POST /api/mi-partido
 MAX_ALERTAS_EN_MEMORIA = 64  # partidos; la Euro 2024 tiene 51
+MAX_JUGADORES_360 = 100  # jugadores de un partido (con suplentes caben de sobra)
 
 # Campo que pinta el campo de juego -> columna de Silver (más `resultado`).
 CAMPOS_EVENTO = {
@@ -79,6 +80,8 @@ CAMPOS_EVENTO = {
     "fin_y": "fin_y",
     "xg": "shot_statsbomb_xg",
     "resultado": "resultado",
+    # Con él la app pide la foto 360 del evento (ADR 0018); `None` si el origen no lo trae.
+    "evento_id": "id",
 }
 
 # Dónde se guardan las respuestas sobre todo el torneo (`informes/respuestas/0.json`).
@@ -483,6 +486,53 @@ def crear_app(
         """xT generado por cada selección desde cada zona (12 x 8), para la capa Amenaza."""
         partido_o_404(partido_id)
         return gold().xt_zonas(partido_id)
+
+    @app.get("/api/partidos/{partido_id}/rivales-superados")
+    def rivales_superados(partido_id: PartidoId):
+        """Rivales superados por los pases de cada selección y jugador (ADR 0018).
+
+        Un partido sin 360 responde `datos` vacío y un `aviso`.
+        """
+        partido_o_404(partido_id)
+        return gold().rivales_superados(partido_id, limite=MAX_JUGADORES_360)
+
+    @app.get("/api/partidos/{partido_id}/presion-al-recibir")
+    def presion_al_recibir(partido_id: PartidoId):
+        """Presión al recibir de cada selección y jugador (ADR 0018).
+
+        Un partido sin 360 responde `datos` vacío y un `aviso`.
+        """
+        partido_o_404(partido_id)
+        return gold().presion(partido_id, limite=MAX_JUGADORES_360)
+
+    @app.get("/api/partidos/{partido_id}/foto-360/{evento_id}")
+    def foto_360(
+        partido_id: PartidoId,
+        evento_id: Annotated[str, ParametroRuta(min_length=1, max_length=36)],
+    ):
+        """Foto 360 de un evento: jugadores visibles (sin nombre) y área visible."""
+        partido_o_404(partido_id)
+        try:
+            return gold().foto_360(partido_id, evento_id)
+        except ValueError:
+            raise HTTPException(404, "No hay foto 360 de ese evento") from None
+
+    @app.get("/api/partidos/{partido_id}/fotos-360")
+    def fotos_360(
+        partido_id: PartidoId,
+        desde: Annotated[int, Query(ge=0, le=200)],
+        hasta: Annotated[int, Query(ge=0, le=200)],
+    ):
+        """Fotos 360 de los eventos entre los minutos `desde` y `hasta` (incluidos).
+
+        Como mucho 10 minutos de diferencia. Un partido sin 360 responde `datos` vacío
+        y un `aviso`.
+        """
+        partido_o_404(partido_id)
+        try:
+            return gold().fotos_360(partido_id, desde, hasta)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
 
     @app.get("/api/partidos/{partido_id}/jugadores/{jugador_id}")
     def jugador_en_partido(partido_id: PartidoId, jugador_id: JugadorId):

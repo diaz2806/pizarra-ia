@@ -10,12 +10,13 @@ import logging
 from pathlib import Path
 
 import pandas as pd
-from sqlalchemy import func, select
+from sqlalchemy import bindparam, func, select
 
 from pizarra.gold import modelo
 from pizarra.ingesta.bronze import ruta_bronze
+from pizarra.ingesta.gold import CARGAR, cargar_partido
+from pizarra.metricas import xg
 from pizarra.torneos import EURO_2024, TORNEOS
-from pizarra.ingesta.gold import cargar_partido
 from pizarra.ingesta.silver import (
     alineacion_silver,
     areas_360_silver,
@@ -28,10 +29,13 @@ from pizarra import rag
 from pizarra.consultas import Consultas
 from pizarra.ingesta import wyscout
 from pizarra.metricas.calcular import (
+    calcular_metricas_360,
     calcular_metricas_partido,
     cargar_estilos,
     cargar_metricas,
+    cargar_metricas_360,
     cargar_rejilla,
+    fotos_gold,
     rejilla_gold,
 )
 
@@ -74,6 +78,10 @@ def calcular_y_cargar_metricas(engine, match_id, eventos, alineacion, cambio_tac
         engine,
         match_id,
         *calcular_metricas_partido(eventos, alineacion, cambio_tactico, rejilla),
+    )
+    # Métricas 360 (ADR 0018): con las fotos que haya en Gold; sin ellas, sin filas.
+    cargar_metricas_360(
+        engine, match_id, *calcular_metricas_360(eventos, fotos_gold(engine, match_id))
     )
 
 
@@ -159,6 +167,44 @@ def entrenar_xt_gold(engine, base, forzar=False):
     rejilla, resumen = wyscout.entrenar_rejilla(rutas)
     cargar_rejilla(engine, rejilla, ORIGEN_XT)
     return resumen
+
+
+def calcular_xg_propio_gold(engine, base, modelo_xg=CARGAR):
+    """Rellena `gold.evento.xg_propio` de los partidos que ya están en Gold.
+
+    Para cada partido con Silver en `<base>/silver/`, calcula el xG propio de sus tiros
+    y lo escribe. Sin modelo (`modelos/xg.joblib`) no hace nada. Devuelve cuántos
+    tiros ha actualizado.
+    """
+    if modelo_xg is CARGAR:
+        modelo_xg = xg.cargar_modelo()
+    if modelo_xg is None:
+        return 0
+    engine = modelo.preparar_engine(engine)
+    tabla = modelo.evento
+    with engine.begin() as conexion:
+        ids = [fila[0] for fila in conexion.execute(select(modelo.partido.c.id))]
+        actualizados = 0
+        for match_id in sorted(ids):
+            try:
+                eventos = leer_eventos_silver(base, match_id)
+            except FileNotFoundError:
+                continue
+            valores = xg.xg_propio_eventos(eventos.reset_index(drop=True), modelo_xg)
+            filas = [
+                {"identificador": evento_id, "valor": float(valor)}
+                for evento_id, valor in zip(eventos["id"], valores)
+                if valor == valor  # sin NaN
+            ]
+            if filas:
+                conexion.execute(
+                    tabla.update()
+                    .where(tabla.c.id == bindparam("identificador"))
+                    .values(xg_propio=bindparam("valor")),
+                    filas,
+                )
+                actualizados += len(filas)
+    return actualizados
 
 
 def indexar_rag_gold(engine, carpeta_informes=None, embebedor=None):

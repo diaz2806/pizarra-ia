@@ -136,6 +136,44 @@ Explicación del Analista de una alerta, con fuentes y veredicto.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/foto-360/{evento_id}`
+
+Foto 360 de un evento: jugadores visibles (sin nombre) y área visible.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+| `evento_id` | path | texto | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
+## `GET /api/partidos/{partido_id}/fotos-360`
+
+Fotos 360 de los eventos entre los minutos `desde` y `hasta` (incluidos).
+
+Como mucho 10 minutos de diferencia. Un partido sin 360 responde `datos` vacío
+y un `aviso`.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+| `desde` | query | entero | sí |  |  |
+| `hasta` | query | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/informe`
 
 Informe en Markdown: el de `informes/` o, si no está, uno nuevo que se guarda.
@@ -251,6 +289,24 @@ Mensajes `progreso` (ver `Analista`), y al final `respuesta` o `error`.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/presion-al-recibir`
+
+Presión al recibir de cada selección y jugador (ADR 0018).
+
+Un partido sin 360 responde `datos` vacío y un `aviso`.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/red-pases/{seleccion}`
 
 Red de pases de una selección, por nombre (`Spain`) o id, con dorsales.
@@ -289,6 +345,24 @@ cuando la explicación está verificada, la manda como `explicacion`
 **Respuesta**
 
 - `200`: Successful Response
+- `422`: error de validación (`HTTPValidationError`)
+
+## `GET /api/partidos/{partido_id}/rivales-superados`
+
+Rivales superados por los pases de cada selección y jugador (ADR 0018).
+
+Un partido sin 360 responde `datos` vacío y un `aviso`.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
 ## `GET /api/partidos/{partido_id}/tiros`

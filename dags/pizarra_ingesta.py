@@ -108,6 +108,13 @@ def pizarra_ingesta():
             return pipeline.entrenar_xt_gold(engine, BASE)
 
     @task
+    def xg_propio():
+        # xG propio (ADR 0017) de lo que ya está en Gold; sin modelo no hace nada.
+        # Los partidos que se cargan después lo calculan al cargarse.
+        with _engine_gold() as engine:
+            return pipeline.calcular_xg_propio_gold(engine, BASE)
+
+    @task
     def estilos():
         # De todo el torneo: solo tiene sentido con las métricas de todos los partidos.
         with _engine_gold() as engine:
@@ -132,7 +139,7 @@ def pizarra_ingesta():
 
     partidos = listar_partidos()
     # Las métricas de cada partido leen la rejilla de xT: se entrena antes.
-    crear_tablas() >> entrenar_xt() >> partidos
+    crear_tablas() >> entrenar_xt() >> xg_propio() >> partidos
     partido.expand(datos=partidos) >> estilos() >> comprobar_calidad() >> indexar_rag()
 
 

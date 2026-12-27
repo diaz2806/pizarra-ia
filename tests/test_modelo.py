@@ -13,7 +13,7 @@ COLUMNAS = {
     "evento": {
         "id", "partido_id", "indice", "periodo", "minuto", "segundo", "tipo", "subtipo",
         "seleccion_id", "jugador_id", "receptor_id", "x", "y", "fin_x", "fin_y", "fin_z",
-        "xg", "resultado",
+        "xg", "xg_propio", "resultado",
     },
     "alineacion": {
         "partido_id", "jugador_id", "seleccion_id", "formacion", "posicion", "dorsal",
@@ -73,6 +73,10 @@ TABLAS_METRICAS = {
     "red_pases_arista",
     "xt_jugador",
     "xt_seleccion",
+    "rivales_superados_jugador",
+    "rivales_superados_seleccion",
+    "presion_recibir_jugador",
+    "linea_defensiva_tramo",
     "xt_rejilla",
     "estilo_seleccion",
 }
