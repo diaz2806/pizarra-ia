@@ -278,6 +278,18 @@ no se publican en la demo.
   `API_FOOTBALL_MAX_DIA` (95 por defecto) el proceso se para y lo dice. También se para si la API
   informa de que no quedan peticiones. Un fallo de red o un 5xx no lo para: espera 30 s y reintenta.
 - Cada respuesta queda en crudo en `data/directo/<fixture>/<n>.json`.
+- **Avisos por Telegram (opcional):** con `--avisos`, cada alerta del Observador llega a un chat con
+  el marcador, el minuto y la descripción; si después el Analista la explica y el Crítico la
+  verifica, la explicación llega como respuesta al mismo mensaje. Sin modelo local, los avisos
+  salen sin explicación. Si Telegram falla, se registra y el directo sigue.
+  1. En Telegram, abre una conversación con [@BotFather](https://t.me/BotFather), envía `/newbot`,
+     elige nombre y usuario, y copia el token que te da.
+  2. Abre una conversación con tu bot nuevo y envíale cualquier mensaje (un bot no puede escribirte
+     primero).
+  3. Abre `https://api.telegram.org/bot<TOKEN>/getUpdates` en el navegador: el `chat_id` está en
+     `result[0].message.chat.id`.
+  4. Ponlos en `.env` (no se sube al repo): `TELEGRAM_BOT_TOKEN=...` y `TELEGRAM_CHAT_ID=...`.
+  5. Lanza `python scripts/directo.py --fixture <id> --avisos`.
 
 ## Servidor MCP `pizarra-mcp`
 
