@@ -381,3 +381,104 @@ def test_amenaza_sostenida_en_la_final(final, alertas):
         assert a.datos["desde_minuto"] <= a.datos["hasta_minuto"] <= a.minuto
     # La regla nueva no cambia las alertas que ya existían.
     assert [a for a in todas if a.tipo != "amenaza_sostenida"] == alertas
+
+
+# --- Reglas sobre estadísticas del directo (T2901, ADR 0015) ---
+
+
+def lectura(minuto, spain=(0, 0, 0), italy=(0, 0, 0), periodo=1, segundo=0):
+    """Instantánea con (tiros, tiros a puerta, córners) acumulados de cada equipo."""
+
+    def stats(t):
+        return {"tiros": t[0], "tiros_a_puerta": t[1], "corners": t[2]}
+
+    return {
+        "minuto": minuto,
+        "segundo": segundo,
+        "periodo": periodo,
+        "por_seleccion": {"Spain": stats(spain), "Italy": stats(italy)},
+    }
+
+
+def pasar(lecturas):
+    obs = Observador()
+    return [a for lec in lecturas for a in obs.procesar_estadisticas(lec)]
+
+
+def test_racha_de_tiros_en_directo_salta_con_las_cifras():
+    res = pasar([lectura(10), lectura(12, spain=(1, 0, 0)), lectura(14, spain=(3, 1, 0))])
+    assert [a.tipo for a in res] == ["racha_tiros_directo"]
+    a = res[0]
+    assert (a.seleccion, a.minuto, a.periodo) == ("Spain", 14, 1)
+    assert a.datos["tiros_inicio"] == 0 and a.datos["tiros_fin"] == 3
+    assert a.datos["tiros"] == 3 and a.datos["segundos"] == 120
+
+
+def test_racha_de_tiros_en_directo_no_salta_fuera_de_ventana_ni_con_rival():
+    lento = pasar([lectura(10), lectura(11, spain=(1, 0, 0)), lectura(20, spain=(3, 0, 0))])
+    assert lento == []
+    cortada = pasar(
+        [lectura(10), lectura(11, spain=(1, 0, 0)),
+         lectura(12, spain=(1, 0, 0), italy=(1, 0, 0)),
+         lectura(13, spain=(3, 0, 0), italy=(1, 0, 0))]
+    )
+    assert [a for a in cortada if a.tipo == "racha_tiros_directo"] == []
+
+
+def test_la_primera_lectura_solo_fija_la_base():
+    assert pasar([lectura(60, spain=(9, 4, 6))]) == []
+
+
+def test_racha_de_tiros_en_directo_no_repite_la_misma_racha():
+    res = pasar(
+        [lectura(10), lectura(12, spain=(3, 0, 0)), lectura(13, spain=(4, 0, 0)),
+         lectura(14, spain=(5, 0, 0))]
+    )
+    assert len(res) == 1
+    assert res[0].datos["tiros_fin"] == 3
+
+
+def test_asedio_en_directo_salta_con_las_cifras():
+    res = pasar([lectura(30), lectura(34, spain=(2, 1, 2)), lectura(38, spain=(4, 2, 3))])
+    asedios = [a for a in res if a.tipo == "asedio_directo"]
+    assert len(asedios) == 1
+    d = asedios[0].datos
+    assert asedios[0].seleccion == "Spain"
+    assert (d["corners_inicio"], d["corners_fin"]) == (0, 3)
+    assert (d["tiros_a_puerta_inicio"], d["tiros_a_puerta_fin"]) == (0, 2)
+    assert (d["tiros_inicio"], d["tiros_fin"]) == (0, 4)
+
+
+def test_asedio_en_directo_no_salta_si_no_cabe_en_diez_minutos():
+    res = pasar([lectura(30), lectura(38, spain=(2, 1, 2)), lectura(45, spain=(4, 2, 3))])
+    assert [a for a in res if a.tipo == "asedio_directo"] == []
+
+
+def test_asedio_en_directo_no_salta_con_pocos_corners():
+    res = pasar([lectura(30), lectura(35, spain=(2, 2, 2))])
+    assert [a for a in res if a.tipo == "asedio_directo"] == []
+
+
+def test_asedio_en_directo_no_repite_hasta_que_acaba_la_ventana():
+    obs = Observador()
+    obs.procesar_estadisticas(lectura(30))
+    primera = obs.procesar_estadisticas(lectura(34, spain=(2, 2, 3)))
+    assert [a.tipo for a in primera if a.tipo == "asedio_directo"] == ["asedio_directo"]
+    seguida = obs.procesar_estadisticas(lectura(36, spain=(3, 3, 4)))
+    assert [a for a in seguida if a.tipo == "asedio_directo"] == []
+    # Pasada la ventana, un asedio nuevo vuelve a avisar.
+    obs.procesar_estadisticas(lectura(46, spain=(3, 3, 4)))
+    nuevas = obs.procesar_estadisticas(lectura(50, spain=(5, 5, 7)))
+    assert "asedio_directo" in [a.tipo for a in nuevas]
+
+
+def test_el_descanso_no_cuenta_en_las_lecturas():
+    res = pasar(
+        [lectura(44), lectura(45, spain=(1, 0, 0)),
+         lectura(46, spain=(2, 0, 0), periodo=2), lectura(47, spain=(3, 0, 0), periodo=2)]
+    )
+    assert [a.tipo for a in res] == ["racha_tiros_directo"]
+
+
+def test_la_tanda_de_penaltis_no_cuenta_en_las_lecturas():
+    assert pasar([lectura(120), lectura(121, spain=(5, 5, 5), periodo=5)]) == []

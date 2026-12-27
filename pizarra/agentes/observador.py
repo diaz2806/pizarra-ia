@@ -37,6 +37,12 @@ PASES_MINIMOS = 15
 SEGUNDOS_AMENAZA = 5 * 60
 XT_AMENAZA = 0.30
 
+# `asedio_directo` (ADR 0015): córners y tiros a puerta que un equipo debe sumar en
+# `SEGUNDOS_ASEDIO` de juego. Avisa como mucho una vez por ventana y equipo.
+CORNERS_ASEDIO = 3
+TIROS_PUERTA_ASEDIO = 2
+SEGUNDOS_ASEDIO = 10 * 60
+
 
 @dataclass
 class Alerta:
@@ -77,6 +83,14 @@ class Observador:
         self._pases = deque()  # (reloj, selección) de las dos últimas ventanas
         self._aviso_dominio = {}  # selección -> reloj de su última alerta
         self._formaciones = {}  # selección -> última formación conocida
+        # Estado de `procesar_estadisticas`, con su propio reloj: las lecturas y los
+        # eventos de un directo no llegan al mismo ritmo.
+        self._reloj_estadisticas = 0
+        self._anterior_estadisticas = None  # (periodo, segundo del marcador)
+        self._totales_tiros = {}  # selección -> total de tiros de la lectura anterior
+        self._tiros_directo = deque(maxlen=TIROS_RACHA)  # (reloj, selección, total)
+        self._lecturas = deque()  # (reloj, {selección: estadísticas}) de la ventana
+        self._aviso_asedio = {}  # selección -> reloj de su última alerta
 
     def procesar(self, evento):
         """Devuelve las alertas que provoca `evento` (normalmente ninguna).
@@ -112,6 +126,127 @@ class Observador:
         # Las ventanas se mueven con el reloj, así que se mira en cada evento.
         alertas += self._cambio_dominio(evento)
         alertas += self._amenaza(evento)
+        return alertas
+
+    def procesar_estadisticas(self, instantanea):
+        """Devuelve las alertas que provoca una lectura de estadísticas del directo.
+
+        `instantanea` es `{"minuto", "segundo", "periodo", "por_seleccion": {nombre:
+        {clave: valor}}}` con los totales acumulados (`tiros`, `tiros_a_puerta`,
+        `corners`). La primera lectura solo fija la base: un directo que se sigue
+        desde mitad de partido no avisa de lo ya jugado.
+
+        Reglas (ADR 0015):
+        - `racha_tiros_directo`: `TIROS_RACHA` tiros seguidos de un equipo en
+          `SEGUNDOS_RACHA`, contando la subida del total de tiros entre lecturas.
+          Como `racha_tiros`, un tiro solo forma parte de una racha. Un tiro rival
+          en medio la corta. Todos los tiros de una lectura comparten su reloj.
+        - `asedio_directo`: al menos `CORNERS_ASEDIO` córners y `TIROS_PUERTA_ASEDIO`
+          tiros a puerta de un equipo en `SEGUNDOS_ASEDIO` de juego (se compara con
+          la lectura más antigua de la ventana). No repite hasta que acaba la ventana.
+
+        No existen en directo `cambio_dominio` (necesita la posición de cada pase,
+        para el field tilt) ni `amenaza_sostenida` (necesita el xT, que sale de las
+        coordenadas): la API no las da.
+        """
+        if instantanea["periodo"] not in TRAMOS:
+            return []
+        segundo = instantanea["minuto"] * 60 + instantanea["segundo"]
+        periodo = instantanea["periodo"]
+        if self._anterior_estadisticas is not None and self._anterior_estadisticas[0] == periodo:
+            self._reloj_estadisticas += max(0, segundo - self._anterior_estadisticas[1])
+        self._anterior_estadisticas = (periodo, segundo)
+
+        por_seleccion = instantanea["por_seleccion"]
+        primera = not self._totales_tiros and not self._lecturas
+        while (
+            self._lecturas
+            and self._reloj_estadisticas - self._lecturas[0][0] > SEGUNDOS_ASEDIO
+        ):
+            self._lecturas.popleft()
+        alertas = []
+        if not primera:
+            alertas += self._racha_tiros_directo(instantanea, por_seleccion)
+            alertas += self._asedio_directo(instantanea, por_seleccion)
+        for seleccion, estadisticas in por_seleccion.items():
+            if estadisticas.get("tiros") is not None:
+                self._totales_tiros[seleccion] = estadisticas["tiros"]
+        self._lecturas.append((self._reloj_estadisticas, por_seleccion))
+        return alertas
+
+    def _racha_tiros_directo(self, instantanea, por_seleccion):
+        alertas = []
+        for seleccion in sorted(por_seleccion):
+            total = por_seleccion[seleccion].get("tiros")
+            anterior = self._totales_tiros.get(seleccion)
+            if total is None or anterior is None:
+                continue
+            for n in range(anterior + 1, total + 1):
+                self._tiros_directo.append((self._reloj_estadisticas, seleccion, n))
+                if len(self._tiros_directo) < TIROS_RACHA:
+                    continue
+                primero = self._tiros_directo[0]
+                segundos = self._reloj_estadisticas - primero[0]
+                if segundos > SEGUNDOS_RACHA or any(
+                    t[1] != seleccion for t in self._tiros_directo
+                ):
+                    continue
+                self._tiros_directo.clear()
+                alertas.append(
+                    _alerta_lectura(
+                        instantanea,
+                        "racha_tiros_directo",
+                        seleccion,
+                        f"{TIROS_RACHA} tiros seguidos de {seleccion}",
+                        {
+                            "tiros": TIROS_RACHA,
+                            "tiros_inicio": primero[2] - 1,
+                            "tiros_fin": n,
+                            "segundos": segundos,
+                        },
+                    )
+                )
+        return alertas
+
+    def _asedio_directo(self, instantanea, por_seleccion):
+        if not self._lecturas:
+            return []
+        base = self._lecturas[0][1]
+        alertas = []
+        for seleccion in sorted(por_seleccion):
+            ultima = self._aviso_asedio.get(seleccion)
+            if ultima is not None and self._reloj_estadisticas - ultima < SEGUNDOS_ASEDIO:
+                continue
+            ahora, antes = por_seleccion[seleccion], base.get(seleccion)
+            if antes is None:
+                continue
+            claves = ("corners", "tiros_a_puerta", "tiros")
+            if any(ahora.get(c) is None or antes.get(c) is None for c in claves):
+                continue
+            corners = ahora["corners"] - antes["corners"]
+            a_puerta = ahora["tiros_a_puerta"] - antes["tiros_a_puerta"]
+            if corners < CORNERS_ASEDIO or a_puerta < TIROS_PUERTA_ASEDIO:
+                continue
+            self._aviso_asedio[seleccion] = self._reloj_estadisticas
+            alertas.append(
+                _alerta_lectura(
+                    instantanea,
+                    "asedio_directo",
+                    seleccion,
+                    f"{seleccion} asedia: {corners} córners y {a_puerta} tiros a puerta "
+                    "en los últimos minutos",
+                    {
+                        "corners": corners,
+                        "corners_inicio": antes["corners"],
+                        "corners_fin": ahora["corners"],
+                        "tiros_a_puerta": a_puerta,
+                        "tiros_a_puerta_inicio": antes["tiros_a_puerta"],
+                        "tiros_a_puerta_fin": ahora["tiros_a_puerta"],
+                        "tiros_inicio": antes["tiros"],
+                        "tiros_fin": ahora["tiros"],
+                    },
+                )
+            )
         return alertas
 
     def _avanzar_reloj(self, evento):
@@ -381,6 +516,14 @@ def tarjeta_de_expulsion(evento):
         if tarjeta in TARJETAS_EXPULSION:
             return tarjeta
     return None
+
+
+def _alerta_lectura(instantanea, tipo, seleccion, descripcion, datos):
+    """Alerta fechada en el minuto y segundo de la lectura de estadísticas."""
+    return Alerta(
+        instantanea["minuto"], instantanea["segundo"], tipo, seleccion, descripcion,
+        datos, instantanea["periodo"]
+    )
 
 
 def _alerta(evento, tipo, seleccion, descripcion, datos):
