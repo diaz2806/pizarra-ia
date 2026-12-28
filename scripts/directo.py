@@ -162,7 +162,7 @@ def main(argv=None):
         )
         if hilo is not None:
             hilo.join(timeout=360)  # deja que salgan los últimos avisos y explicaciones
-    except (directo.ErrorBusqueda, directo.ErrorApi) as error:
+    except (directo.ErrorBusqueda, directo.ErrorApi, directo.ErrorRed) as error:
         sys.exit(str(error))
     except KeyboardInterrupt:
         sys.exit("Interrumpido.")

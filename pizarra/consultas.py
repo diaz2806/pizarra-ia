@@ -292,10 +292,13 @@ class Consultas:
         return _respuesta(datos, modelo.partido, modelo.partido_directo)
 
     def estado_directo(self, partido_id):
-        """`{"estado", "minuto"}` de un partido grabado de un directo; `ValueError` si no lo es."""
+        """`{"estado", "minuto", "actualizado"}` de un partido grabado de un directo;
+        `ValueError` si no lo es. `actualizado` es la hora de la última lectura."""
         tabla = modelo.partido_directo.c
         filas = self._filas(
-            select(tabla.estado, tabla.minuto).where(tabla.partido_id == partido_id)
+            select(tabla.estado, tabla.minuto, tabla.actualizado).where(
+                tabla.partido_id == partido_id
+            )
         )
         if not filas:
             raise ValueError(f"El partido {partido_id} no es un directo")
@@ -323,7 +326,12 @@ class Consultas:
         )
         por_seleccion = {}
         for fila in filas:
-            por_seleccion.setdefault(fila["nombre"], {})[fila["clave"]] = fila["valor"]
+            # `valor` es Float en Gold: los conteos vuelven como enteros (10.0 → 10), como
+            # los da la API; la posesión o el xG siguen con decimales.
+            valor = fila["valor"]
+            if valor is not None and float(valor).is_integer():
+                valor = int(valor)
+            por_seleccion.setdefault(fila["nombre"], {})[fila["clave"]] = valor
         minuto = filas[0]["minuto"] or 0
         estado = self.estado_directo(partido_id)["estado"]
         return {

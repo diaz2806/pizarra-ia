@@ -1,8 +1,4 @@
-.pagina {
-  max-width: 1280px;
-  margin: 0 auto;
-}
-
+/* Sin ancho propio: el de `.app`, como Inicio y la página del directo. */
 .pagina h1 {
   margin: 0;
 }

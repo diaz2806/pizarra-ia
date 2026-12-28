@@ -70,10 +70,11 @@ $env:PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:Lector2026xyz@localhost
 
 ## 4. Arrancar la API y la app
 
-Ventana 1, la API:
+Ventana 1, la API. Usa dos conexiones: la de solo lectura para todo, y la de escritura solo para «Mi partido» (subir y borrar). En la segunda, pon la contraseña de `POSTGRES_PASSWORD` de tu `.env`:
 ```powershell
 cd C:\Users\albfi\proyectos\pizarra-ia
 $env:PIZARRA_DB_URL="postgresql+psycopg://pizarra_lector:Lector2026xyz@localhost:5433/pizarra"
+$env:PIZARRA_DB_URL_ESCRITURA="postgresql+psycopg://pizarra:<POSTGRES_PASSWORD>@localhost:5433/pizarra"
 .\.venv\Scripts\python.exe -m uvicorn pizarra.api.app:app
 ```
 ✅ Esperado: `Uvicorn running on http://127.0.0.1:8000`. http://localhost:8000/docs abre la documentación.
@@ -141,10 +142,13 @@ Prueba cada pantalla en el navegador a pantalla completa y también en modo móv
    ```powershell
    .\.venv\Scripts\python.exe scripts\grabar_api_football.py --en-directo
    ```
-2. Lanza el directo con un partido de una liga grande (gasta unas 80–90 peticiones):
+2. En una ventana nueva, lanza el directo con un partido de una liga grande. Escribe en Gold, así que necesita la conexión de escritura, y gasta unas 80–90 peticiones. Con `--avisos` también manda las alertas a Telegram, si has puesto `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `.env` (ver «Modo directo» en el README):
    ```powershell
+   cd C:\Users\albfi\proyectos\pizarra-ia
+   $env:PIZARRA_DB_URL_ESCRITURA="postgresql+psycopg://pizarra:<POSTGRES_PASSWORD>@localhost:5433/pizarra"
    .\.venv\Scripts\python.exe scripts\directo.py --fixture <id>
    ```
+   Deja la API (ventana 1) y la app (ventana 2) arrancadas.
 3. En la app, «En directo»:
    - [ ] el partido aparece con el punto rojo;
    - [ ] el marcador y el minuto avanzan solos;
@@ -152,8 +156,9 @@ Prueba cada pantalla en el navegador a pantalla completa y también en modo móv
    - [ ] la tarjeta de estadísticas se actualiza.
 4. Al terminar, el partido grabado se ve con el replay normal, y la evaluación da los aciertos y el retraso del aviso:
    ```powershell
-   .\.venv\Scripts\python.exe scripts\evaluar.py --directo <partido_id>
+   .\.venv\Scripts\python.exe scripts\evaluar.py --directo <id>
    ```
+   (`<id>` es el mismo id de API-Football que en el paso 2).
 
 ## 7. Evaluación (las cifras de la memoria)
 

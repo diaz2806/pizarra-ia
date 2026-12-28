@@ -1003,7 +1003,9 @@ def test_listar_el_directo(consultas, cliente):
         [fila] = cliente.get("/api/directo").json()["datos"]
         assert (fila["id"], fila["estado"], fila["minuto"]) == (FINAL, "2H", 63)
         assert (fila["goles_local"], fila["goles_visitante"]) == (2, 1)
-        assert consultas.estado_directo(FINAL) == {"estado": "2H", "minuto": 63}
+        assert consultas.estado_directo(FINAL) == {
+            "estado": "2H", "minuto": 63, "actualizado": datetime(2026, 12, 27, 20, 0)
+        }
     finally:
         with consultas._engine.begin() as conexion:
             conexion.execute(modelo.partido_directo.delete())

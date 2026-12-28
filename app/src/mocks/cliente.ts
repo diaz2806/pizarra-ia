@@ -45,7 +45,7 @@ function cambiarNombres<T>(valor: T, cambios: [string, string][]): T {
   return JSON.parse(texto) as T
 }
 
-/** Copa América 2024 de ejemplo (ADR 0016): la final, el tercer puesto y las semifinales. */
+/** Copa América 2024 de ejemplo (ADR 0016): la final, el tercer puesto, las semifinales y los cuartos. */
 const copaAmerica = copaAmericaJson as unknown as {
   partidos: Consulta<Partido[]>
   ranking: Consulta<FilaRanking[]>

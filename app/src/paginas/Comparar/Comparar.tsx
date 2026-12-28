@@ -9,6 +9,7 @@ import Volver from '../../componentes/Volver/Volver'
 import { coloresPartido } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import { useTituloPagina } from '../../useTituloPagina'
+import { useFijarTorneo } from '../../useTorneo'
 import { escribirCifra, filasComparacion } from './lectura'
 import estilos from './Comparar.module.css'
 import { nombreCorto } from '../../estilos/nombres'
@@ -28,6 +29,7 @@ export default function Comparar() {
     return { partido: partido.datos, a: jugadorA, b: jugadorB }
   }, `${id}/${a}/${b}`)
   const volver = <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
+  useFijarTorneo(datos?.partido.origen)
   useTituloPagina(
     datos && idA !== idB
       ? `Comparar · ${nombreCorto(datos.a.datos)} y ${nombreCorto(datos.b.datos)}`

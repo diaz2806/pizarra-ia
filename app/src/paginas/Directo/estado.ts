@@ -3,7 +3,7 @@ import type { EstadisticasDirecto } from '../../api'
 /** Estados de API-Football en que el partido ya no avanza (ADR 0015). */
 const FINALES = ['FT', 'AET', 'PEN']
 /** Estados en que el balón no rueda aunque el partido no haya acabado. */
-const PARADOS = ['NS', 'TBD', 'HT', 'BT', 'SUSP', 'INT', 'PST', 'CANC', 'ABD', 'AWD', 'WO']
+const PARADOS = ['NS', 'TBD', 'HT', 'BT', 'SUSP', 'INT', 'PST', 'CANC', 'ABD', 'AWD', 'WO', 'SIN_DATOS']
 
 export const esFinal = (estado: string): boolean => FINALES.includes(estado)
 
@@ -22,6 +22,8 @@ const TEXTOS: Record<string, string> = {
   PST: 'Aplazado',
   CANC: 'Cancelado',
   ABD: 'Abandonado',
+  // No es de API-Football: lo pone la API cuando `scripts/directo.py` deja de grabar.
+  SIN_DATOS: 'Sin datos nuevos: el directo se ha parado',
 }
 
 /** El estado dicho para la grada: «63'» en juego, «Descanso», «Final del partido»... */
