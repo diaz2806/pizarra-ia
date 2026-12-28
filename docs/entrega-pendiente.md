@@ -65,6 +65,9 @@ Plan del 26/12: aprovechar el mes que queda sin tocar la última semana. El 19/0
 - [ ] Lote 31: xG propio ([ADR 0017](adr/0017-xg-propio.md)). Alberto ejecuta el entrenamiento (necesita red).
 - [ ] Lote 32: vista 360 y métricas de presión ([ADR 0018](adr/0018-datos-360-de-statsbomb.md)).
 
+## Después de la prueba completa
+- [ ] Lote 33: carga incremental. El DAG solo procesa lo nuevo o lo que cambió de versión, y hay un DAG solo de métricas ([backlog](backlog/2027-01-lote-33.md)). Motivo: la recarga completa del 28/12 tardó más de una hora.
+
 ## Entrega (28/01)
 - [x] Capturas en el README (22/12, T1103).
 - [ ] Vídeo de demostración y enlace en el README (el bloque opcional de «Mi partido» está en `docs/video-demo.md`).
