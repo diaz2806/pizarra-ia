@@ -3,7 +3,7 @@ statsbombpy
 mplsoccer
 pandas
 pandera
-scikit-learn
+scikit-learn==1.9.1  # misma versión que Airflow: el xG propio se entrena aquí y se carga allí (ADR 0017)
 sqlalchemy
 psycopg[binary]
 jupyterlab

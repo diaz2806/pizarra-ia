@@ -33,7 +33,7 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
       AIRFLOW_CONN_PIZARRA_DB: postgresql://${POSTGRES_USER:-pizarra}:${POSTGRES_PASSWORD}@postgres:5432/pizarra
       # Cómodo para desarrollo; para producción se construye una imagen propia.
-      _PIP_ADDITIONAL_REQUIREMENTS: "statsbombpy pandera scikit-learn openai"
+      _PIP_ADDITIONAL_REQUIREMENTS: "statsbombpy pandera scikit-learn==1.9.1 openai"  # scikit-learn como requirements.txt
       # Embeddings del RAG con el Ollama de tu PC (fuera del contenedor).
       PIZARRA_EMBED_URL: ${PIZARRA_EMBED_URL:-http://host.docker.internal:11434/v1}
     ports:
