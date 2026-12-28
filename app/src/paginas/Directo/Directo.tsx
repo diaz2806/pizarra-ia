@@ -66,7 +66,6 @@ export default function Directo() {
   return (
     <main className={estilos.pagina}>
       <h1>En directo</h1>
-      <p className={estilos.aviso}>En directo no hay posiciones: solo eventos y estadísticas.</p>
       {error ? (
         <Hueco estado="error" texto={`No se han podido cargar los directos. ${error}.`} alReintentar={reintentar} />
       ) : !datos ? (
@@ -92,7 +91,6 @@ export default function Directo() {
                 <h2>Grabados</h2>
                 {enCurso.length === 0 && <ChipFuente fuente={datos.fuente} />}
               </div>
-              <p className={estilos.ayuda}>Un directo terminado se ve con el replay de siempre.</p>
               <ul>{grabados.map((partido) => <Fila key={partido.id} partido={partido} />)}</ul>
             </section>
           )}

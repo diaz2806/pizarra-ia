@@ -26,6 +26,13 @@ export interface JugadorVisible {
   /** Campo de 120 × 80, como los eventos: la selección del evento ataca hacia x = 120. */
   x: number
   y: number
+  /** Nombre en Gold de su selección. */
+  seleccion?: string
+  /**
+   * StatsBomb no dice quién es cada punto: solo se nombra a quien hace la jugada y al
+   * portero que estaba en la portería; el resto, `null`.
+   */
+  nombre?: string | null
 }
 
 /** `GET /api/partidos/{id}/foto-360/{evento_id}`: todos los jugadores que se ven en cámara. */
