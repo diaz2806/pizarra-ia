@@ -209,7 +209,6 @@ function Destacados({ partido, jugadores }: { partido: InformeDatos['partido']['
         <h2>Quién generó más peligro</h2>
         <ChipFuente fuente={jugadores.fuente} />
       </div>
-      <p className="sub">Los 3 de cada selección con más xT del partido.</p>
       <div className={estilos.selecciones}>
         {[partido.local, partido.visitante].map((seleccion, lado) => {
           const filas: XtDeJugador[] = jugadores.datos.filter((fila) => fila.seleccion === seleccion)

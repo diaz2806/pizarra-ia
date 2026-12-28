@@ -238,30 +238,16 @@ export default function Campo({
               <i className={estilos.punto} style={{ background: 'var(--amarilla)' }} />
               Gol
             </span>
-            <span>Tamaño = xG</span>
-            {capa === 'Tiros' && <span>Círculo vacío = tiro sin gol</span>}
-            {capa === 'Jugadas' && (
-              <>
-                <span>Flecha amarilla: tiro o pase previo</span>
-                <span>Discontinua: pase fallado</span>
-                <span>Balón = quién la tiene</span>
-              </>
-            )}
             <ChipFuente fuente={{ tabla: 'gold.evento', filtros: { partido_id: id } }} />
             {ver360 && (
-              <>
-                <span>Aro amarillo = quien hace el evento</span>
-                <span>Borde claro = portero</span>
-                <span>Zona clara = lo que se ve en cámara</span>
-                <ChipFuente
-                  fuente={{
-                    tabla: 'gold.foto_360, gold.area_visible_360',
-                    filtros: foto.foto
-                      ? { partido_id: id, evento_id: foto.foto.evento_id }
-                      : { partido_id: id },
-                  }}
-                />
-              </>
+              <ChipFuente
+                fuente={{
+                  tabla: 'gold.foto_360, gold.area_visible_360',
+                  filtros: foto.foto
+                    ? { partido_id: id, evento_id: foto.foto.evento_id }
+                    : { partido_id: id },
+                }}
+              />
             )}
           </>
         )}

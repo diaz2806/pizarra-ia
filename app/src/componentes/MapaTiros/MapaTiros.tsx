@@ -51,7 +51,7 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
   const titulo = (
     <div className="con-fuente">
       <h2>
-        Mapa de tiros<span className="sub">todo el partido</span>
+        Mapa de tiros
       </h2>
       {datos && <ChipFuente fuente={datos.fuente} />}
     </div>
@@ -158,9 +158,8 @@ export default function MapaTiros({ partido }: { partido: Partido }) {
           <i className={estilos.punto} style={{ background: 'var(--amarilla)' }} />
           Gol
         </span>
-        <span>Tamaño = {usaPropio || (sinStatsBomb && hayPropio) ? 'xG propio (modelo de TacticFox)' : 'xG'}</span>
-        {tiros.some((tiro) => tiro.xg === null) && <span>Trazo discontinuo = sin xG (tamaño fijo)</span>}
-        <span>Círculo vacío = tiro sin gol</span>
+        {/* El xG propio se dice siempre que se usa (ADR 0017). */}
+        {(usaPropio || (sinStatsBomb && hayPropio)) && <span>xG propio</span>}
       </div>
     </>
   )

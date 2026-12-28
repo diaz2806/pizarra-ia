@@ -52,16 +52,18 @@ const TORNEOS: Record<string, string> = {
 }
 
 /** Un filtro dicho para cualquiera; los que no se conocen, tal cual. */
-function filtro(clave: string, valor: unknown): string {
+function filtro(clave: string, valor: unknown): string | null {
   switch (clave) {
     case 'partido_id':
-      return 'este partido'
+      return null // obvio: la cifra es del partido que se está viendo
     case 'origen':
       return TORNEOS[String(valor)] ?? String(valor)
     case 'por_seleccion':
       return `los ${valor} primeros de cada selección`
     case 'seleccion':
       return String(valor)
+    case 'evento_id':
+      return null // la jugada que se está viendo
     case 'minuto':
       return `minuto ${valor}`
     case 'tipo':
@@ -73,10 +75,10 @@ function filtro(clave: string, valor: unknown): string {
 
 /** Los filtros de la fuente, dichos para cualquiera: «este partido, Copa América 2024». */
 export function describirFiltros(fuente: Fuente): string {
-  const filtros = Object.entries(fuente.filtros)
-  return filtros.length
-    ? filtros.map(([clave, valor]) => filtro(clave, valor)).join(' · ')
-    : 'Toda la tabla.'
+  return Object.entries(fuente.filtros)
+    .map(([clave, valor]) => filtro(clave, valor))
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /**
@@ -93,7 +95,7 @@ export default function ChipFuente({ fuente }: { fuente: Fuente }) {
       </summary>
       <div className={estilos.detalle}>
         <p className={estilos.tabla}>{describirTablas(fuente)}</p>
-        <p>{describirFiltros(fuente)}</p>
+        {describirFiltros(fuente) && <p>{describirFiltros(fuente)}</p>}
         {/* El nombre técnico, para quien quiera buscarlo en la base de datos. */}
         <p className={estilos.tecnico}>{fuente.tabla}</p>
       </div>
