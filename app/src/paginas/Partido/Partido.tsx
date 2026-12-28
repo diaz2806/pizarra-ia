@@ -22,6 +22,7 @@ import { nombreSeleccion } from '../../estilos/selecciones'
 import { FASES } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
 import { useTituloPagina } from '../../useTituloPagina'
+import { useFijarTorneo, useTorneo } from '../../useTorneo'
 import estilos from './Partido.module.css'
 
 // En móvil se ve una cada vez; en pantallas mayores, todas.
@@ -47,12 +48,15 @@ export default function Partido() {
       ? `${FASES[d.fase] ?? d.fase} · ${nombreSeleccion(d.local)} ${d.goles_local}–${d.goles_visitante} ${nombreSeleccion(d.visitante)}`
       : 'Partido',
   )
+  // El torneo del partido manda en la cabecera y en los enlaces, aunque falte `?torneo=`.
+  useFijarTorneo(d?.origen)
+  const { enlace } = useTorneo()
 
   if (noEncontrado) return <NoEncontrada detalle="Ese partido no está en los datos." />
   if (error && sinConexion)
     return (
       <SinConexion alReintentar={reintentar}>
-        <Link to="/">Elegir otro partido</Link>
+        <Link to={enlace('/')}>Elegir otro partido</Link>
       </SinConexion>
     )
   if (error)
@@ -64,7 +68,7 @@ export default function Partido() {
           texto={`No se ha podido cargar el partido. ${error}.`}
           alReintentar={reintentar}
         >
-          <Link to="/">Elegir otro partido</Link>
+          <Link to={enlace('/')}>Elegir otro partido</Link>
         </Hueco>
       </main>
     )

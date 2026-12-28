@@ -16,9 +16,17 @@
   gap: var(--hueco-cuadro);
 }
 
-/* El partido por el tercer puesto, bajo la final y fuera del camino de la campeona. */
+/* El partido por el tercer puesto: en una fila aparte, bajo la columna de la Final (no dentro de
+   ella, para que la Final siga centrada entre las semifinales y el conector llegue). */
 .tercerPuesto {
-  margin-top: var(--separacion);
+  grid-column: -2 / -1;
+}
+
+/* Una ronda sin partidos en los datos: un texto corto en vez de solo el título. */
+.sinCruces {
+  margin: 12px 0 0;
+  color: var(--cal-tenue);
+  font-size: 14px;
 }
 
 .ronda .aparte {

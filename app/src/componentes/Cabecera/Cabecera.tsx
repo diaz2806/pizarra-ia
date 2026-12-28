@@ -1,18 +1,23 @@
 import { ArrowLeftRight, CircleHelp, Radio, Upload } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { api, modoDemo } from '../../api'
+import { api, modoDemo, usaMocks } from '../../api'
 import { enJuego } from '../../paginas/Directo/estado'
+import { useRefresco } from '../../useRefresco'
 import { useTorneo } from '../../useTorneo'
 import estilos from './Cabecera.module.css'
 
 /**
- * ¿Hay un partido jugándose ahora (ADR 0015)? Se mira al entrar y al cambiar de página; si la
- * API no responde, el punto simplemente no sale. La demo estática no tiene directos.
+ * ¿Hay un partido jugándose ahora (ADR 0015)? Se mira al entrar, al cambiar de página y cada
+ * minuto con la pestaña a la vista; si la API no responde, el punto simplemente no sale. La demo
+ * estática no tiene directos, y con los datos de ejemplo no cambia nada: no se vuelve a mirar.
  */
 function useHayPartidoEnJuego(pathname: string): boolean {
   const [hay, setHay] = useState(false)
+  const [vuelta, setVuelta] = useState(0)
+  const otraVuelta = useCallback(() => setVuelta((n) => n + 1), [])
+  useRefresco(otraVuelta, !modoDemo && !usaMocks)
   useEffect(() => {
     if (modoDemo) return
     let vigente = true
@@ -23,13 +28,15 @@ function useHayPartidoEnJuego(pathname: string): boolean {
     return () => {
       vigente = false
     }
-  }, [pathname])
+  }, [pathname, vuelta])
   return hay
 }
 
 export default function Cabecera() {
   const { pathname } = useLocation()
   const enPartido = pathname.startsWith('/partido/')
+  // Los directos no son de ningún torneo: ahí la cabecera no dice «Euro 2024».
+  const enDirecto = pathname === '/directo' || pathname.startsWith('/directo/')
   const { torneo, enlace } = useTorneo()
   const hayDirecto = useHayPartidoEnJuego(pathname)
 
@@ -42,7 +49,7 @@ export default function Cabecera() {
         </span>
       </Link>
       <nav className={estilos.selector} aria-label="Partido">
-        <span className={estilos.torneo}>{torneo.nombre}</span>
+        {!enDirecto && <span className={estilos.torneo}>{torneo.nombre}</span>}
         <Link to="/directo" className={estilos.cambiar}>
           <Radio size={16} aria-hidden="true" />
           <span className={estilos.texto}>En directo</span>

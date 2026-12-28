@@ -200,6 +200,7 @@ export default function Inicio() {
         {rondas.map(({ fase, titulo }, i) => (
           <div key={fase} className={estilos.ronda}>
             <h2>{titulo}</h2>
+            {cuadro[i]!.length === 0 && <p className={estilos.sinCruces}>Aún no hay partidos de esta ronda.</p>}
             <ol>
               {cuadro[i]!.map((cruce) => (
                 <li
@@ -222,29 +223,31 @@ export default function Inicio() {
                 </li>
               ))}
             </ol>
-            {fase === 'Final' && tercerPuesto && (
-              <>
-                <h2 className={estilos.tercerPuesto}>Tercer puesto</h2>
-                <ol className={estilos.aparte}>
-                  <li>
-                    <CruceCuadro
-                      cruce={{
-                        partido: tercerPuesto,
-                        ganadora:
-                          tercerPuesto.goles_local === tercerPuesto.goles_visitante
-                            ? undefined
-                            : tercerPuesto.goles_local > tercerPuesto.goles_visitante
-                              ? tercerPuesto.local
-                              : tercerPuesto.visitante,
-                      }}
-                      resaltado={{ camino: false, iluminado: false, trofeo: false, alResaltar: () => {} }}
-                    />
-                  </li>
-                </ol>
-              </>
-            )}
           </div>
         ))}
+        {/* Fuera de la columna de la Final (debajo de ella): si no, la Final deja de quedar a la
+            altura media de las semifinales y el conector no llega a ella. */}
+        {tercerPuesto && (
+          <div className={`${estilos.ronda} ${estilos.tercerPuesto}`}>
+            <h2>Tercer puesto</h2>
+            <ol className={estilos.aparte}>
+              <li>
+                <CruceCuadro
+                  cruce={{
+                    partido: tercerPuesto,
+                    ganadora:
+                      tercerPuesto.goles_local === tercerPuesto.goles_visitante
+                        ? undefined
+                        : tercerPuesto.goles_local > tercerPuesto.goles_visitante
+                          ? tercerPuesto.local
+                          : tercerPuesto.visitante,
+                  }}
+                  resaltado={{ camino: false, iluminado: false, trofeo: false, alResaltar: () => {} }}
+                />
+              </li>
+            </ol>
+          </div>
+        )}
       </section>
 
       <section

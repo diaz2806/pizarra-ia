@@ -1,6 +1,10 @@
 import { NoEncontrado, SinConexion, textoDeError } from './errores'
 import type { ClienteApi, PasoAnalista, Respuesta } from './tipos'
 
+/** Veces que se reabre el flujo del directo tras un corte antes de darlo por perdido. */
+const REINTENTOS_DIRECTO = 2
+const ESPERA_REINTENTO_MS = 5000
+
 /** `fetch` que, si la API no responde (red caída, servidor parado), lanza `SinConexion`. */
 async function conRed(entrada: string, opciones?: RequestInit): Promise<Response> {
   try {
@@ -107,23 +111,45 @@ export function clienteHttp(base: string): ClienteApi {
     },
     directo: async () => (await pedir('/api/directo', undefined, true)).json(),
     flujoDirecto(id, { alEstado, alEstadisticas, alAlerta, alExplicacion, alCerrar }) {
-      const flujo = new EventSource(`${raiz}/api/directo/${id}/flujo`)
-      const leer = <T>(nombre: string, alegar: (dato: T) => void) =>
-        flujo.addEventListener(nombre, (mensaje) =>
-          alegar(JSON.parse((mensaje as MessageEvent<string>).data) as T),
-        )
-      leer('estado', alEstado)
-      leer('estadisticas', alEstadisticas)
-      leer('alerta', alAlerta)
-      leer('explicacion', alExplicacion)
-      // Al cerrarse el flujo, EventSource reconectaría: se cierra a mano.
-      const terminar = (completo: boolean) => {
-        flujo.close()
-        alCerrar(completo)
+      // Si el flujo se corta, se reabre hasta REINTENTOS_DIRECTO veces, con una espera entre
+      // medias; después se da por cortado. Las alertas repetidas al reabrir las filtra la página.
+      let flujo: EventSource | undefined
+      let espera: number | undefined
+      let reintentos = 0
+      let parado = false
+      const abrir = () => {
+        const actual = new EventSource(`${raiz}/api/directo/${id}/flujo`)
+        flujo = actual
+        const leer = <T>(nombre: string, alegar: (dato: T) => void) =>
+          actual.addEventListener(nombre, (mensaje) =>
+            alegar(JSON.parse((mensaje as MessageEvent<string>).data) as T),
+          )
+        leer('estado', alEstado)
+        leer('estadisticas', alEstadisticas)
+        leer('alerta', alAlerta)
+        leer('explicacion', alExplicacion)
+        actual.addEventListener('fin', () => {
+          actual.close()
+          alCerrar(true)
+        })
+        // EventSource reconectaría solo y sin límite: se cierra a mano y se reabre con espera.
+        actual.onerror = () => {
+          actual.close()
+          if (parado) return
+          if (reintentos >= REINTENTOS_DIRECTO) {
+            alCerrar(false)
+            return
+          }
+          reintentos += 1
+          espera = window.setTimeout(abrir, ESPERA_REINTENTO_MS)
+        }
       }
-      flujo.addEventListener('fin', () => terminar(true))
-      flujo.onerror = () => terminar(false)
-      return () => flujo.close()
+      abrir()
+      return () => {
+        parado = true
+        window.clearTimeout(espera)
+        flujo?.close()
+      }
     },
     explicar: (id, alerta) => json(`/${id}/explicar`, alerta),
     preguntar: (id, pregunta, alProgreso) =>

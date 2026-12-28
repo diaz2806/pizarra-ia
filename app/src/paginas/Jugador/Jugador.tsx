@@ -18,6 +18,7 @@ import { nombreCorto } from '../../estilos/nombres'
 import { coloresPartido, nombreSeleccion } from '../../estilos/selecciones'
 import { useConsulta } from '../../useConsulta'
 import { useTituloPagina } from '../../useTituloPagina'
+import { useFijarTorneo } from '../../useTorneo'
 import estilos from './Jugador.module.css'
 
 export default function Jugador() {
@@ -33,6 +34,7 @@ export default function Jugador() {
   }, `${id}/${jid}`)
   const volver = <Volver a={`/partido/${partidoId}`}>Volver al partido</Volver>
   useTituloPagina(datos ? `${nombreCorto(datos.jugador.datos)} · ${nombreSeleccion(datos.jugador.datos.seleccion)}` : 'Jugador')
+  useFijarTorneo(datos?.partido.origen)
 
   if (noEncontrado) {
     return <NoEncontrada detalle="Ese jugador no está en los datos de este partido." />
