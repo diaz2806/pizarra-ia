@@ -415,6 +415,8 @@ def test_borrador_de_momentos_clave(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(script, "MOMENTOS", tmp_path)
     monkeypatch.setattr(script, "leer_eventos_silver", lambda base, partido: eventos)
+    # Sin leer el data/ de quien ejecuta los tests (con datos reales fallaba en Windows).
+    monkeypatch.setattr(script, "_datos", lambda: tmp_path / "datos")
 
     script.main(["--partido", str(FINAL), "--borrador"])
 
@@ -435,3 +437,16 @@ def test_borrador_sin_silver_avisa(monkeypatch, tmp_path):
     with pytest.raises(SystemExit):
         script.main(["--partido", "3942819", "--borrador"])
     assert not list(tmp_path.glob("*.json"))
+
+
+def test_el_torneo_se_encuentra_en_la_lista_de_bronze_como_la_guarda_statsbombpy(tmp_path):
+    """Bronze guarda {match_id: partido} (fmt="dict"); las fixtures, una lista."""
+    from pizarra.ingesta.bronze import ruta_bronze
+
+    script = cargar_script()
+    ruta = ruta_bronze(tmp_path, "partidos", "223_282")
+    ruta.parent.mkdir(parents=True)
+    ruta.write_text(json.dumps({"3943077": {"match_id": 3943077}}), encoding="utf-8")
+
+    assert script._torneo_de(3943077, tmp_path) == "copa_america2024"
+    assert script._torneo_de(1, tmp_path) == "euro2024"
