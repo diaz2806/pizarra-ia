@@ -467,9 +467,16 @@ async function momentum(pagina, capturar) {
   if (!caja || caja.x < 0 || caja.x + caja.width > ancho) throw new Error('La burbuja de la fuente se sale')
   await capturar('fuente-abierta', true)
   await pagina.getByLabel('Fuente: gold.metrica_tramo').first().click()
-  if (!(await pagina.getByRole('heading', { name: 'Fuentes de esta vista' }).count())) {
-    throw new Error('Falta «Fuentes de esta vista»')
+  const resumen = pagina.getByText(/^Fuentes de los datos de esta vista/)
+  if (!(await resumen.count())) throw new Error('Faltan las fuentes de la vista, al pie')
+  // Plegadas por defecto: discretas; se despliegan al pulsar.
+  if (await pagina.getByText('Cada cifra sale de una tabla de Gold').isVisible()) {
+    throw new Error('Las fuentes de la vista tienen que salir plegadas')
   }
+  await resumen.click()
+  await pagina.getByText('Cada cifra sale de una tabla de Gold').waitFor()
+  await capturar('fuentes-desplegadas', true)
+  await resumen.click()
 }
 
 // T2004 · La franja «Dato del torneo» de Inicio: cuatro datos con su ⓘ, que se pausan y se eligen con los puntos.

@@ -54,9 +54,11 @@ export default function FuentesVista() {
   const fuentes = useContext(Contexto)?.fuentes ?? []
   if (!fuentes.length) return null
 
+  // Discreto a propósito: una línea pequeña al pie, plegada. El detalle de cada dato ya
+  // está en su ⓘ; aquí solo se juntan, por si alguien quiere verlas todas.
   return (
-    <section className={estilos.fuentes} aria-labelledby="fuentes-vista">
-      <h2 id="fuentes-vista">Fuentes de esta vista</h2>
+    <details className={estilos.fuentes}>
+      <summary>Fuentes de los datos de esta vista ({fuentes.length})</summary>
       <p className={estilos.explica}>
         Cada cifra sale de una tabla de Gold, calculada desde StatsBomb Open Data. El icono ⓘ junto a
         cada dato dice de cuál.
@@ -68,6 +70,6 @@ export default function FuentesVista() {
           </li>
         ))}
       </ul>
-    </section>
+    </details>
   )
 }

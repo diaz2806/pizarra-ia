@@ -1,5 +1,7 @@
 .selector {
   display: inline-flex;
+  /* Aire con lo que va debajo (la franja del dato del torneo, el título de Torneo). */
+  margin-bottom: var(--espacio-lg);
   gap: 2px;
   padding: 3px;
   background: var(--grada);

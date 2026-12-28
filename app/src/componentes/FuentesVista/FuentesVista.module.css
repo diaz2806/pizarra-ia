@@ -1,21 +1,50 @@
+/* Al pie, casi sin peso: una línea pequeña y tenue que se despliega si se pulsa. */
 .fuentes {
-  margin-top: var(--separacion);
-  padding: var(--espacio-lg) var(--espacio-xl);
-  border: 1px dashed var(--linea);
-  border-radius: var(--radio-panel);
+  max-width: 70ch;
+  margin: var(--separacion) auto 0;
   color: var(--cal-tenue);
   font-size: var(--texto-xs);
+  text-align: center;
+  opacity: 0.75;
 }
 
-.fuentes h2 {
-  margin: 0 0 var(--espacio-xs);
+.fuentes[open] {
+  opacity: 1;
+  text-align: left;
+}
+
+.fuentes summary {
+  /* Texto pequeño, pero 44 px de alto para el dedo (skill pizarra-ui). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.fuentes summary::-webkit-details-marker {
+  display: none;
+}
+
+.fuentes summary:hover {
   color: var(--cal);
-  font-family: var(--cond);
-  font-size: var(--texto-md);
+}
+
+.fuentes summary:focus-visible {
+  outline: 2px solid var(--amarilla);
+  outline-offset: 2px;
+}
+
+.fuentes[open] summary {
+  margin-bottom: var(--espacio-xs);
 }
 
 .explica {
-  margin-bottom: var(--espacio-sm);
+  margin: 0 0 var(--espacio-sm);
 }
 
 .fuentes ul {

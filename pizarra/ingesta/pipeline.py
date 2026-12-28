@@ -13,6 +13,7 @@ import pandas as pd
 from sqlalchemy import bindparam, func, select
 
 from pizarra.gold import modelo
+from pizarra.ingesta.apodos import cargar_apodos_de_bronze
 from pizarra.ingesta.bronze import ruta_bronze
 from pizarra.ingesta.gold import CARGAR, cargar_partido
 from pizarra.metricas import xg
@@ -140,6 +141,8 @@ def cargar_silver(engine, base, match_id, torneo=EURO_2024):
         for tipo in TABLAS_SILVER_360
     )
     cargar_partido(engine, *tablas, origen=origen, fotos_360_df=fotos, areas_360_df=areas)
+    # Los apodos («Lautaro Martínez») salen de la alineación de Bronze, si está.
+    cargar_apodos_de_bronze(engine, base, match_id)
 
 
 def cargar_metricas_silver(engine, base, match_id):
