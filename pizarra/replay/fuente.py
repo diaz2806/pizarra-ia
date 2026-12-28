@@ -64,6 +64,11 @@ def _registros(eventos):
 ESTADOS_FINALES = ("FT", "AET", "PEN")  # ADR 0015: al llegar a uno, el directo acaba
 
 
+# Segundos sin una lectura nueva tras los que se da el directo por parado.
+SIN_NOTICIAS = 15 * 60
+ESTADO_SIN_DATOS = "SIN_DATOS"
+
+
 class FuenteDirecto(FuenteEventos):
     """Sigue un partido en directo releyendo lo que graba `scripts/directo.py` (ADR 0015).
 
@@ -80,13 +85,25 @@ class FuenteDirecto(FuenteEventos):
 
     Al iterarla (puerto `FuenteEventos`) entrega solo los eventos, en orden de juego,
     sin repetir ninguno. `entregas()` entrega además el estado y las estadísticas.
+
+    Si el estado trae `actualizado` (la hora de la última lectura) y no cambia en
+    `sin_noticias` segundos, `scripts/directo.py` se ha parado (cupo, un fallo, Ctrl+C):
+    se entrega el estado `SIN_DATOS` y se termina, en vez de esperar para siempre. En el
+    descanso el script lee cada 5 minutos, así que el margen por defecto (15) sobra.
     """
 
     def __init__(
-        self, leer_eventos, leer_estado, leer_estadisticas, cada=5, dormir=time.sleep
+        self,
+        leer_eventos,
+        leer_estado,
+        leer_estadisticas,
+        cada=5,
+        dormir=time.sleep,
+        sin_noticias=SIN_NOTICIAS,
     ):
         if cada <= 0:
             raise ValueError(f"`cada` debe ser mayor que 0, no {cada}")
+        self._sin_noticias = sin_noticias
         self._leer_eventos = leer_eventos
         self._leer_estado = leer_estado
         self._leer_estadisticas = leer_estadisticas
@@ -98,8 +115,13 @@ class FuenteDirecto(FuenteEventos):
         si cambian) y `estado` (en cada vuelta, después de lo anterior)."""
         entregados = set()
         ultima = None
+        actualizado, quieto = None, 0
         while True:
-            estado = self._leer_estado()
+            estado = dict(self._leer_estado())
+            if "actualizado" in estado:
+                nuevo = estado.pop("actualizado")
+                quieto = quieto + self._cada if nuevo == actualizado else 0
+                actualizado = nuevo
             eventos = self._leer_eventos()
             if eventos is not None and len(eventos):
                 for evento in _registros(eventos.sort_values(ORDEN)):
@@ -110,6 +132,9 @@ class FuenteDirecto(FuenteEventos):
             if instantanea is not None and instantanea != ultima:
                 ultima = instantanea
                 yield "estadisticas", dict(instantanea)
+            if quieto >= self._sin_noticias and estado["estado"] not in ESTADOS_FINALES:
+                yield "estado", {**estado, "estado": ESTADO_SIN_DATOS}
+                return
             yield "estado", dict(estado)
             if estado["estado"] in ESTADOS_FINALES:
                 return

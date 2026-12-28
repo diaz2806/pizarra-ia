@@ -109,3 +109,28 @@ def test_un_evento_entregado_no_se_altera_por_quien_lo_consume():
 def test_cada_debe_ser_positivo():
     with pytest.raises(ValueError):
         FuenteDirecto(None, None, None, cada=0)
+
+
+def test_si_el_directo_deja_de_grabar_el_flujo_termina():
+    """`scripts/directo.py` parado (cupo, un fallo): el SSE no se queda esperando siempre."""
+    quieto = {"estado": "2H", "minuto": 63, "actualizado": "12:00"}
+    vueltas = [(TODOS, quieto, None)] * 10
+    fuente = FuenteDirecto(*lectores(vueltas), cada=5, dormir=lambda s: None, sin_noticias=20)
+
+    estados = [dato for clase, dato in fuente.entregas() if clase == "estado"]
+
+    assert estados[-1]["estado"] == "SIN_DATOS"
+    assert all("actualizado" not in e for e in estados)
+    assert len(estados) == 5  # 0, 5, 10, 15 s quieto y, a los 20, se da por parado
+
+
+def test_en_el_descanso_no_se_da_por_parado():
+    vueltas = [
+        (TODOS, {"estado": "HT", "minuto": 45, "actualizado": str(n // 60)}, None)
+        for n in range(0, 900, 5)
+    ] + [(TODOS, {"estado": "FT", "minuto": 90, "actualizado": "fin"}, None)]
+    fuente = FuenteDirecto(*lectores(vueltas), cada=5, dormir=lambda s: None)
+
+    estados = [dato["estado"] for clase, dato in fuente.entregas() if clase == "estado"]
+
+    assert "SIN_DATOS" not in estados and estados[-1] == "FT"

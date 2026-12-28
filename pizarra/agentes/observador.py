@@ -181,7 +181,7 @@ class Observador:
             anterior = self._totales_tiros.get(seleccion)
             if total is None or anterior is None:
                 continue
-            for n in range(anterior + 1, total + 1):
+            for n in range(int(anterior) + 1, int(total) + 1):
                 self._tiros_directo.append((self._reloj_estadisticas, seleccion, n))
                 if len(self._tiros_directo) < TIROS_RACHA:
                     continue

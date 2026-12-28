@@ -11,6 +11,7 @@ nuevo `partido_directo`. `estadistica_directo` se acumula: una fila por estadís
 las da.
 """
 
+import http.client
 import json
 import logging
 import os
@@ -175,7 +176,7 @@ def grabar_lectura(engine, base, respuesta, instante=None):
     for tipo, tabla in zip(TABLAS_SILVER, (partido_silver, eventos, alineacion, cambios)):
         ruta = _ruta_silver(base, tipo, partido_id)
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        tabla.to_pickle(ruta)
+        _guardar_atomico(tabla, ruta)
 
     estadisticas = _estadisticas(respuesta, equipos, instante, minuto, partido_id)
     rejilla = rejilla_gold(engine)  # fuera de la transacción
@@ -271,13 +272,20 @@ def pedir(ruta, parametros):
             quedan = respuesta.headers.get("x-ratelimit-requests-remaining")
             datos = json.load(respuesta)
     except urllib.error.HTTPError as error:
-        if error.code >= 500:
+        # 5xx y 429 (demasiadas peticiones por minuto) son pasajeros: se reintenta.
+        if error.code >= 500 or error.code == 429:
             raise ErrorRed(f"HTTP {error.code}") from error
         raise ErrorApi(f"HTTP {error.code}") from error
-    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, ValueError) as error:
+    # OSError cubre URLError, los tiempos agotados, los cortes de conexión y los de SSL
+    # (frecuentes con una Wi-Fi inestable); HTTPException, una respuesta cortada.
+    except (OSError, http.client.HTTPException, ValueError) as error:
         raise ErrorRed(type(error).__name__) from error
-    if datos.get("errors"):
-        raise ErrorApi(f"La API devolvió errores: {datos['errors']}")
+    errores = datos.get("errors")
+    if errores:
+        # El límite por minuto también llega así, con HTTP 200: se reintenta.
+        if isinstance(errores, dict) and "rateLimit" in errores:
+            raise ErrorRed(f"límite de la API: {errores['rateLimit']}")
+        raise ErrorApi(f"La API devolvió errores: {errores}")
     return datos, quedan
 
 
@@ -350,6 +358,29 @@ def _inicio(respuesta):
     return momento
 
 
+def _guardar_atomico(tabla, ruta, intentos=5, dormir=None):
+    """Escribe el pickle en un temporal y lo cambia por el bueno de una vez.
+
+    El SSE y el hilo de avisos leen este Silver cada pocos segundos: con `to_pickle`
+    directo podían leerlo a medio escribir. En Windows, `os.replace` falla con
+    `PermissionError` si otro proceso tiene el fichero abierto justo entonces: se
+    reintenta unas veces.
+    """
+    import time
+
+    dormir = dormir or time.sleep
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    tabla.to_pickle(temporal)
+    for intento in range(intentos):
+        try:
+            os.replace(temporal, ruta)
+            return
+        except PermissionError:
+            if intento == intentos - 1:
+                raise
+            dormir(0.2)
+
+
 @dataclass
 class ResumenBucle:
     motivo: str  # "final", "cupo", "sin_juego" o "no_existe"
@@ -364,6 +395,10 @@ def _grabar(engine, base, respuesta, ahora, resumen, avisar):
         lectura = grabar_lectura(engine, base, respuesta, ahora())
     except ValueError as error:  # por ejemplo, sin alineaciones todavía
         avisar(f"Lectura no grabada: {error}")
+        return
+    except Exception as error:  # noqa: BLE001 — un fallo al grabar no para el directo
+        registro.exception("Lectura no grabada")
+        avisar(f"Lectura no grabada ({type(error).__name__}: {error}); sigo con la siguiente.")
         return
     resumen.lecturas += 1
     avisar(

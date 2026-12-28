@@ -281,3 +281,95 @@ def test_buscar_con_varios_o_ninguno_lo_dice(tmp_path):
         directo.buscar_partido("real", respuesta, cupo)
     with pytest.raises(directo.ErrorBusqueda, match="Ningún"):
         directo.buscar_partido("juventus", respuesta, cupo)
+
+
+# --- revisión antes de la prueba en directo ---
+
+
+def test_la_ultima_lectura_da_los_conteos_como_enteros(engine, tmp_path, completa):
+    """En Gold `valor` es Float: si llegaba 10.0, `range()` del Observador reventaba en la
+    segunda lectura y se caían el flujo y los avisos."""
+    from pizarra.agentes.observador import Observador
+    from pizarra.consultas import Consultas
+
+    directo.grabar_lectura(engine, tmp_path, lectura(completa, 20, "1H"), INICIO)
+    consultas = Consultas(engine)
+    partido_id = directo.partido_id_de(FIXTURE)
+    primera = consultas.ultima_lectura_directo(partido_id)
+    directo.grabar_lectura(engine, tmp_path, completa, INICIO + timedelta(minutes=95))
+    segunda = consultas.ultima_lectura_directo(partido_id)
+
+    tiros = {nombre: datos["tiros"] for nombre, datos in segunda["por_seleccion"].items()}
+    assert tiros == {"Aston Villa": 19, "Leeds": 9}
+    assert all(type(valor) is int for valor in tiros.values())
+    posesion = segunda["por_seleccion"]["Aston Villa"]["posesion"]
+    assert posesion == 57
+
+    observador = Observador()
+    observador.procesar_estadisticas(primera)
+    observador.procesar_estadisticas(segunda)  # antes: TypeError
+
+
+def test_un_fallo_inesperado_al_grabar_no_para_el_directo(engine, tmp_path, completa, monkeypatch):
+    reloj = Reloj()
+    original = directo.grabar_lectura
+    llamadas = {"n": 0}
+
+    def grabar(*args, **kwargs):
+        llamadas["n"] += 1
+        if llamadas["n"] == 1:
+            raise KeyError("algo raro en la respuesta")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(directo, "grabar_lectura", grabar)
+    pedir = Falsa(lectura(completa, 20, "1H"), lectura(completa, 90, "FT"))
+    resumen = correr(engine, tmp_path, pedir, reloj)
+    assert (resumen.motivo, resumen.lecturas) == ("final", 1)
+
+
+@pytest.mark.parametrize(
+    ("error", "clase"),
+    [
+        ("ssl", directo.ErrorRed),
+        ("429", directo.ErrorRed),
+        ("limite", directo.ErrorRed),
+        ("403", directo.ErrorApi),
+    ],
+)
+def test_pedir_distingue_lo_pasajero(monkeypatch, error, clase):
+    import io
+    import ssl
+    import urllib.error
+
+    monkeypatch.setenv("API_FOOTBALL_KEY", "x")
+
+    def abrir(peticion, timeout):
+        if error == "ssl":
+            raise ssl.SSLEOFError("EOF occurred in violation of protocol")
+        if error in ("429", "403"):
+            raise urllib.error.HTTPError(peticion.full_url, int(error), "", {}, io.BytesIO())
+
+        class Respuesta(io.BytesIO):
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        return Respuesta(b'{"errors": {"rateLimit": "Too many requests"}, "response": []}')
+
+    monkeypatch.setattr(directo.urllib.request, "urlopen", abrir)
+    with pytest.raises(clase):
+        directo.pedir("fixtures", {"id": 1})
+
+
+def test_el_silver_se_cambia_de_una_vez(tmp_path):
+    import pandas as pd
+
+    ruta = tmp_path / "x.pkl"
+    directo._guardar_atomico(pd.DataFrame({"a": [1]}), ruta)
+    directo._guardar_atomico(pd.DataFrame({"a": [2]}), ruta)
+    assert pd.read_pickle(ruta)["a"].tolist() == [2]
+    assert not (tmp_path / "x.pkl.tmp").exists()
