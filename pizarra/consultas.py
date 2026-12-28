@@ -79,6 +79,15 @@ def _xg_efectivo(evento):
     return func.coalesce(evento.xg, evento.xg_propio)
 
 
+def _portero_en(sucesion, indice):
+    """El portero de una `sucesion` de `(desde_indice, jugador_id)` en el evento `indice`."""
+    actual = None
+    for desde, jugador_id in sucesion:
+        if desde < indice:
+            actual = jugador_id
+    return actual
+
+
 def _fuente_xg(tiros_propios, tiros_con_xg):
     """`"propio"` si algún tiro usa el xG propio, `"statsbomb"` si no y hay xG, y `None`
     si no hay xG de ningún tipo."""
@@ -1529,6 +1538,54 @@ class Consultas:
             filas, [], partido_id, tabla, seleccion_id=seleccion_id
         )
 
+    def _quien_en_360(self, partido_id):
+        """Lo que hace falta para nombrar a alguien en una foto 360: los nombres visibles
+        (apodo o nombre) de los jugadores del partido y de sus selecciones, la sucesión de
+        porteros de cada selección (`[(desde_indice, jugador_id)]`: el titular y los que
+        entraron por él) y la selección rival de cada una."""
+        partido = self._filas(
+            select(modelo.partido.c.local_id, modelo.partido.c.visitante_id).where(
+                modelo.partido.c.id == partido_id
+            )
+        )[0]
+        rival_de = {
+            partido["local_id"]: partido["visitante_id"],
+            partido["visitante_id"]: partido["local_id"],
+        }
+        jug, ali, ev = modelo.jugador.c, modelo.alineacion.c, modelo.evento.c
+        nombres = {
+            fila["id"]: fila["apodo"] or fila["nombre"]
+            for fila in self._filas(
+                select(jug.id, jug.nombre, jug.apodo).where(
+                    jug.id.in_(select(ev.jugador_id).where(ev.partido_id == partido_id))
+                    | jug.id.in_(select(ev.receptor_id).where(ev.partido_id == partido_id))
+                    | jug.id.in_(select(ali.jugador_id).where(ali.partido_id == partido_id))
+                )
+            )
+        }
+        sel = modelo.seleccion.c
+        for fila in self._filas(
+            select(sel.id, sel.nombre).where(sel.id.in_(list(rival_de)))
+        ):
+            nombres[("sel", fila["id"])] = fila["nombre"]
+        porteros = {
+            fila["seleccion_id"]: [(-1, fila["jugador_id"])]
+            for fila in self._filas(
+                select(ali.seleccion_id, ali.jugador_id).where(
+                    ali.partido_id == partido_id, ali.posicion == "Goalkeeper"
+                )
+            )
+        }
+        for cambio in self._filas(
+            select(ev.seleccion_id, ev.indice, ev.jugador_id, ev.receptor_id)
+            .where(ev.partido_id == partido_id, ev.tipo == "Substitution")
+            .order_by(ev.indice)
+        ):
+            sucesion = porteros.get(cambio["seleccion_id"])
+            if sucesion and sucesion[-1][1] == cambio["jugador_id"] and cambio["receptor_id"]:
+                sucesion.append((cambio["indice"], cambio["receptor_id"]))
+        return nombres, porteros, rival_de
+
     def _fotos(self, partido_id, condiciones):
         """Eventos con foto 360 que cumplen `condiciones` (sobre `gold.evento`), en orden
         de juego, cada uno con sus `jugadores` y su `area_visible`."""
@@ -1542,6 +1599,8 @@ class Consultas:
                 evento.tipo,
                 evento.seleccion_id,
                 modelo.seleccion.c.nombre.label("seleccion"),
+                evento.indice,
+                evento.jugador_id,
             )
             .select_from(
                 modelo.evento.join(
@@ -1572,14 +1631,30 @@ class Consultas:
                 select(area.evento_id, area.poligono).where(area.evento_id.in_(lote))
             ):
                 areas[fila["evento_id"]] = fila["poligono"]
+        nombres, porteros, rival_de = self._quien_en_360(partido_id) if eventos else ({}, {}, {})
         for e in eventos:
+            indice, actor_id = e.pop("indice"), e.pop("jugador_id")
+            rival = rival_de.get(e["seleccion_id"])
+            for jugador in jugadores[e["evento_id"]]:
+                lado = e["seleccion_id"] if jugador["companero"] else rival
+                jugador["seleccion"] = e["seleccion"] if jugador["companero"] else nombres.get(("sel", rival))
+                # Solo se nombra a quien se sabe seguro: quien hace la jugada y el portero
+                # que estaba en la portería en ese momento (alineación y cambios).
+                if jugador["actor"]:
+                    jugador["nombre"] = nombres.get(actor_id)
+                elif jugador["portero"]:
+                    jugador["nombre"] = nombres.get(_portero_en(porteros.get(lado, []), indice))
+                else:
+                    jugador["nombre"] = None
             e["jugadores"] = jugadores[e["evento_id"]]
             e["area_visible"] = areas.get(e["evento_id"])
         return eventos
 
     def foto_360(self, partido_id, evento_id):
-        """La foto 360 de un evento: `jugadores` (`companero`, `actor`, `portero`, `x`, `y`)
-        y `area_visible` (polígono de pares [x, y]). Los jugadores no tienen nombre.
+        """La foto 360 de un evento: `jugadores` (`companero`, `actor`, `portero`, `x`, `y`,
+        `seleccion` y `nombre`) y `area_visible` (polígono de pares [x, y]). StatsBomb no
+        dice quién es cada punto: `nombre` solo va con quien hace la jugada y con el
+        portero (el que estaba en la portería en ese momento); en el resto, `None`.
 
         `ValueError` si el partido no existe o el evento no tiene foto.
         """

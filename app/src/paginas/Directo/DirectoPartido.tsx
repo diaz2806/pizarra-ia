@@ -192,7 +192,6 @@ function Seguimiento({
         {relojDicho}
       </p>
 
-      <p className={estilos.aviso}>En directo no hay posiciones: solo eventos y estadísticas.</p>
       {cierre === 'cortado' && (
         <Hueco
           estado="error"

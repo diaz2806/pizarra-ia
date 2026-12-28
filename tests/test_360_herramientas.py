@@ -235,7 +235,16 @@ def test_foto_360_trae_jugadores_y_area(consultas, foto):
     assert datos["evento_id"] == foto
     assert len(datos["jugadores"]) in (4, 5)
     assert sum(j["actor"] for j in datos["jugadores"]) == 1
-    assert set(datos["jugadores"][0]) == {"companero", "actor", "portero", "x", "y"}
+    assert set(datos["jugadores"][0]) == {
+        "companero", "actor", "portero", "x", "y", "seleccion", "nombre"
+    }
+    actor = next(j for j in datos["jugadores"] if j["actor"])
+    assert actor["nombre"]  # quien hace la jugada, con nombre
+    # Del resto solo se nombra al portero: StatsBomb no dice quién es cada punto.
+    assert all(
+        j["nombre"] is None for j in datos["jugadores"] if not j["actor"] and not j["portero"]
+    )
+    assert {j["seleccion"] for j in datos["jugadores"]} <= {"Spain", "England"}
     assert len(datos["area_visible"]) >= 3 and len(datos["area_visible"][0]) == 2
     assert respuesta["fuente"]["tabla"] == "gold.foto_360, gold.area_visible_360, gold.evento"
     json.dumps(respuesta)
@@ -455,3 +464,12 @@ def test_el_estatico_exporta_la_foto_de_un_evento_de_alerta(consultas, datos, fo
 
     assert list(exportacion.ficheros) == [f"api/partidos/{FINAL}/foto-360/{foto}.json"]
     assert exportacion.omitidos == []
+
+
+def test_el_portero_de_cada_momento():
+    from pizarra.consultas import _portero_en
+
+    sucesion = [(-1, 1), (500, 23)]  # el titular y el que entra por él en el evento 500
+    assert _portero_en(sucesion, 10) == 1
+    assert _portero_en(sucesion, 501) == 23
+    assert _portero_en([], 10) is None

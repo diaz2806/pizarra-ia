@@ -122,8 +122,14 @@ async function vista360(pagina, capturar) {
   if ((await lados('companero')) < 5 || (await lados('rival')) < 5) throw new Error(`Vista 360 (${donde}): faltan compañeros o rivales`)
   if ((await nueva.locator('circle[class*="actor360"]').count()) !== 1) throw new Error(`Vista 360 (${donde}): no hay exactamente un actor resaltado`)
   if ((await nueva.locator('path[class*="fueraDeCamara"]').count()) !== 1) throw new Error(`Vista 360 (${donde}): falta el área visible`)
-  const colores = await nueva.locator('[data-lado] circle[fill]').evaluateAll((cs) => new Set(cs.map((c) => c.getAttribute('fill'))).size)
+  // Sin la zona de toque invisible de cada punto.
+  const colores = await nueva
+    .locator('[data-lado] circle[fill]:not([fill="transparent"])')
+    .evaluateAll((cs) => new Set(cs.map((c) => c.getAttribute('fill'))).size)
   if (colores !== 2) throw new Error(`Vista 360 (${donde}): los dos equipos no tienen dos colores (${colores})`)
+  // Cada punto dice lo que se sabe de él al pasar el ratón (su selección; el actor, su nombre).
+  const titulos = await nueva.locator('[data-lado] > title').allTextContents()
+  if (titulos.length < 10 || titulos.some((t) => !t.trim())) throw new Error(`Vista 360 (${donde}): faltan los títulos de los puntos`)
   await capturar('360')
 
   // Fundido: con movimiento la foto entra con animación; con `prefers-reduced-motion`, sin ella.
