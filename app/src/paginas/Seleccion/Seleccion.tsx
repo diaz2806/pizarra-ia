@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import Markdown from 'react-markdown'
 import { Link, NavLink, useParams } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
@@ -225,10 +226,14 @@ export default function Seleccion({ vista }: { vista: Vista }) {
   const seleccion = useParams().nombre ?? ''
   useTituloPagina(`${vista === 'rival' ? 'Preparar rival' : 'Selección'} · ${nombreSeleccion(seleccion)}`)
   // El torneo de la selección (si se conoce) manda sobre `?torneo=`: Argentina es de la Copa América.
-  const elegido = useTorneo().torneo
+  const { torneo: elegido, elegir } = useTorneo()
   const propio = datosSeleccion(seleccion)?.torneo
   const torneo = propio ? torneoDeOrigen(propio) : elegido
   const enlace = (ruta: string) => rutaConTorneo(ruta, torneo)
+  // Si `?torneo=` dice otro, se corrige la URL (sin nueva entrada) para que la cabecera coincida.
+  useEffect(() => {
+    if (torneo.origen !== elegido.origen) elegir(torneo.origen)
+  }, [torneo.origen, elegido.origen, elegir])
 
   return (
     <main className={estilos.pagina}>

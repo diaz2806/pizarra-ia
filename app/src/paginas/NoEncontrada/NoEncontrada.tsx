@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { useTituloPagina } from '../../useTituloPagina'
+import { useTorneo } from '../../useTorneo'
 import estilos from './NoEncontrada.module.css'
 
 /**
@@ -9,6 +10,7 @@ import estilos from './NoEncontrada.module.css'
  */
 export default function NoEncontrada({ detalle }: { detalle?: string }) {
   useTituloPagina('No encontrada')
+  const { enlace } = useTorneo()
   return (
     <main className={estilos.pagina} data-no-encontrada>
       <h1 className={estilos.titulo}>No encontramos esta jugada</h1>
@@ -17,10 +19,10 @@ export default function NoEncontrada({ detalle }: { detalle?: string }) {
         inicio o mira cómo va el torneo.
       </p>
       <nav className={estilos.salidas} aria-label="Adónde ir">
-        <Link to="/" className={estilos.enlace}>
+        <Link to={enlace('/')} className={estilos.enlace}>
           Inicio
         </Link>
-        <Link to="/torneo" className={estilos.enlace}>
+        <Link to={enlace('/torneo')} className={estilos.enlace}>
           Torneo
         </Link>
       </nav>

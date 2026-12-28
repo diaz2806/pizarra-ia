@@ -1,12 +1,14 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { api, modoDemo, type PartidoDirecto } from '../../api'
+import { api, modoDemo, usaMocks, type Consulta, type PartidoDirecto } from '../../api'
 import Bandera from '../../componentes/Bandera/Bandera'
 import ChipFuente from '../../componentes/ChipFuente/ChipFuente'
 import Hueco from '../../componentes/Hueco/Hueco'
 import { nombreSeleccion } from '../../estilos/selecciones'
 import { fechaCorta } from '../../fechas'
 import { useConsulta } from '../../useConsulta'
+import { useRefresco } from '../../useRefresco'
 import { useTituloPagina } from '../../useTituloPagina'
 import SinConexion from '../SinConexion/SinConexion'
 import { enJuego, esFinal, textoDeEstado } from './estado'
@@ -46,7 +48,13 @@ function Fila({ partido }: { partido: PartidoDirecto }) {
 /** `/directo`: los partidos en directo y los ya grabados. */
 export default function Directo() {
   useTituloPagina('En directo')
-  const { datos, error, sinConexion, reintentar } = useConsulta(() => api.directo(), 'directo')
+  const consulta = useConsulta(() => api.directo(), 'directo')
+  const { error, sinConexion, reintentar } = consulta
+  // Cada minuto, con la pestaña a la vista, se relee la lista sin pasar por «Cargando…».
+  // Con los datos de ejemplo o en la demo estática la lista no cambia: no se relee.
+  const [fresca, setFresca] = useState<Consulta<PartidoDirecto[]>>()
+  useRefresco(() => void api.directo().then(setFresca, () => undefined), !modoDemo && !usaMocks)
+  const datos = consulta.datos && (fresca ?? consulta.datos)
 
   if (error && sinConexion) return <SinConexion alReintentar={reintentar} />
   const partidos = [...(datos?.datos ?? [])].sort(

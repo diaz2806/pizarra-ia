@@ -18,6 +18,7 @@ import { consultaDelMomento, minutoDeEnlace } from '../../replay/enlace'
 import { minutoDeJuego } from '../../replay/juego'
 import { useConsulta } from '../../useConsulta'
 import { useTituloPagina } from '../../useTituloPagina'
+import { useFijarTorneo } from '../../useTorneo'
 import estilos from './Informe.module.css'
 
 /** Un icono por tipo de alerta del Observador; las que no conoce llevan el del balón en juego. */
@@ -50,6 +51,7 @@ export default function Informe() {
   const id = Number(useParams().id)
   const { datos, error, reintentar } = useConsulta(() => api.informeDatos(id), id)
   const p = datos?.partido.datos
+  useFijarTorneo(p?.origen)
   useTituloPagina(
     p
       ? `Informe · ${nombreSeleccion(p.local)} ${p.goles_local}–${p.goles_visitante} ${nombreSeleccion(p.visitante)}`

@@ -10,6 +10,7 @@ import { datosSeleccion, nombreSeleccion, SELECCIONES } from '../../estilos/sele
 import { useConsulta } from '../../useConsulta'
 import informe from '../Informe/Informe.module.css'
 import { useTituloPagina } from '../../useTituloPagina'
+import { useTorneo } from '../../useTorneo'
 import estilos from './Rival.module.css'
 
 const nombres = Object.keys(SELECCIONES).sort((a, b) =>
@@ -171,6 +172,7 @@ function Selector({
  */
 export default function Rival() {
   useTituloPagina('Preparar rival')
+  const { enlace } = useTorneo()
   const [params, fijarParams] = useSearchParams()
   const pedida = (nombre: string) => {
     const valor = params.get(nombre) ?? ''
@@ -188,7 +190,7 @@ export default function Rival() {
 
   return (
     <main className={estilos.pagina}>
-      <Volver a="/">Volver al inicio</Volver>
+      <Volver a={enlace('/')}>Volver al inicio</Volver>
       <h1 className={estilos.titulo}>Preparar rival</h1>
       <p className="sub">Elige tu selección y la que vas a enfrentar.</p>
 

@@ -10,6 +10,7 @@ import Hueco from './componentes/Hueco/Hueco'
 import Splash from './componentes/Splash/Splash'
 import Inicio from './paginas/Inicio/Inicio'
 import NoEncontrada from './paginas/NoEncontrada/NoEncontrada'
+import { ProveedorTorneo } from './useTorneo'
 import './estilos/animaciones.css'
 
 // Inicio es la ruta de entrada: va en el bundle inicial. El resto se carga al navegar.
@@ -94,6 +95,7 @@ export default function App() {
   useFocoEnTitulo(pathname)
 
   return (
+    <ProveedorTorneo>
     <div className="app">
       <Splash />
       {modoDemo && <FranjaDemo />}
@@ -135,5 +137,6 @@ export default function App() {
         )}
       </footer>
     </div>
+    </ProveedorTorneo>
   )
 }

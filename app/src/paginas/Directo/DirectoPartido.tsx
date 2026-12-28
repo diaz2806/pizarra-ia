@@ -132,6 +132,9 @@ function Seguimiento({
   const vivo = enJuego(estado.estado) && cierre === 'abierto'
   const [colorLocal, colorVisitante] = coloresPartido(local, visitante)
   const ordenadas = [...alertas].reverse()
+  // Para el lector de pantalla: «minuto 63» en vez de «63'»; los estados («Descanso»…) tal cual.
+  const reloj = textoDeEstado(estado.estado, estado.minuto)
+  const relojDicho = reloj.endsWith("'") ? `minuto ${reloj.slice(0, -1)}` : reloj
 
   return (
     <>
@@ -183,6 +186,12 @@ function Seguimiento({
         </div>
       </section>
 
+      {/* Siempre montada (si no, el primer cambio no se anuncia): marcador y minuto al cambiar. */}
+      <p className="solo-lectores" aria-live="polite" aria-atomic="true">
+        {nombreSeleccion(local)} {partido.goles_local}, {nombreSeleccion(visitante)} {partido.goles_visitante},{' '}
+        {relojDicho}
+      </p>
+
       <p className={estilos.aviso}>En directo no hay posiciones: solo eventos y estadísticas.</p>
       {cierre === 'cortado' && (
         <Hueco
@@ -202,52 +211,52 @@ function Seguimiento({
             </h2>
             <ChipFuente fuente={{ tabla: 'gold.evento, gold.estadistica_directo', filtros: { partido_id: id } }} />
           </div>
-          {ordenadas.length === 0 ? (
+          {ordenadas.length === 0 && (
             <p className={estilos.ayuda}>
               Aún no hay alertas. El Observador avisará aquí de goles, expulsiones, rachas de tiros y asedios, y el
               Analista las explicará cuando el Crítico verifique sus cifras.
             </p>
-          ) : (
-            <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
-              {ordenadas.map((alerta) => {
-                const explicacion = explicacionDe(explicaciones, alerta)
-                return (
-                  <li key={claveDeAlerta(alerta)} className={estilos.alerta}>
-                    <div className={estilos.cab}>
-                      <span className={estilos.tarjeta} aria-hidden="true" />
-                      <span className={estilos.minuto}>
-                        {minutoDeJuego({ periodo: alerta.periodo ?? 1, minuto: alerta.minuto, segundo: alerta.segundo })}
-                      </span>
-                      <div>
-                        <h3>{tituloAlerta(alerta)}</h3>
-                        <p className={estilos.firma}>
-                          <span aria-hidden="true">
-                            <Camiseta agente="observador" tamano={20} />
-                          </span>
-                          Observador
-                        </p>
-                      </div>
-                    </div>
-                    {explicacion ? (
-                      <div className={estilos.explicacion}>
-                        <p className={estilos.quien}>
-                          <Camiseta agente="analista" estado={explicacion.verificada ? 'contento' : 'duda'} />
-                          Analista
-                        </p>
-                        <p className={estilos.lectura}>{explicacion.texto}</p>
-                        <Sello respuesta={explicacion} />
-                      </div>
-                    ) : (
-                      <p className={estilos.escribiendo}>
-                        <Camiseta agente="analista" estado="trabajando" />
-                        El Analista prepara la explicación…
-                      </p>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
           )}
+          {/* La lista está siempre (aunque vacía) para que el lector anuncie también la primera alerta. */}
+          <ol className={estilos.feed} aria-live="polite" aria-relevant="additions">
+            {ordenadas.map((alerta) => {
+              const explicacion = explicacionDe(explicaciones, alerta)
+              return (
+                <li key={claveDeAlerta(alerta)} className={estilos.alerta}>
+                  <div className={estilos.cab}>
+                    <span className={estilos.tarjeta} aria-hidden="true" />
+                    <span className={estilos.minuto}>
+                      {minutoDeJuego({ periodo: alerta.periodo ?? 1, minuto: alerta.minuto, segundo: alerta.segundo })}
+                    </span>
+                    <div>
+                      <h3>{tituloAlerta(alerta)}</h3>
+                      <p className={estilos.firma}>
+                        <span aria-hidden="true">
+                          <Camiseta agente="observador" tamano={20} />
+                        </span>
+                        Observador
+                      </p>
+                    </div>
+                  </div>
+                  {explicacion ? (
+                    <div className={estilos.explicacion}>
+                      <p className={estilos.quien}>
+                        <Camiseta agente="analista" estado={explicacion.verificada ? 'contento' : 'duda'} />
+                        Analista
+                      </p>
+                      <p className={estilos.lectura}>{explicacion.texto}</p>
+                      <Sello respuesta={explicacion} />
+                    </div>
+                  ) : (
+                    <p className={estilos.escribiendo}>
+                      <Camiseta agente="analista" estado="trabajando" />
+                      El Analista prepara la explicación…
+                    </p>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
         </section>
 
         <section className={`panel ${estilos.estadisticas}`} aria-label="Estadísticas">
