@@ -279,7 +279,10 @@ def _torneo_de(partido_id, datos, preferido=None):
             lista = json.loads(ruta.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if any(partido.get("match_id") == int(partido_id) for partido in lista):
+        # Bronze guarda la lista como la da statsbombpy con fmt="dict" ({match_id: partido});
+        # las fixtures de los tests, como lista. Valen las dos.
+        partidos = lista.values() if isinstance(lista, dict) else lista
+        if any(partido.get("match_id") == int(partido_id) for partido in partidos):
             return torneo.origen
     return EURO_2024.origen
 
