@@ -152,14 +152,15 @@ def _nombres(jugadores):
 
 def _equipos(partido, nombres_equipo):
     """`[(id, nombre, datos)]` con el local primero. Los nombres, de `nombres_equipo`
-    (id -> nombre) o, si no, de la etiqueta del partido (`"Local - Visitante, 1-0"`)."""
+    (id -> nombre) o, si no, de la etiqueta del partido (`"Local - Visitante, 4 - 2"`)."""
     datos = partido.get("teamsData") or {}
     equipos = [(int(d.get("teamId", clave)), d) for clave, d in datos.items()]
     if len(equipos) != 2:
         raise ValueError(f"El partido de Wyscout debe tener dos equipos y trae {len(equipos)}.")
     equipos.sort(key=lambda par: par[1].get("side") != "home")
     nombres = {int(k): v for k, v in (nombres_equipo or {}).items()}
-    etiqueta = re.match(r"^(.+?) - (.+), \d+-\d+$", partido.get("label") or "")
+    # El dataset público escribe «France - Croatia, 4 - 2»: el marcador con espacios.
+    etiqueta = re.match(r"^(.+?) - (.+), \d+ ?- ?\d+$", partido.get("label") or "")
     de_etiqueta = {}
     if etiqueta:
         de_etiqueta = {equipos[0][0]: etiqueta.group(1), equipos[1][0]: etiqueta.group(2)}

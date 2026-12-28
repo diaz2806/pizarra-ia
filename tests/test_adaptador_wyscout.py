@@ -246,3 +246,11 @@ def test_un_gol_en_propia_puerta_cuenta_para_el_rival():
     assert len(contra) == len(a_favor) == 1
     assert contra[0]["team"]["id"] != a_favor[0]["team"]["id"]
     assert contra[0]["team"]["id"] == propia["teamId"] + D
+
+
+@pytest.mark.parametrize("etiqueta", ["Alfa - Beta, 1-0", "Alfa - Beta, 4 - 2"])
+def test_los_nombres_salen_de_la_etiqueta_con_o_sin_espacios_en_el_marcador(etiqueta):
+    # El dataset público de Wyscout escribe «France - Croatia, 4 - 2».
+    partido = {**_leer("partido.json"), "label": etiqueta}
+    _, alineaciones, _ = adaptar_partido(_leer("eventos.json"), partido, _leer("jugadores.json"))
+    assert [a["team_name"] for a in alineaciones] == ["Alfa", "Beta"]
