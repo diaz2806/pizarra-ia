@@ -53,18 +53,12 @@ export default function Momentum({
       <ul className={estilos.leyenda}>
         <li>
           <span className={estilos.punto} style={{ background: colorLocal }} aria-hidden="true" />
-          {sigla(partido.local)} (arriba)
+          {sigla(partido.local)}
         </li>
         <li>
           <span className={estilos.punto} style={{ background: colorVisitante }} aria-hidden="true" />
-          {sigla(partido.visitante)} (abajo)
+          {sigla(partido.visitante)}
         </li>
-        {replay && (
-          <li>
-            <span className={estilos.tarjeta} aria-hidden="true" />
-            Alerta: púlsala para ir a ese minuto
-          </li>
-        )}
       </ul>
 
       <svg
@@ -169,9 +163,6 @@ export default function Momentum({
         })}
       </svg>
 
-      {replay && alertas.length === 0 && (
-        <p className="sub">Aún no hay alertas. Pulsa Reproducir para empezar el partido.</p>
-      )}
     </>
   )
 }

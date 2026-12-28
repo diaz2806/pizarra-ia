@@ -261,8 +261,8 @@ export default function Vestuario({
           </ul>
           <p className={estilos.ayuda}>
             {replay.estado === 'sin-empezar'
-              ? 'Aún no hay alertas. Pulsa Reproducir para empezar el partido: el Observador avisará aquí de goles, cambios de sistema y otros momentos clave, y podrás pedir al Analista que los explique con «¿Por qué?».'
-              : 'Aún no ha saltado ninguna alerta en este tramo del partido. El Observador avisará aquí en cuanto detecte algo relevante.'}
+              ? 'Aquí saldrán las alertas del partido.'
+              : 'Aún no ha saltado ninguna alerta.'}
           </p>
         </div>
       )}

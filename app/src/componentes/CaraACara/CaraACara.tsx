@@ -52,7 +52,7 @@ export function filasCaraACara(partido: Partido, metricas: Pick<Metricas, 'resum
     fila('Tiros', campo('tiros'), entero),
     fila('Pases completados', campo('pases_completados'), entero),
     fila('Acierto de pase', campo('acierto_pase'), porcentaje),
-    fila('Dominio (field tilt del partido)', campo('field_tilt'), porcentaje),
+    fila('Dominio (field tilt)', campo('field_tilt'), porcentaje),
   ]
 }
 
@@ -72,10 +72,6 @@ export default function CaraACara({
       <div className="con-fuente">
         <h2>
           Cara a cara
-          <span className="sub">
-            {/* Durante el replay el marcador va por el minuto, pero estas cifras no. */}
-            {sigla(partido.local)} – {sigla(partido.visitante)} · todo el partido
-          </span>
         </h2>
         <ChipFuente fuente={metricas.resumen.fuente} />
       </div>

@@ -25,7 +25,7 @@ export default function Jugadores({ partido }: { partido: Partido }) {
   const titulo = (
     <div className="con-fuente">
       <h2>
-        Quién generó más peligro<span className="sub">todo el partido</span>
+        Quién generó más peligro
       </h2>
       {datos && <ChipFuente fuente={datos.fuente} />}
     </div>
@@ -60,7 +60,6 @@ export default function Jugadores({ partido }: { partido: Partido }) {
   return (
     <>
       {titulo}
-      <p className="sub">Los 5 de cada selección con más xT del partido (amenaza de sus acciones).</p>
       <div className={estilos.selecciones}>
         {[local, visitante].map((seleccion, lado) => {
           const color = colores[lado]!

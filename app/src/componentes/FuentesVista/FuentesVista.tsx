@@ -66,8 +66,9 @@ export default function FuentesVista() {
       <ul>
         {fuentes.map((fuente) => (
           <li key={clave(fuente)}>
-            <span className={estilos.tabla}>{describirTablas(fuente)}</span> ·{' '}
-            {describirFiltros(fuente)} <span className={estilos.tecnico}>({fuente.tabla})</span>
+            <span className={estilos.tabla}>{describirTablas(fuente)}</span>
+            {describirFiltros(fuente) && ` · ${describirFiltros(fuente)}`}{' '}
+            <span className={estilos.tecnico}>({fuente.tabla})</span>
           </li>
         ))}
       </ul>
