@@ -460,7 +460,7 @@ async function momentum(pagina, capturar) {
   // La fuente del dominio, a un clic: el ⓘ abre la tabla y no se sale de la pantalla.
   const info = pagina.getByRole('group').filter({ has: pagina.getByLabel('Fuente: gold.metrica_tramo') }).first()
   await pagina.getByLabel('Fuente: gold.metrica_tramo').first().click()
-  const burbuja = info.getByText('partido_id = ')
+  const burbuja = info.getByText('este partido')
   await burbuja.waitFor()
   const caja = await burbuja.boundingBox()
   const ancho = pagina.viewportSize().width

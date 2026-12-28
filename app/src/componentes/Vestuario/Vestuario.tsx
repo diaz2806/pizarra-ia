@@ -13,8 +13,13 @@ import estilos from './Vestuario.module.css'
 
 type Explicacion =
   | { estado: 'trabajando' }
-  | { estado: 'error' }
+  /** `modelo`: la API respondió, pero el modelo no llegó a redactar nada. */
+  | { estado: 'error'; motivo?: 'modelo' }
   | { estado: 'lista'; respuesta: Respuesta; sola?: boolean }
+
+/** El texto que da la API cuando el modelo no llega a redactar (`analista.SIN_RESPUESTA`). */
+const SIN_RESPUESTA = 'No se ha podido redactar una respuesta.'
+const sinTexto = (respuesta: Respuesta) => respuesta.texto.trim() === SIN_RESPUESTA
 
 /**
  * El Analista explica solo las alertas (llegan por el replay); «¿Por qué?» lo pide
@@ -112,7 +117,10 @@ export default function Vestuario({
     const { t: _t, periodo: _periodo, ...pedida } = alerta
     let nueva: Explicacion
     try {
-      nueva = { estado: 'lista', respuesta: await api.explicar(partidoId, pedida) }
+      const respuesta = await api.explicar(partidoId, pedida)
+      // Sin texto (el modelo no ha respondido a tiempo) no hay nada que revisar: se
+      // dice así y se deja reintentar, en vez de un «sin verificar» en rojo.
+      nueva = sinTexto(respuesta) ? { estado: 'error', motivo: 'modelo' } : { estado: 'lista', respuesta }
     } catch {
       nueva = { estado: 'error' }
     }
@@ -141,7 +149,8 @@ export default function Vestuario({
             const id = clave(alerta)
             const sola = explicacionDe(replay.explicaciones, alerta)
             const explicacion: Explicacion | undefined =
-              explicaciones[id] ?? (sola && { estado: 'lista', respuesta: sola, sola: true })
+              explicaciones[id] ??
+              (sola && !sinTexto(sola) && { estado: 'lista', respuesta: sola, sola: true })
             const titulo = tituloAlerta(alerta)
             // La tarjeta del gol que se está orquestando entra a ~1,0 s y su punto late dos veces.
             const nGol = golDe(alerta)?.n
@@ -206,7 +215,9 @@ export default function Vestuario({
                 )}
                 {explicacion?.estado === 'error' && (
                   <p className={estilos.fallo} role="alert">
-                    No se ha podido obtener la explicación. Vuelve a intentarlo en unos segundos.
+                    {explicacion.motivo === 'modelo'
+                      ? 'El Analista no ha podido redactarla: el modelo de lenguaje no ha respondido a tiempo. Vuelve a intentarlo en unos segundos.'
+                      : 'No se ha podido obtener la explicación. Vuelve a intentarlo en unos segundos.'}
                   </p>
                 )}
                 {explicacion?.estado === 'lista' && (

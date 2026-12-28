@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 
 import type { Fuente } from '../../api'
-import { describirFiltros } from '../ChipFuente/ChipFuente'
+import { describirFiltros, describirTablas } from '../ChipFuente/ChipFuente'
 import estilos from './FuentesVista.module.css'
 
 type Registrar = (fuente: Fuente) => () => void
@@ -66,7 +66,8 @@ export default function FuentesVista() {
       <ul>
         {fuentes.map((fuente) => (
           <li key={clave(fuente)}>
-            <span className={estilos.tabla}>{fuente.tabla}</span> · {describirFiltros(fuente)}
+            <span className={estilos.tabla}>{describirTablas(fuente)}</span> ·{' '}
+            {describirFiltros(fuente)} <span className={estilos.tecnico}>({fuente.tabla})</span>
           </li>
         ))}
       </ul>
