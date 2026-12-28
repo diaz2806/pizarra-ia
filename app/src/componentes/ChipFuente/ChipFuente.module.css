@@ -49,6 +49,12 @@
   font-weight: 600;
 }
 
+.tecnico {
+  margin-top: var(--espacio-xs);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}
+
 @media (max-width: 768px) {
   .fuente summary {
     width: 44px;

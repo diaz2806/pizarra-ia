@@ -31,3 +31,8 @@
   color: var(--cal);
   font-weight: 600;
 }
+
+.tecnico {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}

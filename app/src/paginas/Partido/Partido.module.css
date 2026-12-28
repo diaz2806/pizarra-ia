@@ -1,5 +1,7 @@
 /* Escritorio: 7 + 5 columnas, como el prototipo. */
 .rejilla {
+  /* Aire con el marcador: los controles no van pegados a su borde. */
+  margin-top: var(--espacio-lg);
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
