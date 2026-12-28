@@ -15,11 +15,15 @@ Uso: python scripts/entrenar_xg.py
 import argparse
 import json
 import sys
+import warnings
 from datetime import date
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))  # para importar `pizarra` al lanzarlo como script
+
+# statsbombpy avisa en cada descarga de que usa los datos abiertos: es lo que queremos.
+warnings.filterwarnings("ignore", message="credentials were not supplied")
 
 import pandas as pd  # noqa: E402
 
@@ -30,6 +34,7 @@ from pizarra.ingesta.bronze import (  # noqa: E402
     descargar_partidos,
     ruta_bronze,
 )
+from pizarra.ingesta.esquemas import TIPOS_SIN_POSICION  # noqa: E402
 from pizarra.ingesta.silver import eventos_silver  # noqa: E402
 from pizarra.metricas.xg import (  # noqa: E402
     COMPETICIONES_ENTRENAMIENTO,
@@ -39,6 +44,26 @@ from pizarra.metricas.xg import (  # noqa: E402
     guardar_modelo,
     tiros_etiquetados,
 )
+
+
+def con_posicion(eventos):
+    """Los eventos sin los que no traen la posición que el esquema de Silver exige.
+
+    En algunos torneos de entrenamiento (la Copa África 2023, por ejemplo) StatsBomb deja
+    algún evento de portero sin `location`. Para la Euro y la Copa América eso es un error
+    de datos y el pipeline lo para, pero aquí solo se quieren los tiros (que siempre traen
+    posición) y el pase anterior: basta con quitar esos eventos sueltos.
+    Devuelve `(eventos, cuántos se han quitado)`.
+    """
+    # Bronze los guarda como los da statsbombpy con fmt="dict" ({id: evento}).
+    lista = eventos.values() if isinstance(eventos, dict) else eventos
+
+    def vale(evento):
+        tipo = evento["type"]["name"].removesuffix("*")
+        return bool(evento.get("location")) or tipo in TIPOS_SIN_POSICION
+
+    buenos = [evento for evento in lista if vale(evento)]
+    return buenos, len(eventos) - len(buenos)
 
 
 def tiros_de_competicion(base, comp, temporada, descargar=True):
@@ -56,7 +81,10 @@ def tiros_de_competicion(base, comp, temporada, descargar=True):
         ruta = ruta_bronze(base, "eventos", match_id)
         if not ruta.exists():
             continue
-        eventos = eventos_silver(json.loads(ruta.read_text(encoding="utf-8")))
+        crudo, descartados = con_posicion(json.loads(ruta.read_text(encoding="utf-8")))
+        if descartados:
+            print(f"  partido {match_id}: {descartados} eventos sin posición, fuera")
+        eventos = eventos_silver(crudo)
         tiros.append(tiros_etiquetados(eventos, match_id))
     return pd.concat(tiros, ignore_index=True) if tiros else pd.DataFrame()
 

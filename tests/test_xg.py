@@ -212,3 +212,25 @@ def test_sin_tiros_con_coordenadas_no_hay_xg_propio():
 
     assert modelo.predecir(pd.DataFrame()).size == 0
     assert xg_propio_eventos(tiro, modelo).isna().all()
+
+
+def test_al_entrenar_se_quitan_los_eventos_sueltos_sin_posicion():
+    """La Copa África 2023 trae un evento de portero sin `location` (partido 3922240)."""
+    import importlib.util
+
+    ruta = Path(__file__).resolve().parents[1] / "scripts" / "entrenar_xg.py"
+    spec = importlib.util.spec_from_file_location("entrenar_xg", ruta)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    eventos = {
+        "a": {"type": {"name": "Shot"}, "location": [100.0, 40.0]},
+        "b": {"type": {"name": "Goal Keeper"}},
+        "c": {"type": {"name": "Starting XI"}},
+        "d": {"type": {"name": "Half Start*"}},
+    }
+
+    buenos, quitados = script.con_posicion(eventos)
+
+    assert quitados == 1
+    assert [e["type"]["name"] for e in buenos] == ["Shot", "Starting XI", "Half Start*"]
