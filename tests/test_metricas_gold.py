@@ -257,3 +257,29 @@ def test_metricas_sin_dato_se_guardan_como_nulo(engine, calculadas):
     assert all(fila.ppda is None for fila in por_seleccion(engine).values())
     tramos = consultar(engine, select(metricas.metrica_tramo))
     assert all(fila.field_tilt is None for fila in tramos)
+
+
+def test_una_seleccion_de_varios_torneos_se_queda_con_el_estilo_del_primero(engine, calculadas, monkeypatch):
+    # Francia jugó la Euro y el Mundial: `estilo_seleccion` tiene una fila por selección.
+    from pizarra.metricas import calcular
+
+    cargar_metricas(engine, FINAL, *calculadas)
+    a, b = sorted(f.id for f in consultar(engine, select(modelo.seleccion.c.id)))[:2]
+    with modelo.preparar_engine(engine).begin() as conexion:
+        conexion.execute(modelo.seleccion.insert(), [{"id": 999, "nombre": "Morocco"}])
+
+    def estilo(seleccion_id, etiqueta):
+        return {
+            "seleccion_id": seleccion_id, "grupo": 0, "etiqueta": etiqueta, "partidos": 1,
+            "ppda": 9.0, "altura_recuperacion": 50.0, "field_tilt": 50.0, "pases": 400.0,
+        }
+
+    por_torneo = {
+        "euro2024": pd.DataFrame([estilo(a, "de la Euro"), estilo(b, "de la Euro")]),
+        "copa_america2024": pd.DataFrame(),
+        "mundial2022": pd.DataFrame([estilo(b, "del Mundial"), estilo(999, "del Mundial")]),
+    }
+    monkeypatch.setattr(calcular, "calcular_estilos", lambda engine, k, semilla, origen=None: por_torneo[origen])
+    assert calcular.cargar_estilos(engine) == 3
+    guardados = {f.seleccion_id: f.etiqueta for f in consultar(engine, select(metricas.estilo_seleccion))}
+    assert guardados == {a: "de la Euro", b: "de la Euro", 999: "del Mundial"}
