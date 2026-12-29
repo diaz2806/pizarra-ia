@@ -127,9 +127,11 @@ async function vista360(pagina, capturar) {
     .locator('[data-lado] circle[fill]:not([fill="transparent"])')
     .evaluateAll((cs) => new Set(cs.map((c) => c.getAttribute('fill'))).size)
   if (colores !== 2) throw new Error(`Vista 360 (${donde}): los dos equipos no tienen dos colores (${colores})`)
-  // Cada punto dice lo que se sabe de él al pasar el ratón (su selección; el actor, su nombre).
+  // Solo los puntos con nombre (actor y porteros) llevan título; el resto, ninguno.
   const titulos = await nueva.locator('[data-lado] > title').allTextContents()
-  if (titulos.length < 10 || titulos.some((t) => !t.trim())) throw new Error(`Vista 360 (${donde}): faltan los títulos de los puntos`)
+  if (titulos.length < 1 || titulos.length > 3 || titulos.some((t) => !t.trim() || t.includes('·'))) {
+    throw new Error(`Vista 360 (${donde}): los títulos de los puntos no son solo nombres (${titulos.join(', ')})`)
+  }
   await capturar('360')
 
   // Fundido: con movimiento la foto entra con animación; con `prefers-reduced-motion`, sin ella.
