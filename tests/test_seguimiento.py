@@ -292,6 +292,14 @@ def test_la_consulta_de_seguimiento(tmp_path):
     for momento in presiones["datos"]:
         assert len(momento["nombres"]) == len(momento["dorsales"])
     assert consultas.presiones(8)["aviso"] == SIN_SEGUIMIENTO
+    fisico = consultas.fisico(7)
+    assert fisico == consultas.fisico(7)  # de la caché
+    filas = fisico["datos"]
+    assert filas and [f["distancia"] for f in filas] == sorted((f["distancia"] for f in filas), reverse=True)
+    dia = next(f for f in filas if f["nombre"] == "Boulaye Dia")
+    assert dia["lado"] == "local" and set(dia) == {"lado", "dorsal", "nombre", "jugador_id", "portero", "distancia", "punta", "sprints"}
+    assert any(f["portero"] for f in filas)
+    assert consultas.fisico(8)["aviso"] == SIN_SEGUIMIENTO
     with pytest.raises(ValueError):
         consultas.colocacion(7, 1, 0, 1201)
     sin = consultas.seguimiento(8, 1, 0, 60)
@@ -362,3 +370,42 @@ def test_presiones_destacadas_juntan_y_saben_si_recuperan():
     primero = momentos[0]
     assert (primero["presiona"], primero["jugadores"], primero["dorsales"], primero["recupera"]) == ("visitante", 4, [5, 6, 7, 8], True)
     assert momentos[1]["recupera"] is False
+
+
+def _corre(velocidad_ms, segundos, desde=0.0, periodo=1, dorsal=10, x0=10.0):
+    """Fotogramas a 5 por segundo de un jugador local corriendo en línea recta por x."""
+    paso_x = velocidad_ms * 0.2 / (105 / 120)  # en unidades de StatsBomb
+    return [
+        fotograma(round(desde + i * 0.2, 1), [[dorsal, x0 + paso_x * i, 40]], [], None, periodo)
+        for i in range(int(segundos * 5) + 1)
+    ]
+
+
+def test_fisico_distancia_punta_y_sprints():
+    # 10 s a 4 m/s y luego 3 s a 8 m/s (28,8 km/h): 40 + 24 = 64 m, un sprint.
+    trote = _corre(4, 10)
+    x_fin = trote[-1]["local"][0][1]
+    carrera = _corre(8, 3, desde=10.2, x0=x_fin + 8 * 0.2 / (105 / 120))
+    datos = s.fisico(trote + carrera)["local"][10]
+    assert datos["distancia"] == pytest.approx(0.0656, abs=0.001)  # y 1,6 m entre las dos
+    assert datos["punta"] == pytest.approx(28.8, abs=0.5)
+    assert datos["sprints"] == 1
+
+
+def test_fisico_no_suma_saltos_ni_cortes_y_cuenta_dos_sprints():
+    primero = _corre(8, 2)  # sprint
+    hueco = _corre(8, 2, desde=10.0)  # tras un corte de 8 s: otro sprint, sin sumar el hueco
+    salto = [fotograma(20.0, [[10, 10, 40]], [], None), fotograma(20.2, [[10, 110, 40]], [], None)]
+    otra_parte = _corre(2, 1, desde=20.4, periodo=2)
+    datos = s.fisico(primero + hueco + salto + otra_parte)["local"][10]
+    assert datos["sprints"] == 2
+    # 16 m + 16 m + nada del salto (imposible) + 2 m de la segunda parte.
+    assert datos["distancia"] == pytest.approx(0.034, abs=0.002)
+    assert datos["punta"] < 30
+
+
+def test_fisico_sin_movimiento():
+    quieto = [fotograma(i * 0.2, [[1, 5, 40]], [[9, 50, 40]], None) for i in range(10)]
+    salida = s.fisico(quieto)
+    assert salida["local"][1] == {"distancia": 0.0, "punta": 0.0, "sprints": 0}
+    assert set(salida["visitante"]) == {9}

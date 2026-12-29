@@ -167,6 +167,7 @@ class Consultas:
         self._engine = modelo.preparar_engine(engine)
         self._embebedor = embebedor
         self._cache_presiones = {}  # partido_id -> presiones destacadas (no cambian)
+        self._cache_fisico = {}  # partido_id -> lo que corrió cada jugador
 
     @property
     def engine(self):
@@ -1808,6 +1809,36 @@ class Consultas:
         respuesta = _respuesta(
             datos, *fuente, partido_id=partido_id, periodo=int(periodo), desde=desde, hasta=hasta
         )
+        if not filas:
+            respuesta["aviso"] = SIN_SEGUIMIENTO
+        return respuesta
+
+    def fisico(self, partido_id):
+        """Lo que corrió cada jugador con seguimiento (`metricas.seguimiento.fisico`): una
+        fila por jugador con `lado`, `dorsal`, `nombre`, `jugador_id`, `distancia` (km),
+        `punta` (km/h) y `sprints`, de más a menos distancia. Se calcula una vez por partido.
+        Sin seguimiento, vacío y con `aviso`."""
+        self._comprobar_partido(partido_id)
+        fuente = (modelo.seguimiento, modelo.seguimiento_jugador)
+        if partido_id not in self._cache_fisico:
+            jugadores, porteros = self._plantilla_seguida(partido_id)
+            filas = []
+            for lado, por_dorsal in metricas_seguimiento.fisico(self._fotogramas(partido_id)).items():
+                for dorsal, datos in por_dorsal.items():
+                    jugador = jugadores[lado].get(str(dorsal), {})
+                    filas.append(
+                        {
+                            "lado": lado,
+                            "dorsal": dorsal,
+                            "nombre": jugador.get("nombre"),
+                            "jugador_id": jugador.get("jugador_id"),
+                            "portero": dorsal in porteros[lado],
+                            **datos,
+                        }
+                    )
+            self._cache_fisico[partido_id] = sorted(filas, key=lambda f: -f["distancia"])
+        filas = self._cache_fisico[partido_id]
+        respuesta = _respuesta(filas, *fuente, partido_id=partido_id)
         if not filas:
             respuesta["aviso"] = SIN_SEGUIMIENTO
         return respuesta

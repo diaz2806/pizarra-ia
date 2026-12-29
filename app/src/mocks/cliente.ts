@@ -623,6 +623,29 @@ const clienteBase: ClienteApi = {
     return colocacionDeEjemplo(seguimientoDeEjemplo(periodo, desde, hasta))
   },
 
+  async fisico(id) {
+    if (id !== FINAL || !conSeguimiento()) return null
+    await marcasDePrueba('fisico')
+    // De ejemplo: cifras plausibles para los onces de la final, no las reales.
+    const filas = [
+      ...ONCE_ESPANA.map(([dorsal, nombre], i) => ({ lado: 'local' as const, dorsal, nombre, i })),
+      ...ONCE_INGLATERRA.map(([dorsal, nombre], i) => ({ lado: 'visitante' as const, dorsal, nombre, i })),
+    ].map(({ lado, dorsal, nombre, i }) => ({
+      lado,
+      dorsal,
+      nombre,
+      jugador_id: null,
+      portero: i === 0,
+      distancia: i === 0 ? 5.1 : Math.round((9.4 + ((dorsal * 7) % 30) / 10) * 1000) / 1000,
+      punta: i === 0 ? 22.3 : Math.round((27 + ((dorsal * 13) % 80) / 10) * 10) / 10,
+      sprints: i === 0 ? 0 : (dorsal * 5) % 23,
+    }))
+    return {
+      datos: filas.sort((a, b) => b.distancia - a.distancia),
+      fuente: { tabla: 'gold.seguimiento, gold.seguimiento_jugador', filtros: { partido_id: FINAL } },
+    }
+  },
+
   async presiones(id) {
     if (id !== FINAL || !conSeguimiento()) return null
     await marcasDePrueba('presiones')

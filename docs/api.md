@@ -186,6 +186,22 @@ Explicación del Analista de una alerta, con fuentes y veredicto.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/fisico`
+
+Lo que corrió cada jugador: distancia, velocidad punta y sprints (ADR 0020).
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/foto-360/{evento_id}`
 
 Foto 360 de un evento: jugadores visibles (sin nombre) y área visible.

@@ -665,3 +665,17 @@
 .noRecupera {
   color: var(--cal-tenue);
 }
+
+.celdaEspacio {
+  fill-opacity: 0.24;
+  pointer-events: none;
+}
+
+.estela {
+  fill: none;
+  stroke-width: 0.6;
+  stroke-opacity: 0.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}

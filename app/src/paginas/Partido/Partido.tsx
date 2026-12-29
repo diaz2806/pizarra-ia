@@ -5,6 +5,7 @@ import { api, type Consulta, type Partido as DatosPartido } from '../../api'
 import Campo from '../../componentes/Campo/Campo'
 import CaraACara from '../../componentes/CaraACara/CaraACara'
 import Hueco from '../../componentes/Hueco/Hueco'
+import Fisico from '../../componentes/Fisico/Fisico'
 import Jugadores from '../../componentes/Jugadores/Jugadores'
 import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
@@ -31,7 +32,7 @@ type Pestana = (typeof PESTANAS)[number]
 const PANELES: Record<Pestana, string> = {
   Directo: 'panel-campo panel-momentum',
   Vestuario: 'panel-vestuario',
-  Datos: 'panel-datos panel-jugadores panel-tiros',
+  Datos: 'panel-datos panel-jugadores panel-tiros panel-fisico',
   Pregunta: 'panel-pregunta',
 }
 
@@ -206,6 +207,7 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
         <section className={zona(estilos.tiros!, 'Datos')} {...panelDe('tiros', 'Datos')}>
           <MapaTiros partido={partido.datos} />
         </section>
+        <Fisico partido={partido.datos} className={zona(estilos.fisico!, 'Datos')} {...panelDe('fisico', 'Datos')} />
         <section
           className={zona(estilos.pregunta!, 'Pregunta')}
           {...panelDe('pregunta', 'Pregunta')}

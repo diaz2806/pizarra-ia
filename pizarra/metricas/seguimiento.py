@@ -15,6 +15,10 @@ HUECO_LINEA = 8.0  # unidades de StatsBomb (unos 7 m): más hueco en x entre dos
 PRESION_FUERTE = 3  # rivales presionando a la vez para que cuente como presión destacada
 JUNTAR_PRESION = 1.0  # s: fotogramas de presión más separados son presiones distintas
 RECUPERA_EN = 5.0  # s: si en ese tiempo el balón es del que presiona, la presión lo recuperó
+VENTANA_VELOCIDAD = 1.0  # s: la velocidad se mide en tramos de un segundo (quita el temblor)
+MAX_HUECO = 0.5  # s: entre dos fotogramas más separados (cortes, cambios) no se suma recorrido
+VELOCIDAD_IMPOSIBLE = 12.0  # m/s (43 km/h): más rápido es un salto del seguimiento, no se cuenta
+SPRINT = 25.0 / 3.6  # m/s: a partir de 25 km/h es un sprint
 
 
 def _de_campo(jugadores, porteros):
@@ -198,3 +202,63 @@ def presiones_destacadas(fotogramas):
                 break
         del momento["_i"]
     return momentos
+
+
+def fisico(fotogramas):
+    """Lo que corrió cada jugador: `distancia` (km), `punta` (km/h) y `sprints`.
+
+    `fotogramas`, en orden de periodo y tiempo. La distancia suma lo recorrido entre
+    fotogramas seguidos del mismo periodo (a menos de `MAX_HUECO` s); la velocidad, el
+    desplazamiento en tramos de `VENTANA_VELOCIDAD` s. Un tramo a más de
+    `VELOCIDAD_IMPOSIBLE` es un salto del seguimiento y no cuenta (ni para la distancia).
+    Un sprint es una racha de tramos seguidos a `SPRINT` o más (como poco, un segundo).
+    Devuelve, por lado, `{dorsal: {"distancia", "punta", "sprints"}}`.
+    """
+    salida = {"local": {}, "visitante": {}}
+    for lado in ("local", "visitante"):
+        recorridos = {}  # dorsal -> [(periodo, t, x_m, y_m)]
+        for f in fotogramas:
+            for dorsal, x, y in f[lado]:
+                recorridos.setdefault(dorsal, []).append((f["periodo"], f["t"], x * METROS_X, y * METROS_Y))
+        for dorsal, puntos in recorridos.items():
+            distancia, punta, sprints = 0.0, 0.0, 0
+            # Tramos de un segundo: de cada punto al primero que está a un segundo o más.
+            velocidades = []
+            j = 0
+            for i, (periodo, t, x, y) in enumerate(puntos):
+                j = max(j, i + 1)
+                while j < len(puntos) and puntos[j][0] == periodo and puntos[j][1] - t < VENTANA_VELOCIDAD:
+                    j += 1
+                if j < len(puntos) and puntos[j][0] == periodo and puntos[j][1] - t <= VENTANA_VELOCIDAD + MAX_HUECO:
+                    dt = puntos[j][1] - t
+                    v = math.hypot(puntos[j][2] - x, puntos[j][3] - y) / dt
+                    velocidades.append((periodo, t, v if v <= VELOCIDAD_IMPOSIBLE else None))
+                if i + 1 < len(puntos):
+                    p2, t2, x2, y2 = puntos[i + 1]
+                    dt = t2 - t
+                    if p2 == periodo and 0 < dt <= MAX_HUECO:
+                        paso = math.hypot(x2 - x, y2 - y)
+                        if paso / dt <= VELOCIDAD_IMPOSIBLE:
+                            distancia += paso
+            # Sprints: rachas de tramos seguidos (sin cortes ni saltos) a `SPRINT` o más. Cada
+            # tramo mide ya un segundo, así que una racha dura como poco `SPRINT_MINIMO`.
+            anterior = None
+            for periodo, t, v in velocidades:
+                if v is not None:
+                    punta = max(punta, v)
+                rapido = v is not None and v >= SPRINT
+                seguido = (
+                    anterior is not None
+                    and anterior[2]
+                    and anterior[0] == periodo
+                    and t - anterior[1] <= MAX_HUECO
+                )
+                if rapido and not seguido:
+                    sprints += 1
+                anterior = (periodo, t, rapido)
+            salida[lado][dorsal] = {
+                "distancia": round(distancia / 1000, 3),
+                "punta": round(punta * 3.6, 1),
+                "sprints": sprints,
+            }
+    return salida

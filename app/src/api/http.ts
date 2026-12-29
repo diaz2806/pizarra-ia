@@ -89,6 +89,7 @@ export function clienteHttp(base: string): ClienteApi {
     colocacion: (id, periodo, desde, hasta) =>
       opcional(`/${id}/colocacion?periodo=${periodo}&desde=${desde}&hasta=${hasta}`),
     presiones: (id) => opcional(`/${id}/presiones`),
+    fisico: (id) => opcional(`/${id}/fisico`),
     jugador: (id, jugadorId) => json(`/${id}/jugadores/${jugadorId}`),
     // 404 = sin datos 360 de eso: se enseña como ausencia, no como error.
     foto360: (id, eventoId) => opcional(`/${id}/foto-360/${encodeURIComponent(eventoId)}`),

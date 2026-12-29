@@ -561,6 +561,12 @@ def crear_app(
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
 
+    @app.get("/api/partidos/{partido_id}/fisico")
+    def fisico(partido_id: PartidoId):
+        """Lo que corrió cada jugador: distancia, velocidad punta y sprints (ADR 0020)."""
+        partido_o_404(partido_id)
+        return gold().fisico(partido_id)
+
     @app.get("/api/partidos/{partido_id}/presiones")
     def presiones(partido_id: PartidoId):
         """Las presiones destacadas del partido: 3 o más rivales sobre quien lleva el balón,
