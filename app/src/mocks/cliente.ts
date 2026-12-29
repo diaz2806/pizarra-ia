@@ -23,6 +23,9 @@ import type {
   XtDeJugador,
   XtZonas,
   Tactica,
+  Seguimiento,
+  FotogramaSeguimiento,
+  PosicionSeguida,
 } from '../api/tipos'
 import { NoEncontrado, SinConexion } from '../api/errores'
 import comprobarJson from './datos/comprobar.json'
@@ -129,6 +132,80 @@ const ESPERA_SUBIDA = 2400
  * posiciones reales. Con la API real o la demo salen de `gold.foto_360`.
  */
 const idDeEjemplo = (posicion: number) => `ejemplo-${posicion}`
+/** Los onces de la final, para el seguimiento de ejemplo (dorsal, nombre). */
+const ONCE_ESPANA: [number, string][] = [
+  [23, 'Unai Simón'], [2, 'Dani Carvajal'], [3, 'Robin Le Normand'], [14, 'Aymeric Laporte'], [24, 'Marc Cucurella'],
+  [16, 'Rodri'], [8, 'Fabián Ruiz'], [10, 'Dani Olmo'], [19, 'Lamine Yamal'], [7, 'Álvaro Morata'], [17, 'Nico Williams'],
+]
+const ONCE_INGLATERRA: [number, string][] = [
+  [1, 'Jordan Pickford'], [2, 'Kyle Walker'], [5, 'John Stones'], [6, 'Marc Guéhi'], [12, 'Kieran Trippier'],
+  [4, 'Declan Rice'], [26, 'Kobbie Mainoo'], [10, 'Jude Bellingham'], [7, 'Bukayo Saka'], [9, 'Harry Kane'], [11, 'Phil Foden'],
+]
+/** Un 4-3-3 en las coordenadas propias (portero, defensas, medios, delanteros). */
+const DIBUJO: [number, number][] = [
+  [6, 40], [26, 70], [24, 52], [24, 28], [26, 10], [42, 40], [48, 58], [48, 22], [64, 68], [68, 40], [64, 12],
+]
+
+/**
+ * Seguimiento de ejemplo de la final (ADR 0020), a 5 fotogramas por segundo: un balón que
+ * recorre el campo y los dos onces que se mueven en bloque con él. No es el partido real;
+ * solo sirve para ver la vista sin los datos de PFF.
+ */
+function seguimientoDeEjemplo(periodo: number, desde: number, hasta: number): Consulta<Seguimiento> {
+  const inicio = periodo === 1 ? 0 : 2700
+  const fin = periodo === 1 ? 2820 : 5700
+  const fotogramas: FotogramaSeguimiento[] = []
+  for (let t = Math.max(desde, inicio); t <= Math.min(hasta, fin); t = Math.round((t + 0.2) * 10) / 10) {
+    const bx = 60 + 38 * Math.sin(t / 23)
+    const by = 40 + 24 * Math.sin(t / 17)
+    const once = (lista: [number, string][], balonX: number, fase: number) =>
+      lista.map(([dorsal], i): PosicionSeguida => {
+        const [x, y] = DIBUJO[i]!
+        const empuje = i === 0 ? 0.1 : 0.4
+        return [
+          dorsal,
+          Math.round((x + (balonX - 60) * empuje + 2 * Math.sin(t / 3 + i + fase)) * 100) / 100,
+          Math.round((y + (by - 40) * 0.25 + 2 * Math.cos(t / 4 + i + fase)) * 100) / 100,
+        ]
+      })
+    const local = once(ONCE_ESPANA, bx, 0)
+    const visitante = once(ONCE_INGLATERRA, 120 - bx, 2)
+    const forma = (jugadores: PosicionSeguida[]) => {
+      const campo = jugadores.slice(1)
+      const xs = campo.map((j) => j[1]).sort((a, b) => a - b)
+      const ys = campo.map((j) => j[2])
+      return {
+        largo: ((xs[xs.length - 1]! - xs[0]!) * 105) / 120,
+        ancho: ((Math.max(...ys) - Math.min(...ys)) * 68) / 80,
+        linea: ((xs.slice(0, 4).reduce((a, b) => a + b, 0) / 4) * 105) / 120,
+        x_min: xs[0]!,
+        x_max: xs[xs.length - 1]!,
+        y_min: Math.min(...ys),
+        y_max: Math.max(...ys),
+      }
+    }
+    fotogramas.push({
+      t,
+      periodo,
+      balon: [Math.round(bx * 100) / 100, Math.round(by * 100) / 100],
+      local,
+      visitante,
+      forma: { local: forma(local), visitante: forma(visitante) },
+      presion: null,
+    })
+  }
+  const jugadores = (lista: [number, string][]) =>
+    Object.fromEntries(lista.map(([dorsal, nombre], i) => [String(dorsal), { nombre, portero: i === 0, jugador_id: null }]))
+  return {
+    datos: {
+      jugadores: { local: jugadores(ONCE_ESPANA), visitante: jugadores(ONCE_INGLATERRA) },
+      periodos: { '1': [0, 2820], '2': [2700, 5700] },
+      fotogramas,
+    },
+    fuente: { tabla: 'gold.seguimiento, gold.seguimiento_jugador', filtros: { partido_id: FINAL, periodo, desde, hasta } },
+  }
+}
+
 /** Cada séptimo evento no tiene foto (fuera de plano): así se ve el aviso «sin imagen 360». */
 const SIN_FOTO_CADA = 7
 
@@ -499,6 +576,12 @@ const clienteBase: ClienteApi = {
     await marcasDePrueba('foto-360')
     const { default: datos } = await import('./datos/replay.json')
     return foto360DeEjemplo(datos as unknown as MensajeReplay[], eventoId)
+  },
+
+  async seguimiento(id, periodo, desde, hasta) {
+    if (id !== FINAL) return null
+    await marcasDePrueba('seguimiento')
+    return seguimientoDeEjemplo(periodo, desde, hasta)
   },
 
   async rivalesSuperados(id) {

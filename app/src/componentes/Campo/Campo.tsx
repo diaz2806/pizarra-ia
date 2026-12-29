@@ -16,9 +16,11 @@ import Cesped from './Cesped'
 import JugadaGol from './JugadaGol'
 import Jugadas from './Jugadas'
 import { lados } from './lados'
+import Los22 from './Los22'
 import Red from './Red'
 import Tactica, { cifra, type Fase } from './Tactica'
 import Tiro from './Tiro'
+import { useSeguimiento } from './useSeguimiento'
 import { useFoto360, useTiene360 } from './useVista360'
 import Vista360 from './Vista360'
 
@@ -76,7 +78,11 @@ export default function Campo({
   // «Vista 360» (T3204, ADR 0018): solo si el partido tiene datos 360 y no en el modo televisión.
   const tiene360 = useTiene360(partido) && !tele
   const [vista360, setVista360] = useState(false)
-  const ver360 = tiene360 && vista360 && !enRed && !enAmenaza && !enTactica
+  // Los 22 (ADR 0020): si el partido tiene seguimiento, se ven siempre en Jugadas y Tiros.
+  const seguimiento = useSeguimiento(id)
+  const [conLos22, setConLos22] = useState(true)
+  const ver22 = seguimiento !== null && conLos22 && (capa === 'Jugadas' || capa === 'Tiros')
+  const ver360 = tiene360 && vista360 && !enRed && !enAmenaza && !enTactica && !ver22
   const eventoActual = replay.actual
   const foto = useFoto360(id, eventoActual ? (eventoActual.evento_id ?? null) : undefined, ver360)
   const sinImagen360 = ver360 && eventoActual !== undefined && foto.sinImagen
@@ -89,7 +95,7 @@ export default function Campo({
   const nombreCapa = enRed ? 'la red de pases' : enTactica ? 'la táctica' : 'la amenaza'
   const aviso = enAmenaza
     ? sinAmenaza && 'Aún no hay xT por zonas: falta entrenar la rejilla de xT en Gold.'
-    : !enRed && !enTactica && replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
+    : !enRed && !enTactica && !ver22 && replay.estado === 'sin-empezar' && 'Pulsa Reproducir para empezar el partido.'
   // La secuencia del gol: el gol y su pase previo los dibuja `JugadaGol`, no `Jugadas`.
   const golActivo = enRed || enAmenaza || enTactica ? undefined : replay.secuencia.activo
   const iGol = golActivo ? replay.recientes.findIndex((jugada) => jugada.n === golActivo.n) : -1
@@ -124,7 +130,14 @@ export default function Campo({
             </button>
           ))}
         </Opciones>
-        {tiene360 && (
+        {seguimiento && !tele && (
+          <Opciones nombre="Los 22">
+            <button type="button" aria-pressed={conLos22} onClick={() => setConLos22(!conLos22)}>
+              Los 22
+            </button>
+          </Opciones>
+        )}
+        {tiene360 && !ver22 && (
           <Opciones nombre="Vista 360">
             <button type="button" aria-pressed={vista360} onClick={() => setVista360(!vista360)}>
               Vista 360
@@ -151,13 +164,14 @@ export default function Campo({
               lados={campo}
             />
           )}
+          {ver22 && <Los22 vivo={replay.vivo} lados={campo} seguimiento={seguimiento} />}
           {capa === 'Jugadas' && <Jugadas replay={replay} lados={campo} ocultas={ocultas} />}
           {/* El balón (T803) se mueve solo, con su reloj; se aparta mientras dura la jugada del gol. */}
           {capa === 'Jugadas' && (
             <Balon
               vivo={replay.vivo}
               lados={campo}
-              oculto={replay.estado === 'sin-empezar' || golActivo !== undefined}
+              oculto={replay.estado === 'sin-empezar' || golActivo !== undefined || ver22}
             />
           )}
           {capa === 'Tiros' &&

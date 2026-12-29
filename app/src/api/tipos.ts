@@ -94,7 +94,7 @@ export interface Partido {
   local: string
   visitante: string
   /** `euro2024`, `copa_america2024` (ADR 0016) o `subido` (ADR 0010). */
-  origen?: 'euro2024' | 'copa_america2024' | 'subido' | 'directo'
+  origen?: 'euro2024' | 'copa_america2024' | 'mundial2022' | 'subido' | 'directo'
   /**
    * Goles de la tanda de penaltis (`GET /api/partidos/{id}`); `null` si no hubo tanda y
    * ausentes en el listado. No suman a `goles_local` ni a `goles_visitante`.
@@ -286,6 +286,46 @@ export interface Tactica {
   tramos: string[]
   con_360: boolean
   selecciones: { seleccion: string; seleccion_id: number; tramos: TramoTactico[] }[]
+}
+
+/** `[dorsal, x, y]`, en las coordenadas de su selección (ataca hacia x = 120). */
+export type PosicionSeguida = [number, number, number]
+
+/** El bloque de una selección en un fotograma de seguimiento; metros en `largo`, `ancho` y `linea`. */
+export interface FormaSeguida {
+  largo: number
+  ancho: number
+  linea: number
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+}
+
+export interface FotogramaSeguimiento {
+  /** Segundos de juego (`minuto * 60 + segundo`). */
+  t: number
+  periodo: number
+  /** En las coordenadas del local; `null` si no se ve. */
+  balon: [number, number] | null
+  local: PosicionSeguida[]
+  visitante: PosicionSeguida[]
+  forma: { local: FormaSeguida | null; visitante: FormaSeguida | null }
+  presion: { lado: 'local' | 'visitante'; dorsal: number; rivales: number } | null
+}
+
+export interface JugadorSeguido {
+  nombre: string
+  portero: boolean
+  jugador_id: number | null
+}
+
+/** `GET /api/partidos/{id}/seguimiento` (ADR 0020): vacío y con `aviso` si el partido no tiene. */
+export interface Seguimiento {
+  jugadores: { local: Record<string, JugadorSeguido>; visitante: Record<string, JugadorSeguido> }
+  /** Por periodo, `[inicio, fin]` en segundos de juego. */
+  periodos: Record<string, [number, number]>
+  fotogramas: FotogramaSeguimiento[]
 }
 
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
@@ -603,6 +643,7 @@ export interface ClienteApi {
   xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
   xtZonas(id: number): Promise<Consulta<XtZonas>>
   tactica(id: number): Promise<Consulta<Tactica>>
+  seguimiento(id: number, periodo: number, desde: number, hasta: number): Promise<Consulta<Seguimiento> | null>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** La foto 360 de un evento; `null` si ese evento no tiene (no es un error). */
   foto360(id: number, eventoId: string): Promise<Consulta<Foto360> | null>

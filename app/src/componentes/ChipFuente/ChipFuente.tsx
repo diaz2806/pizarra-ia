@@ -47,6 +47,7 @@ export function describirTablas(fuente: Fuente): string {
 const TORNEOS: Record<string, string> = {
   euro2024: 'Euro 2024',
   copa_america2024: 'Copa América 2024',
+  mundial2022: 'Mundial 2022',
   subido: 'partidos subidos',
   directo: 'directos grabados',
 }

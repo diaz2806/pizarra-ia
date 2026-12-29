@@ -5,9 +5,9 @@ export interface Seleccion {
   color: string
   secundario: string
   /** Grupo en su torneo (la Euro 2024 tiene A–F; la Copa América 2024, A–D). Ni Gold ni StatsBomb Open Data lo traen. */
-  grupo: 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
+  grupo?: 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
   /** El torneo en el que juega (`origen`, ADR 0016). */
-  torneo: 'euro2024' | 'copa_america2024'
+  torneo: 'euro2024' | 'copa_america2024' | 'mundial2022'
 }
 
 const seleccion = (
@@ -26,6 +26,14 @@ const copa = (
   color: string,
   secundario: string,
 ): Seleccion => seleccion(nombre, sigla, grupo, color, secundario, 'copa_america2024')
+
+const mundial = (nombre: string, sigla: string, color: string, secundario: string): Seleccion => ({
+  nombre,
+  sigla,
+  color,
+  secundario,
+  torneo: 'mundial2022',
+})
 
 export const SELECCIONES: Record<string, Seleccion> = {
   // Copa América 2024 (los nombres son los de Gold, en inglés)
@@ -70,6 +78,13 @@ export const SELECCIONES: Record<string, Seleccion> = {
   Georgia: seleccion('Georgia', 'GEO', 'F', '#E6E9EE', '#DA291C'),
   Portugal: seleccion('Portugal', 'POR', 'F', '#B5202E', '#2E8B57'),
   'Czech Republic': seleccion('Chequia', 'CZE', 'F', '#D7141A', '#3F6FD1'),
+  // Del Mundial 2022 (ADR 0020), las que no jugaron la Euro ni la Copa América. Sin grupo:
+  // de ese Mundial solo están las eliminatorias.
+  Morocco: mundial('Marruecos', 'MAR', '#C1272D', '#006233'),
+  Japan: mundial('Japón', 'JPN', '#1F3F99', '#E6E9EE'),
+  Australia: mundial('Australia', 'AUS', '#FFCD00', '#00843D'),
+  Senegal: mundial('Senegal', 'SEN', '#E6E9EE', '#00853F'),
+  'South Korea': mundial('Corea del Sur', 'KOR', '#C60C30', '#E6E9EE'),
 }
 
 /** Los nombres en Gold de las selecciones de un torneo. */
