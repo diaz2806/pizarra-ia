@@ -16,15 +16,17 @@ from sqlalchemy import create_engine, select
 from pizarra.gold import modelo
 from pizarra.ingesta import bronze, pipeline
 from pizarra.ingesta.bronze import ruta_bronze
-from pizarra.torneos import COPA_AMERICA_2024, EURO_2024, TORNEOS, torneo
+from pizarra.torneos import COPA_AMERICA_2024, EURO_2024, MUNDIAL_2022, TORNEOS, torneo
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FINAL = 3943043
 FINAL_COPA = 3943077  # Argentina 1-0 Colombia
 
 
-def test_los_dos_torneos():
-    assert [t.origen for t in TORNEOS] == ["euro2024", "copa_america2024"]
+def test_los_torneos():
+    assert [t.origen for t in TORNEOS] == ["euro2024", "copa_america2024", "mundial2022"]
+    assert (MUNDIAL_2022.competicion_id, MUNDIAL_2022.temporada_id, MUNDIAL_2022.partidos_esperados) == (43, 106, 16)
+    assert "Group Stage" not in MUNDIAL_2022.fases
     assert (EURO_2024.competicion_id, EURO_2024.temporada_id, EURO_2024.partidos_esperados) == (
         55,
         282,
@@ -42,7 +44,7 @@ def test_los_dos_torneos():
 def test_torneo_por_origen():
     assert torneo("copa_america2024") is COPA_AMERICA_2024
     with pytest.raises(ValueError, match="desconocido"):
-        torneo("mundial2022")
+        torneo("mundial2018")
 
 
 def test_descargar_partidos_acepta_un_torneo(tmp_path, monkeypatch):
@@ -57,6 +59,20 @@ def test_descargar_partidos_acepta_un_torneo(tmp_path, monkeypatch):
     assert bronze.descargar_partidos(tmp_path, COPA_AMERICA_2024) == [1, 2]
     assert llamadas == [(223, 282)]
     assert ruta_bronze(tmp_path, "partidos", "223_282").exists()
+
+
+def test_descargar_partidos_de_un_torneo_solo_trae_sus_fases(tmp_path, monkeypatch):
+    def partidos(competition_id, season_id, fmt):
+        return {
+            "a": {"match_id": 3, "competition_stage": {"name": "Group Stage"}},
+            "b": {"match_id": 2, "competition_stage": {"name": "Final"}},
+            "c": {"match_id": 1, "competition_stage": {"name": "Round of 16"}},
+        }
+
+    monkeypatch.setattr(bronze.sb, "matches", partidos)
+    assert bronze.descargar_partidos(tmp_path, MUNDIAL_2022) == [1, 2]
+    # Con el id de la competición, sin torneo, no se filtra.
+    assert bronze.descargar_partidos(tmp_path, 43, 106) == [1, 2, 3]
 
 
 @pytest.fixture

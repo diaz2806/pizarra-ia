@@ -28,6 +28,8 @@ COLUMNAS = {
     },
     "foto_360": {"evento_id", "orden", "partido_id", "companero", "actor", "portero", "x", "y"},
     "area_visible_360": {"evento_id", "partido_id", "poligono"},
+    "seguimiento": {"partido_id", "t", "periodo", "balon_x", "balon_y", "local", "visitante"},
+    "seguimiento_jugador": {"partido_id", "seleccion_id", "dorsal", "nombre", "portero", "jugador_id"},
 }
 
 CLAVES_PRIMARIAS = {
@@ -41,6 +43,8 @@ CLAVES_PRIMARIAS = {
     "estadistica_directo": [],
     "foto_360": ["evento_id", "orden"],
     "area_visible_360": ["evento_id"],
+    "seguimiento": ["partido_id", "periodo", "t"],
+    "seguimiento_jugador": ["partido_id", "seleccion_id", "dorsal"],
 }
 
 CLAVES_AJENAS = {
@@ -62,6 +66,8 @@ CLAVES_AJENAS = {
     "estadistica_directo": {("seleccion_id", "seleccion")},
     "foto_360": {("partido_id", "partido")},
     "area_visible_360": {("partido_id", "partido")},
+    "seguimiento": {("partido_id", "partido")},
+    "seguimiento_jugador": {("partido_id", "partido")},
 }
 
 

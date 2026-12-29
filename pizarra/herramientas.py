@@ -13,7 +13,7 @@ from pizarra.torneos import TORNEOS
 MAX_EVENTOS = 100  # filas de `eventos` por llamada: el contexto es finito
 _MAX_ENTERO = 2**31 - 1  # los ids de Gold son `Integer`
 
-FASES = ("Group Stage", "Round of 16", "Quarter-finals", "Semi-finals", "Final")
+FASES = ("Group Stage", "Round of 16", "Quarter-finals", "Semi-finals", "3rd Place Final", "Final")
 # Los de StatsBomb tal como quedan en Gold (sin asterisco).
 TIPOS_EVENTO = (
     "50/50",
@@ -86,8 +86,8 @@ _PARTIDO_ID = _entero(
 )
 _SELECCION = _texto("Nombre en inglés de la selección (`Spain`) o su id.")
 _TORNEO = _texto(
-    "Torneo: `euro2024` (por defecto) o `copa_america2024`. Pásalo solo si la pregunta "
-    "es de la Copa América.",
+    "Torneo: `euro2024` (por defecto), `copa_america2024` o `mundial2022` (solo sus "
+    "eliminatorias). Pásalo solo si la pregunta no es de la Euro.",
     [t.origen for t in TORNEOS],
 )
 _PERIODO = _entero(

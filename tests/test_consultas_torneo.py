@@ -62,8 +62,8 @@ def test_listar_partidos_separa_los_torneos(consultas):
 
 
 def test_un_torneo_desconocido_es_un_error(consultas):
-    with pytest.raises(ValueError, match="mundial2022"):
-        consultas.listar_partidos(origen="mundial2022")
+    with pytest.raises(ValueError, match="mundial2018"):
+        consultas.listar_partidos(origen="mundial2018")
 
 
 def test_goleadores_de_la_copa_america(consultas):
@@ -128,4 +128,4 @@ def test_las_herramientas_aceptan_torneo(consultas):
 
 def test_un_torneo_que_no_existe_no_pasa_la_validacion():
     with pytest.raises(ValueError, match="torneo"):
-        validar("ranking_torneo", {"torneo": "mundial2022"})
+        validar("ranking_torneo", {"torneo": "mundial2018"})

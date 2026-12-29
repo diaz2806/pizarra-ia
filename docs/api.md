@@ -395,6 +395,27 @@ Un partido sin 360 responde `datos` vacío y un `aviso`.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/seguimiento`
+
+Seguimiento de los 22 jugadores y el balón (ADR 0020) de `periodo` entre los
+segundos de juego `desde` y `hasta`. Como mucho 300 segundos. Sin seguimiento, vacío
+y con `aviso`.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+| `periodo` | query | entero | no | `1` |  |
+| `desde` | query | número | no | `0` |  |
+| `hasta` | query | número | no | `60` |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/tactica`
 
 Cómo presiona, por dónde progresa y qué forma tiene cada selección, por tramos.
