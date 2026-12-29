@@ -105,6 +105,10 @@ flowchart LR
 
 ## Arrancar paso a paso
 
+Con todo ya montado y la base de datos cargada, el día a día es un comando en Windows:
+`powershell -ExecutionPolicy Bypass -File scripts\arrancar.ps1` ([guía de arranque](docs/arranque.md)).
+Lo de abajo es la primera vez.
+
 Requisitos: Docker, Python 3.11+ y, para la app, Node 22.
 
 1. Variables de entorno (cambia las contraseñas):
