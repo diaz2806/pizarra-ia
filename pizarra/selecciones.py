@@ -1,4 +1,4 @@
-"""Nombres en español de las selecciones de la Euro 2024 (en Gold están en inglés)."""
+"""Nombres en español de las selecciones (en Gold están en inglés)."""
 
 NOMBRES_ES = {
     "Albania": "Albania",
@@ -25,6 +25,15 @@ NOMBRES_ES = {
     "Switzerland": "Suiza",
     "Turkey": "Turquía",
     "Ukraine": "Ucrania",
+    # Eliminatorias del Mundial 2022 (ADR 0020) que no jugaron la Euro.
+    "Argentina": "Argentina",
+    "Australia": "Australia",
+    "Brazil": "Brasil",
+    "Japan": "Japón",
+    "Morocco": "Marruecos",
+    "Senegal": "Senegal",
+    "South Korea": "Corea del Sur",
+    "United States": "Estados Unidos",
 }
 
 # Fases de StatsBomb, en español.
@@ -33,6 +42,7 @@ FASES_ES = {
     "Round of 16": "Octavos de final",
     "Quarter-finals": "Cuartos de final",
     "Semi-finals": "Semifinal",
+    "3rd Place Final": "Tercer puesto",
     "Final": "Final",
 }
 

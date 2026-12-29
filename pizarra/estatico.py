@@ -285,7 +285,12 @@ def exportar(
     # La Euro va en las rutas de siempre; cada torneo más, en `api/torneos/<origen>/...`
     # (un fichero no puede llevar `?torneo=`). El resto de rutas llevan el id del partido
     # o el nombre de la selección, que no se repiten entre torneos.
-    torneo_de = {}  # selección -> origen, para su estilo
+    # Selección -> origen, para su estilo. Las de la Euro, de la Euro aunque jueguen otro.
+    torneo_de = {
+        nombre: EURO_2024.origen
+        for fila in lista["datos"]
+        for nombre in (fila["local"], fila["visitante"])
+    }
     for torneo in TORNEOS:
         if torneo.origen == EURO_2024.origen:
             continue
@@ -302,7 +307,9 @@ def exportar(
         )
         for fila in (de_torneo or {}).get("datos", []):
             existentes.add(fila["id"])
-            torneo_de[fila["local"]] = torneo_de[fila["visitante"]] = torneo.origen
+            # Una selección de varios torneos (Argentina: Copa y Mundial) se queda con el primero.
+            for nombre in (fila["local"], fila["visitante"]):
+                torneo_de.setdefault(nombre, torneo.origen)
     if partidos is None:
         ids = sorted(existentes)
     else:

@@ -53,6 +53,7 @@ def descargar_partidos(
     ``comp`` es un ``Torneo`` (por defecto la Euro) o el id de la competición, en
     cuyo caso hay que dar también la ``temporada``.
     """
+    torneo_pedido = comp if isinstance(comp, Torneo) else None
     if isinstance(comp, Torneo):
         comp, temporada = comp.competicion_id, comp.temporada_id
     elif temporada is None:
@@ -62,7 +63,14 @@ def descargar_partidos(
         lambda: sb.matches(competition_id=comp, season_id=temporada, fmt="dict"),
     )
     partidos = json.loads(ruta.read_text(encoding="utf-8"))
-    return sorted(partido["match_id"] for partido in partidos.values())
+    # De un torneo, solo los partidos de sus fases (del Mundial 2022, las eliminatorias).
+    fases = torneo_pedido.fases if torneo_pedido else None
+    return sorted(
+        partido["match_id"]
+        for partido in partidos.values()
+        if fases is None
+        or (partido.get("competition_stage") or {}).get("name", fases[0]) in fases
+    )
 
 
 TIPOS_PARTIDO = ("eventos", "alineaciones", "frames360")

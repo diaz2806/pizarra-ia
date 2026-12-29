@@ -142,6 +142,13 @@ def test_tactica_por_tramos(cliente, consultas):
     assert cliente.get("/api/partidos/1/tactica").status_code == 404
 
 
+def test_seguimiento_sin_datos_y_ventana_valida(cliente):
+    cuerpo = cliente.get(f"{URL}/seguimiento?desde=0&hasta=60").json()
+    assert cuerpo["datos"]["fotogramas"] == [] and cuerpo["aviso"]
+    assert cliente.get(f"{URL}/seguimiento?desde=0&hasta=400").status_code == 422
+    assert cliente.get("/api/partidos/1/seguimiento").status_code == 404
+
+
 def test_xt_por_zonas(cliente, consultas):
     cuerpo = cliente.get(f"{URL}/xt-zonas").json()
 
@@ -176,7 +183,7 @@ def test_goleadores_del_torneo(cliente, consultas):
 def test_la_lista_de_torneos(cliente):
     cuerpo = cliente.get("/api/torneos").json()
 
-    assert [t["origen"] for t in cuerpo] == ["euro2024", "copa_america2024"]
+    assert [t["origen"] for t in cuerpo] == ["euro2024", "copa_america2024", "mundial2022"]
     assert cuerpo[1]["nombre"] == "Copa América 2024"
     assert cuerpo[1]["partidos_esperados"] == 32
 
@@ -199,7 +206,7 @@ def test_el_torneo_se_pide_con_la_consulta_torneo(cliente, consultas):
     "ruta", ["/api/partidos", "/api/torneo/ranking", "/api/torneo/goleadores"]
 )
 def test_un_torneo_desconocido_da_422(cliente, ruta):
-    assert cliente.get(f"{ruta}?torneo=mundial2022").status_code == 422
+    assert cliente.get(f"{ruta}?torneo=mundial2018").status_code == 422
 
 
 @pytest.mark.parametrize("limite", ["0", "51", "muchos"])
@@ -610,6 +617,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/rivales-superados",
         "/api/partidos/{partido_id}/presion-al-recibir",
         "/api/partidos/{partido_id}/foto-360/{evento_id}",
+        "/api/partidos/{partido_id}/seguimiento",
         "/api/partidos/{partido_id}/fotos-360",
         "/api/partidos/{partido_id}/jugadores/{jugador_id}",
         "/api/partidos/{partido_id}/replay",

@@ -25,6 +25,7 @@ ESQUEMA = "gold"
 # De dónde viene un partido (ADR 0010): la Euro 2024 del pipeline o uno subido.
 ORIGEN_EURO = "euro2024"
 ORIGEN_COPA_AMERICA = "copa_america2024"  # ADR 0016
+ORIGEN_MUNDIAL = "mundial2022"  # ADR 0020: solo las eliminatorias
 ORIGEN_SUBIDO = "subido"
 ORIGEN_DIRECTO = "directo"  # ADR 0015
 
@@ -163,6 +164,36 @@ foto_360 = Table(
     Column("portero", Boolean, nullable=False),
     Column("x", Float, nullable=False),
     Column("y", Float, nullable=False),
+)
+
+# Seguimiento de PFF FC (ADR 0020): un fotograma por fila, a 5 por segundo. `t` son los
+# segundos de juego acumulados (`minuto * 60 + segundo` de StatsBomb): el descuento de la
+# primera parte y el inicio de la segunda comparten `t`, por eso la clave lleva `periodo`. `local` y
+# `visitante` son listas JSON de `[dorsal, x, y]`, cada selección en sus coordenadas
+# (ataca hacia x = 120); el balón, en las del local.
+seguimiento = Table(
+    "seguimiento",
+    metadata,
+    Column("partido_id", Integer, _referencia("partido.id"), primary_key=True, autoincrement=False),
+    Column("periodo", Integer, primary_key=True, autoincrement=False),
+    Column("t", Float, primary_key=True),
+    Column("balon_x", Float),
+    Column("balon_y", Float),
+    Column("local", JSON, nullable=False),
+    Column("visitante", JSON, nullable=False),
+)
+
+# Quién es cada dorsal del seguimiento (de los `rosters` de PFF). `jugador_id` es el de
+# StatsBomb si su dorsal cuadra con la alineación; si no, nulo.
+seguimiento_jugador = Table(
+    "seguimiento_jugador",
+    metadata,
+    Column("partido_id", Integer, _referencia("partido.id"), primary_key=True, autoincrement=False),
+    Column("seleccion_id", Integer, primary_key=True, autoincrement=False),
+    Column("dorsal", Integer, primary_key=True, autoincrement=False),
+    Column("nombre", String, nullable=False),
+    Column("portero", Boolean, nullable=False, default=False),
+    Column("jugador_id", Integer),
 )
 
 # Área que abarca la cámara en un evento: lista JSON de pares [x, y].

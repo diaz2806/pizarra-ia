@@ -1,12 +1,12 @@
 """Lista de torneos de StatsBomb Open Data que procesa el pipeline (ADR 0016).
 
-Añadir un torneo (por ejemplo el Mundial 2022) es una entrada más en `TORNEOS`.
+Añadir un torneo es una entrada más en `TORNEOS`; de cada uno solo se cargan sus `fases`.
 El `origen` es el valor de `gold.partido.origen` de sus partidos.
 """
 
 from dataclasses import dataclass
 
-from pizarra.gold.modelo import ORIGEN_COPA_AMERICA, ORIGEN_EURO
+from pizarra.gold.modelo import ORIGEN_COPA_AMERICA, ORIGEN_EURO, ORIGEN_MUNDIAL
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class Torneo:
     nombre: str
     nombre_corto: str
     partidos_esperados: int
-    fases: tuple[str, ...]  # `competition_stage` de StatsBomb, en orden
+    fases: tuple[str, ...]  # `competition_stage` de StatsBomb, en orden: solo se cargan esas
 
 
 EURO_2024 = Torneo(
@@ -40,7 +40,18 @@ COPA_AMERICA_2024 = Torneo(
     fases=("Group Stage", "Quarter-finals", "Semi-finals", "3rd Place Final", "Final"),
 )
 
-TORNEOS = (EURO_2024, COPA_AMERICA_2024)
+# Del Mundial 2022 solo las eliminatorias, las que tienen seguimiento de PFF (ADR 0020).
+MUNDIAL_2022 = Torneo(
+    origen=ORIGEN_MUNDIAL,
+    competicion_id=43,
+    temporada_id=106,
+    nombre="Mundial 2022",
+    nombre_corto="Mundial",
+    partidos_esperados=16,
+    fases=("Round of 16", "Quarter-finals", "Semi-finals", "3rd Place Final", "Final"),
+)
+
+TORNEOS = (EURO_2024, COPA_AMERICA_2024, MUNDIAL_2022)
 
 
 def torneo(origen: str) -> Torneo:

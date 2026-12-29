@@ -536,6 +536,22 @@ def crear_app(
         except ValueError:
             raise HTTPException(404, "No hay foto 360 de ese evento") from None
 
+    @app.get("/api/partidos/{partido_id}/seguimiento")
+    def seguimiento(
+        partido_id: PartidoId,
+        periodo: Annotated[int, Query(ge=1, le=4)] = 1,
+        desde: Annotated[float, Query(ge=0, le=12000)] = 0,
+        hasta: Annotated[float, Query(ge=0, le=12000)] = 60,
+    ):
+        """Seguimiento de los 22 jugadores y el balón (ADR 0020) de `periodo` entre los
+        segundos de juego `desde` y `hasta`. Como mucho 300 segundos. Sin seguimiento, vacío
+        y con `aviso`."""
+        partido_o_404(partido_id)
+        try:
+            return gold().seguimiento(partido_id, periodo, desde, hasta)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+
     @app.get("/api/partidos/{partido_id}/fotos-360")
     def fotos_360(
         partido_id: PartidoId,

@@ -19,6 +19,7 @@ from sqlalchemy import and_, case, create_engine, func, or_, select
 
 from pizarra import rag
 from pizarra.gold import metricas, modelo
+from pizarra.metricas import seguimiento as metricas_seguimiento
 from pizarra.metricas import tactica
 from pizarra.metricas.calcular import fotos_gold, rejilla_gold
 from pizarra.metricas.dominio import TRAMOS, X_ULTIMO_TERCIO, dominio_por_tramos
@@ -62,6 +63,8 @@ ORDEN_TRAMOS = [etiqueta for parte in TRAMOS.values() for etiqueta, _ in parte]
 TANDA_DE_PENALTIS = 5  # `periodo` que no forma parte del juego
 MAX_MINUTOS_FOTOS = 10  # de diferencia entre `desde` y `hasta` en `fotos_360`
 SIN_DATOS_360 = "Sin datos 360 en este partido: no hay cifras, no es un cero."
+SIN_SEGUIMIENTO = "Este partido no tiene seguimiento de los jugadores (ADR 0020)."
+MAX_SEGUNDOS_SEGUIMIENTO = 300
 
 
 def _respuesta(datos, *tablas, **filtros):
@@ -1686,6 +1689,93 @@ class Consultas:
         return self._respuesta_360(
             eventos, [], partido_id, modelo.foto_360, modelo.area_visible_360, modelo.evento,
             desde=desde, hasta=hasta,
+        )
+
+    def seguimiento(self, partido_id, periodo, desde, hasta):
+        """Los fotogramas de seguimiento (ADR 0020) de `periodo` entre los segundos de juego
+        `desde` y `hasta` (incluidos; `minuto * 60 + segundo`, como el replay), en orden.
+
+        `datos` trae `jugadores` (`local` y `visitante`: por dorsal, su `nombre`, `portero` y
+        `jugador_id`), `periodos` (de cada uno, `[inicio, fin]` en segundos de juego) y
+        `fotogramas`: cada uno con `t`, `periodo`, `balon` (`[x, y]` en las coordenadas del
+        local, o `None`), `local` y `visitante` (`[dorsal, x, y]` en las suyas), `forma`
+        (`metricas.seguimiento.forma` de cada selección) y `presion`
+        (`metricas.seguimiento.presion`). Sin seguimiento, vacío y con `aviso`.
+        """
+        self._comprobar_partido(partido_id)
+        desde, hasta = float(desde), float(hasta)
+        if hasta < desde:
+            raise ValueError("`hasta` no puede ser menor que `desde`")
+        if hasta - desde > MAX_SEGUNDOS_SEGUIMIENTO:
+            raise ValueError(f"Como mucho {MAX_SEGUNDOS_SEGUIMIENTO} segundos de diferencia")
+        tabla, jugador = modelo.seguimiento.c, modelo.seguimiento_jugador.c
+        fuente = (modelo.seguimiento, modelo.seguimiento_jugador)
+        vacio = {"jugadores": {"local": {}, "visitante": {}}, "periodos": {}, "fotogramas": []}
+        periodos = {
+            str(f["periodo"]): [f["inicio"], f["fin"]]
+            for f in self._filas(
+                select(tabla.periodo, func.min(tabla.t).label("inicio"), func.max(tabla.t).label("fin"))
+                .where(tabla.partido_id == partido_id)
+                .group_by(tabla.periodo)
+                .order_by(tabla.periodo)
+            )
+        }
+        if not periodos:
+            respuesta = _respuesta(vacio, *fuente, partido_id=partido_id)
+            respuesta["aviso"] = SIN_SEGUIMIENTO
+            return respuesta
+        partido = self._filas(
+            select(modelo.partido.c.local_id, modelo.partido.c.visitante_id).where(
+                modelo.partido.c.id == partido_id
+            )
+        )[0]
+        lados = {partido["local_id"]: "local", partido["visitante_id"]: "visitante"}
+        jugadores = {"local": {}, "visitante": {}}
+        porteros = {"local": set(), "visitante": set()}
+        for fila in self._filas(select(jugador).where(jugador.partido_id == partido_id)):
+            lado = lados.get(fila["seleccion_id"])
+            if lado is None:
+                continue
+            jugadores[lado][str(fila["dorsal"])] = {
+                "nombre": fila["nombre"],
+                "portero": bool(fila["portero"]),
+                "jugador_id": fila["jugador_id"],
+            }
+            if fila["portero"]:
+                porteros[lado].add(fila["dorsal"])
+        fotogramas = []
+        for fila in self._filas(
+            select(tabla)
+            .where(
+                tabla.partido_id == partido_id,
+                tabla.periodo == int(periodo),
+                tabla.t >= desde,
+                tabla.t <= hasta,
+            )
+            .order_by(tabla.t)
+        ):
+            balon = None if fila["balon_x"] is None else [fila["balon_x"], fila["balon_y"]]
+            fotogramas.append(
+                {
+                    "t": fila["t"],
+                    "periodo": fila["periodo"],
+                    "balon": balon,
+                    "local": fila["local"],
+                    "visitante": fila["visitante"],
+                    "forma": {
+                        lado: metricas_seguimiento.forma(fila[lado], porteros[lado])
+                        for lado in ("local", "visitante")
+                    },
+                    "presion": metricas_seguimiento.presion(fila["local"], fila["visitante"], balon),
+                }
+            )
+        datos = {
+            "jugadores": jugadores,
+            "periodos": periodos,
+            "fotogramas": fotogramas,
+        }
+        return _respuesta(
+            datos, *fuente, partido_id=partido_id, periodo=int(periodo), desde=desde, hasta=hasta
         )
 
     def xt_zonas(self, partido_id):
