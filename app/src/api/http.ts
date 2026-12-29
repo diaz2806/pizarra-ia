@@ -84,6 +84,7 @@ export function clienteHttp(base: string): ClienteApi {
     tiros: (id) => json(`/${id}/tiros`),
     xtJugadores: (id) => json(`/${id}/xt-jugadores`),
     xtZonas: (id) => json(`/${id}/xt-zonas`),
+    tactica: (id) => json(`/${id}/tactica`),
     jugador: (id, jugadorId) => json(`/${id}/jugadores/${jugadorId}`),
     // 404 = sin datos 360 de eso: se enseña como ausencia, no como error.
     foto360: (id, eventoId) => opcional(`/${id}/foto-360/${encodeURIComponent(eventoId)}`),

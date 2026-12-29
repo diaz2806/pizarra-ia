@@ -235,6 +235,59 @@ export interface XtZonas {
   selecciones: XtDeSeleccion[]
 }
 
+/** Sin balón, en un tramo: cómo presionó una selección. `null` = no se puede medir. */
+export interface SinBalon {
+  presiones: number
+  ppda: number | null
+  /** Metros desde su portería de la media de sus presiones y acciones defensivas. */
+  altura: number | null
+  perdidas: number
+  /** % de pérdidas tras las que presionó en 5 s. */
+  contrapresion: number | null
+  /** `[x, y]` de cada presión, en las coordenadas de la selección. */
+  puntos: [number, number][]
+}
+
+/** Con balón, en un tramo: por qué carril progresó (pases completados y conducciones). */
+export interface ConBalon {
+  izquierda: number
+  centro: number
+  derecha: number
+  progresiones: number
+  field_tilt: number | null
+}
+
+/** El bloque de una selección en un tramo (fotos 360), en sus coordenadas; metros en `altura`, `profundidad` y `ancho`. */
+export interface Bloque {
+  x_min: number
+  x_max: number
+  y_min: number
+  y_max: number
+  altura: number
+  profundidad: number
+  ancho: number
+  fotos: number
+}
+
+export interface TramoTactico {
+  tramo: string
+  sin_balon: SinBalon
+  con_balon: ConBalon
+  red: {
+    nodos: { jugador_id: number; jugador: string; apodo: string | null; dorsal: number | null; x: number; y: number; pases: number }[]
+    aristas: { de_id: number; a_id: number; pases: number }[]
+  }
+  /** `null` si el partido no tiene datos 360; `con`/`sin` a `null` si en ese tramo no hay fotos que valgan. */
+  bloque: { con: Bloque | null; sin: Bloque | null } | null
+}
+
+/** `GET /api/partidos/{id}/tactica`: por tramos de 15 minutos. */
+export interface Tactica {
+  tramos: string[]
+  con_360: boolean
+  selecciones: { seleccion: string; seleccion_id: number; tramos: TramoTactico[] }[]
+}
+
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
 export interface TiroDePartido {
   periodo: number
@@ -549,6 +602,7 @@ export interface ClienteApi {
   tiros(id: number): Promise<Consulta<TiroDePartido[]>>
   xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
   xtZonas(id: number): Promise<Consulta<XtZonas>>
+  tactica(id: number): Promise<Consulta<Tactica>>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** La foto 360 de un evento; `null` si ese evento no tiene (no es un error). */
   foto360(id: number, eventoId: string): Promise<Consulta<Foto360> | null>

@@ -494,6 +494,12 @@ def crear_app(
         partido_o_404(partido_id)
         return gold().xt_ranking(partido_id)
 
+    @app.get("/api/partidos/{partido_id}/tactica")
+    def tactica(partido_id: PartidoId):
+        """Cómo presiona, por dónde progresa y qué forma tiene cada selección, por tramos."""
+        partido_o_404(partido_id)
+        return gold().tactica(partido_id)
+
     @app.get("/api/partidos/{partido_id}/xt-zonas")
     def xt_zonas(partido_id: PartidoId):
         """xT generado por cada selección desde cada zona (12 x 8), para la capa Amenaza."""

@@ -267,12 +267,13 @@ async function replay(pagina, capturar) {
   if (final !== 'España 2, Inglaterra 1') throw new Error(`El replay acaba en «${final}»`)
   await boton('Tiros').click()
   await capturar('tiros')
+  // Con el replay en marcha, la red es la del tramo en curso (sale su etiqueta).
   await boton('Red de pases').click()
-  await pagina.locator('svg text', { hasText: /^16$/ }).waitFor()
+  await pagina.locator('[data-tramo-red]').waitFor({ timeout: 5000 })
   await capturar('red')
   // Cada jugador de la red lleva a su página del partido.
   const enlaces = pagina.getByRole('list', { name: /^Jugadores de / }).getByRole('link')
-  if ((await enlaces.count()) < 11) throw new Error('La red de pases no enlaza a sus jugadores')
+  if ((await enlaces.count()) < 8) throw new Error('La red de pases no enlaza a sus jugadores')
   if (!(await enlaces.first().getAttribute('href'))?.match(/^\/partido\/3943043\/jugador\/\d+$/)) {
     throw new Error('El enlace del jugador no apunta a su página')
   }
@@ -289,6 +290,17 @@ async function replay(pagina, capturar) {
   await capturar('amenaza')
   await boton('Inglaterra').click()
   await capturar('amenaza-visitante')
+
+  // La capa Táctica: sin balón, las presiones del tramo; con balón, los tres carriles.
+  await boton('Táctica').click()
+  const tactica = pagina.locator('g[data-capa="tactica"]')
+  await tactica.waitFor({ timeout: 5000 })
+  if ((await tactica.locator('circle').count()) < 5) throw new Error('La capa Táctica no pinta las presiones')
+  await pagina.getByText('Contrapresión').waitFor()
+  await capturar('tactica-sin')
+  await boton('Con balón').click()
+  if ((await pagina.locator('g[data-carril]').count()) !== 3) throw new Error('La capa Táctica no pinta los tres carriles')
+  await capturar('tactica-con')
 
   await vestuario(pagina, capturar)
 }

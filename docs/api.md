@@ -395,6 +395,22 @@ Un partido sin 360 responde `datos` vacío y un `aviso`.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/tactica`
+
+Cómo presiona, por dónde progresa y qué forma tiene cada selección, por tramos.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/tiros`
 
 Los tiros del partido con posición, xG y resultado, para el mapa de tiros.

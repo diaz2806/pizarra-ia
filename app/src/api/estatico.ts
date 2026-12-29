@@ -128,6 +128,7 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     tiros: (id) => json(delPartido(id, '/tiros')),
     xtJugadores: (id) => json(delPartido(id, '/xt-jugadores')),
     xtZonas: (id) => json(delPartido(id, '/xt-zonas')),
+    tactica: (id) => json(delPartido(id, '/tactica')),
     jugador: (id, jugadorId) => json(delPartido(id, `/jugadores/${jugadorId}`)),
     // La demo solo guarda las fotos de las alertas y los momentos clave: el resto es «sin foto».
     async foto360(id, eventoId) {

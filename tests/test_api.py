@@ -127,6 +127,21 @@ def test_xt_de_los_jugadores(cliente, consultas):
     assert len(cuerpo["datos"]) == 10
 
 
+def test_tactica_por_tramos(cliente, consultas):
+    cuerpo = cliente.get(f"{URL}/tactica").json()
+
+    assert cuerpo == consultas.tactica(FINAL)
+    assert cuerpo["fuente"]["tabla"] == "gold.evento, gold.foto_360, gold.jugador, gold.alineacion"
+    datos = cuerpo["datos"]
+    assert datos["tramos"] == ["0-15", "15-30", "30-45+", "45-60", "60-75", "75-90+"]
+    assert len(datos["selecciones"]) == 2
+    primero = datos["selecciones"][0]["tramos"][0]
+    assert set(primero) == {"tramo", "sin_balon", "con_balon", "red", "bloque"}
+    assert primero["sin_balon"]["presiones"] == len(primero["sin_balon"]["puntos"])
+    assert primero["red"]["nodos"] and all(n["jugador"] for n in primero["red"]["nodos"])
+    assert cliente.get("/api/partidos/1/tactica").status_code == 404
+
+
 def test_xt_por_zonas(cliente, consultas):
     cuerpo = cliente.get(f"{URL}/xt-zonas").json()
 
@@ -590,6 +605,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/red-pases/{seleccion}",
         "/api/partidos/{partido_id}/tiros",
         "/api/partidos/{partido_id}/xt-jugadores",
+        "/api/partidos/{partido_id}/tactica",
         "/api/partidos/{partido_id}/xt-zonas",
         "/api/partidos/{partido_id}/rivales-superados",
         "/api/partidos/{partido_id}/presion-al-recibir",
