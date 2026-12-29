@@ -11,6 +11,10 @@ METROS_X, METROS_Y = 105.0 / 120.0, 68.0 / 80.0
 DEFENSAS_LINEA = 4  # la línea defensiva: la x media de los cuatro de campo más retrasados
 RADIO_POSESION = 2.0  # m: quien está a menos del balón lo lleva
 RADIO_PRESION = 5.0  # m: rivales a menos de quien lleva el balón lo presionan
+HUECO_LINEA = 8.0  # unidades de StatsBomb (unos 7 m): más hueco en x entre dos jugadores, otra línea
+PRESION_FUERTE = 3  # rivales presionando a la vez para que cuente como presión destacada
+JUNTAR_PRESION = 1.0  # s: fotogramas de presión más separados son presiones distintas
+RECUPERA_EN = 5.0  # s: si en ese tiempo el balón es del que presiona, la presión lo recuperó
 
 
 def _de_campo(jugadores, porteros):
@@ -53,8 +57,9 @@ def presion(local, visitante, balon):
     Lleva el balón el jugador más cerca de él si está a menos de `RADIO_POSESION`; lo
     presionan los rivales a menos de `RADIO_PRESION` de ese jugador. Todo en las
     coordenadas del local (las del visitante se invierten: 120 - x, 80 - y).
-    Devuelve `{"lado": "local" | "visitante", "dorsal", "rivales"}` o `None` si nadie
-    lleva el balón (o no se sabe dónde está).
+    Devuelve `{"lado": "local" | "visitante", "dorsal", "rivales", "presionan"}` (los
+    dorsales de los rivales que presionan, en orden) o `None` si nadie lleva el balón (o
+    no se sabe dónde está).
     """
     if balon is None or balon[0] is None:
         return None
@@ -66,7 +71,130 @@ def presion(local, visitante, balon):
     lado, dorsal, sitio = min(todos, key=lambda j: _metros(j[2], balon))
     if _metros(sitio, balon) > RADIO_POSESION:
         return None
-    rivales = sum(
-        1 for otro, _, punto in todos if otro != lado and _metros(punto, sitio) <= RADIO_PRESION
+    presionan = sorted(
+        otro_dorsal
+        for otro, otro_dorsal, punto in todos
+        if otro != lado and _metros(punto, sitio) <= RADIO_PRESION
     )
-    return {"lado": lado, "dorsal": dorsal, "rivales": rivales}
+    return {"lado": lado, "dorsal": dorsal, "rivales": len(presionan), "presionan": presionan}
+
+
+def lineas(jugadores, porteros=frozenset()):
+    """Las tres líneas de una selección (defensa, medio, ataque): sus jugadores de campo,
+    ordenados por `x`, se parten por los dos huecos más grandes; cada línea, de banda a
+    banda (por `y`). Lista de tres listas de dorsales, o `None` con menos de 3 de campo.
+    """
+    campo = sorted(_de_campo(jugadores, porteros), key=lambda j: j[1])
+    if len(campo) < 3:
+        return None
+    huecos = sorted(range(1, len(campo)), key=lambda i: campo[i][1] - campo[i - 1][1])[-2:]
+    a, b = sorted(huecos)
+    partes = [campo[:a], campo[a:b], campo[b:]]
+    return [[j[0] for j in sorted(parte, key=lambda j: j[2])] for parte in partes]
+
+
+def dibujo(posiciones, porteros=frozenset()):
+    """El dibujo («4-4-2») de unas posiciones medias `[dorsal, x, y]`: los de campo, de
+    atrás adelante, en una línea nueva cada vez que hay más de `HUECO_LINEA` en `x`.
+    `None` sin jugadores de campo.
+    """
+    campo = sorted(_de_campo(posiciones, porteros), key=lambda j: j[1])
+    if not campo:
+        return None
+    cuentas, anterior = [0], campo[0][1]
+    for jugador in campo:
+        if jugador[1] - anterior > HUECO_LINEA:
+            cuentas.append(0)
+        cuentas[-1] += 1
+        anterior = jugador[1]
+    return "-".join(str(c) for c in cuentas)
+
+
+def colocacion(fotogramas, porteros):
+    """Dónde se coloca cada jugador con balón y sin él: su posición media.
+
+    Un fotograma es «con balón» para la selección de quien lo lleva (`presion`) y «sin
+    balón» para la otra; sin nadie con el balón, no cuenta. `porteros`: dorsales por lado.
+    Devuelve, por lado (`local`, `visitante`) y fase (`con`, `sin`): `jugadores`
+    (`[dorsal, x, y, fotogramas]`, en sus coordenadas, por dorsal), `dibujo` y `fotogramas`.
+    """
+    suma = {lado: {fase: {} for fase in ("con", "sin")} for lado in ("local", "visitante")}
+    cuenta = {lado: {"con": 0, "sin": 0} for lado in ("local", "visitante")}
+    for fotograma in fotogramas:
+        quien = presion(fotograma["local"], fotograma["visitante"], fotograma["balon"])
+        if quien is None:
+            continue
+        for lado in ("local", "visitante"):
+            fase = "con" if lado == quien["lado"] else "sin"
+            cuenta[lado][fase] += 1
+            for dorsal, x, y in fotograma[lado]:
+                acumulado = suma[lado][fase].setdefault(dorsal, [0.0, 0.0, 0])
+                acumulado[0] += x
+                acumulado[1] += y
+                acumulado[2] += 1
+    salida = {}
+    for lado in ("local", "visitante"):
+        salida[lado] = {}
+        for fase in ("con", "sin"):
+            medias = [
+                [dorsal, round(sx / n, 2), round(sy / n, 2), n]
+                for dorsal, (sx, sy, n) in sorted(suma[lado][fase].items())
+            ]
+            # Los que apenas salen (entraron al final o se ven poco), fuera: menos de un 20 %.
+            minimo = 0.2 * cuenta[lado][fase]
+            medias = [m for m in medias if m[3] >= minimo]
+            salida[lado][fase] = {
+                "jugadores": medias,
+                "dibujo": dibujo([m[:3] for m in medias], porteros.get(lado, set())),
+                "fotogramas": cuenta[lado][fase],
+            }
+    return salida
+
+
+def presiones_destacadas(fotogramas):
+    """Los momentos en que `PRESION_FUERTE` o más rivales presionan a quien lleva el
+    balón, juntando los fotogramas a menos de `JUNTAR_PRESION` s. De cada uno:
+    `presiona` (el lado que presiona), `periodo`, `desde`, `hasta` (s de juego),
+    `jugadores` (el máximo a la vez, con sus dorsales en `dorsales`) y `recupera` (si en
+    `RECUPERA_EN` s desde que empieza el balón pasa a ser del que presiona).
+    `fotogramas`, en orden de periodo y tiempo.
+    """
+    lista = list(fotogramas)
+    quien = [presion(f["local"], f["visitante"], f["balon"]) for f in lista]
+    momentos = []
+    for i, (fotograma, p) in enumerate(zip(lista, quien)):
+        if p is None or p["rivales"] < PRESION_FUERTE:
+            continue
+        presiona = "visitante" if p["lado"] == "local" else "local"
+        ultimo = momentos[-1] if momentos else None
+        if (
+            ultimo
+            and ultimo["presiona"] == presiona
+            and ultimo["periodo"] == fotograma["periodo"]
+            and fotograma["t"] - ultimo["hasta"] <= JUNTAR_PRESION
+        ):
+            ultimo["hasta"] = fotograma["t"]
+            if p["rivales"] > ultimo["jugadores"]:
+                ultimo["jugadores"], ultimo["dorsales"] = p["rivales"], p["presionan"]
+            continue
+        momentos.append(
+            {
+                "presiona": presiona,
+                "periodo": fotograma["periodo"],
+                "desde": fotograma["t"],
+                "hasta": fotograma["t"],
+                "jugadores": p["rivales"],
+                "dorsales": p["presionan"],
+                "_i": i,
+            }
+        )
+    for momento in momentos:
+        momento["recupera"] = False
+        for fotograma, p in zip(lista[momento["_i"] :], quien[momento["_i"] :]):
+            if fotograma["periodo"] != momento["periodo"] or fotograma["t"] - momento["desde"] > RECUPERA_EN:
+                break
+            if p is not None and p["lado"] == momento["presiona"]:
+                momento["recupera"] = True
+                break
+        del momento["_i"]
+    return momentos

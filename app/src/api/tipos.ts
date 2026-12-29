@@ -235,59 +235,6 @@ export interface XtZonas {
   selecciones: XtDeSeleccion[]
 }
 
-/** Sin balón, en un tramo: cómo presionó una selección. `null` = no se puede medir. */
-export interface SinBalon {
-  presiones: number
-  ppda: number | null
-  /** Metros desde su portería de la media de sus presiones y acciones defensivas. */
-  altura: number | null
-  perdidas: number
-  /** % de pérdidas tras las que presionó en 5 s. */
-  contrapresion: number | null
-  /** `[x, y]` de cada presión, en las coordenadas de la selección. */
-  puntos: [number, number][]
-}
-
-/** Con balón, en un tramo: por qué carril progresó (pases completados y conducciones). */
-export interface ConBalon {
-  izquierda: number
-  centro: number
-  derecha: number
-  progresiones: number
-  field_tilt: number | null
-}
-
-/** El bloque de una selección en un tramo (fotos 360), en sus coordenadas; metros en `altura`, `profundidad` y `ancho`. */
-export interface Bloque {
-  x_min: number
-  x_max: number
-  y_min: number
-  y_max: number
-  altura: number
-  profundidad: number
-  ancho: number
-  fotos: number
-}
-
-export interface TramoTactico {
-  tramo: string
-  sin_balon: SinBalon
-  con_balon: ConBalon
-  red: {
-    nodos: { jugador_id: number; jugador: string; apodo: string | null; dorsal: number | null; x: number; y: number; pases: number }[]
-    aristas: { de_id: number; a_id: number; pases: number }[]
-  }
-  /** `null` si el partido no tiene datos 360; `con`/`sin` a `null` si en ese tramo no hay fotos que valgan. */
-  bloque: { con: Bloque | null; sin: Bloque | null } | null
-}
-
-/** `GET /api/partidos/{id}/tactica`: por tramos de 15 minutos. */
-export interface Tactica {
-  tramos: string[]
-  con_360: boolean
-  selecciones: { seleccion: string; seleccion_id: number; tramos: TramoTactico[] }[]
-}
-
 /** `[dorsal, x, y]`, en las coordenadas de su selección (ataca hacia x = 120). */
 export type PosicionSeguida = [number, number, number]
 
@@ -311,7 +258,10 @@ export interface FotogramaSeguimiento {
   local: PosicionSeguida[]
   visitante: PosicionSeguida[]
   forma: { local: FormaSeguida | null; visitante: FormaSeguida | null }
-  presion: { lado: 'local' | 'visitante'; dorsal: number; rivales: number } | null
+  /** Defensa, medio y ataque de cada selección: dorsales de banda a banda. */
+  lineas: { local: number[][] | null; visitante: number[][] | null }
+  /** Quién lleva el balón y qué rivales (dorsales) lo presionan a menos de 5 m. */
+  presion: { lado: 'local' | 'visitante'; dorsal: number; rivales: number; presionan: number[] } | null
 }
 
 export interface JugadorSeguido {
@@ -326,6 +276,32 @@ export interface Seguimiento {
   /** Por periodo, `[inicio, fin]` en segundos de juego. */
   periodos: Record<string, [number, number]>
   fotogramas: FotogramaSeguimiento[]
+}
+
+/** Dónde se colocó una selección en una fase: `[dorsal, x, y, fotogramas]` y su dibujo («4-4-2»). */
+export interface ColocacionFase {
+  jugadores: [number, number, number, number][]
+  dibujo: string | null
+  fotogramas: number
+}
+
+/** `GET /api/partidos/{id}/colocacion` (ADR 0020). */
+export interface Colocacion {
+  jugadores: Seguimiento['jugadores']
+  local: { con: ColocacionFase; sin: ColocacionFase }
+  visitante: { con: ColocacionFase; sin: ColocacionFase }
+}
+
+/** Una presión destacada (`GET /api/partidos/{id}/presiones`): 3 o más sobre quien lleva el balón. */
+export interface PresionDestacada {
+  presiona: 'local' | 'visitante'
+  periodo: number
+  desde: number
+  hasta: number
+  jugadores: number
+  dorsales: number[]
+  nombres: (string | null)[]
+  recupera: boolean
 }
 
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
@@ -642,8 +618,9 @@ export interface ClienteApi {
   tiros(id: number): Promise<Consulta<TiroDePartido[]>>
   xtJugadores(id: number): Promise<Consulta<XtDeJugador[]>>
   xtZonas(id: number): Promise<Consulta<XtZonas>>
-  tactica(id: number): Promise<Consulta<Tactica>>
   seguimiento(id: number, periodo: number, desde: number, hasta: number): Promise<Consulta<Seguimiento> | null>
+  colocacion(id: number, periodo: number, desde: number, hasta: number): Promise<Consulta<Colocacion> | null>
+  presiones(id: number): Promise<Consulta<PresionDestacada[]> | null>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** La foto 360 de un evento; `null` si ese evento no tiene (no es un error). */
   foto360(id: number, eventoId: string): Promise<Consulta<Foto360> | null>

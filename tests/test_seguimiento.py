@@ -188,7 +188,7 @@ def test_presion_al_que_lleva_el_balon():
     local = [[10, 60, 40], [8, 80, 40]]
     # El visitante, en sus coordenadas: (57, 38) es (63, 42) en las del local.
     visitante = [[4, 57, 38], [5, 20, 20]]
-    assert s.presion(local, visitante, (60.5, 40)) == {"lado": "local", "dorsal": 10, "rivales": 1}
+    assert s.presion(local, visitante, (60.5, 40)) == {"lado": "local", "dorsal": 10, "rivales": 1, "presionan": [4]}
     assert s.presion(local, visitante, (40, 40)) is None  # nadie a menos de 2 m
     assert s.presion(local, visitante, (None, None)) is None
     assert s.presion([], [], (60, 40)) is None
@@ -278,9 +278,22 @@ def test_la_consulta_de_seguimiento(tmp_path):
     assert datos["periodos"]["1"][0] == 0.0 and datos["periodos"]["2"][1] > 2700
     assert len(datos["jugadores"]["local"]) > 11 and datos["jugadores"]["local"]["9"]["nombre"] == "Boulaye Dia"
     primero = datos["fotogramas"][0]
-    assert set(primero) == {"t", "periodo", "balon", "local", "visitante", "forma", "presion"}
+    assert set(primero) == {"t", "periodo", "balon", "local", "visitante", "forma", "lineas", "presion"}
     assert primero["forma"]["local"]["largo"] > 0
     assert [f["t"] for f in datos["fotogramas"]] == sorted(f["t"] for f in datos["fotogramas"])
+    assert set(primero) >= {"lineas"} and len(primero["lineas"]["local"]) == 3
+    colocacion = consultas.colocacion(7, 1, 0, 900)["datos"]
+    assert set(colocacion) == {"jugadores", "local", "visitante"}
+    assert colocacion["local"]["con"]["fotogramas"] + colocacion["local"]["sin"]["fotogramas"] > 0
+    assert consultas.colocacion(8, 1, 0, 900)["aviso"] == SIN_SEGUIMIENTO
+    presiones = consultas.presiones(7)
+    assert presiones["fuente"]["tabla"] == "gold.seguimiento, gold.seguimiento_jugador"
+    assert consultas.presiones(7) == presiones  # de la caché
+    for momento in presiones["datos"]:
+        assert len(momento["nombres"]) == len(momento["dorsales"])
+    assert consultas.presiones(8)["aviso"] == SIN_SEGUIMIENTO
+    with pytest.raises(ValueError):
+        consultas.colocacion(7, 1, 0, 1201)
     sin = consultas.seguimiento(8, 1, 0, 60)
     segunda = consultas.seguimiento(7, 2, 5800, 6100)["datos"]["fotogramas"]
     assert segunda and all(f["periodo"] == 2 for f in segunda)
@@ -289,3 +302,63 @@ def test_la_consulta_de_seguimiento(tmp_path):
         consultas.seguimiento(7, 1, 100, 50)
     with pytest.raises(ValueError):
         consultas.seguimiento(7, 1, 0, 301)
+
+
+def test_tres_lineas_por_los_huecos_mas_grandes():
+    jugadores = [
+        [1, 5, 40],  # portero
+        [2, 20, 70], [3, 21, 10], [4, 19, 50], [5, 20, 30],  # defensa
+        [6, 40, 60], [8, 42, 20], [10, 41, 40],  # medio
+        [9, 70, 45], [11, 68, 15], [7, 69, 75],  # ataque
+    ]
+    assert s.lineas(jugadores, porteros={1}) == [[3, 5, 4, 2], [8, 10, 6], [11, 9, 7]]
+    assert s.lineas([[1, 5, 40], [2, 20, 40], [3, 30, 40]], porteros={1}) is None
+
+
+def test_dibujo_por_huecos():
+    medias = [[1, 5, 40], [2, 20, 70], [3, 21, 10], [4, 19, 50], [5, 20, 30], [6, 38, 60], [8, 40, 20],
+              [10, 39, 40], [7, 41, 70], [9, 65, 45], [11, 64, 25]]
+    assert s.dibujo(medias, porteros={1}) == "4-4-2"
+    assert s.dibujo([[1, 5, 40]], porteros={1}) is None
+
+
+def fotograma(t, local, visitante, balon, periodo=1):
+    return {"t": t, "periodo": periodo, "local": local, "visitante": visitante, "balon": balon}
+
+
+LOCAL = [[1, 5, 40], [4, 30, 40], [10, 60, 40]]
+# El visitante, en sus coordenadas: (58, 40) es (62, 40) en las del local, junto al 10.
+VISITANTE_PRESIONA = [[1, 5, 40], [5, 58, 40], [6, 57, 42], [8, 57, 38]]
+
+
+def test_colocacion_con_y_sin_balon():
+    fotogramas = [
+        fotograma(0, LOCAL, VISITANTE_PRESIONA, (60.5, 40)),  # el local lleva el balón
+        fotograma(1, [[1, 7, 40], [4, 32, 40], [10, 62, 40]], VISITANTE_PRESIONA, (62.5, 40)),
+        fotograma(2, LOCAL, VISITANTE_PRESIONA, (100, 70)),  # nadie: no cuenta
+        fotograma(3, LOCAL, [[1, 5, 40], [9, 20, 20]], (100, 60.5)),  # el visitante (20, 20) lo lleva
+    ]
+    salida = s.colocacion(fotogramas, {"local": {1}, "visitante": {1}})
+    con = salida["local"]["con"]
+    assert con["fotogramas"] == 2 and con["jugadores"][0] == [1, 6.0, 40.0, 2]
+    assert con["dibujo"] == "1-1"
+    assert salida["local"]["sin"]["fotogramas"] == 1
+    assert salida["visitante"]["con"]["jugadores"] == [[1, 5.0, 40.0, 1], [9, 20.0, 20.0, 1]]
+
+
+def test_presiones_destacadas_juntan_y_saben_si_recuperan():
+    fotogramas = [
+        fotograma(9.8, LOCAL, VISITANTE_PRESIONA[:3], (60.5, 40)),  # 2: aún no cuenta
+        fotograma(10.0, LOCAL, VISITANTE_PRESIONA, (60.5, 40)),
+        fotograma(10.2, LOCAL, VISITANTE_PRESIONA + [[7, 59, 41]], (60.5, 40)),  # 4 a la vez
+        fotograma(10.8, LOCAL, VISITANTE_PRESIONA, (60.5, 40)),
+        fotograma(12.0, LOCAL, VISITANTE_PRESIONA, (62.1, 40)),  # el 5 visitante se lo queda
+        fotograma(30.0, LOCAL, VISITANTE_PRESIONA, (60.5, 40)),  # otra presión, no recupera
+        fotograma(36.0, LOCAL, VISITANTE_PRESIONA, (62.1, 40)),  # demasiado tarde
+        fotograma(36.0, LOCAL, VISITANTE_PRESIONA, (60.5, 40), periodo=2),
+    ]
+    momentos = s.presiones_destacadas(fotogramas)
+    assert [(m["desde"], m["hasta"], m["periodo"]) for m in momentos] == [(10.0, 10.8, 1), (30.0, 30.0, 1), (36.0, 36.0, 2)]
+    primero = momentos[0]
+    assert (primero["presiona"], primero["jugadores"], primero["dorsales"], primero["recupera"]) == ("visitante", 4, [5, 6, 7, 8], True)
+    assert momentos[1]["recupera"] is False

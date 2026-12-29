@@ -162,6 +162,41 @@ async function vista360(pagina, capturar) {
 }
 
 // Recorre el replay de la final: un momento con pases, el instante del primer gol y,
+// Seguimiento (ADR 0020): con `?seguimiento`, la final de ejemplo trae a los 22. Salen sin
+// interruptor, con su nombre; encima, la presión y las líneas; debajo, las presiones del
+// partido; y la capa «Colocación» sustituye a la red de pases.
+async function seguimiento(pagina, base, capturar) {
+  await pagina.goto(`${base}/partido/3943043?seguimiento`, { waitUntil: 'domcontentloaded' })
+  const boton = (name) => pagina.getByRole('button', { name, exact: true })
+  await boton('Reproducir').click()
+  const visibles = () =>
+    pagina.waitForFunction(
+      () => [...document.querySelectorAll('[data-capa="seguimiento"] g[data-lado]')].filter((g) => g.style.display !== 'none').length >= 22,
+      undefined,
+      { timeout: 10_000 },
+    )
+  await visibles()
+  await boton('Pausar').click()
+  if ((await pagina.getByRole('group', { name: 'Vista 360' }).count()) !== 0) throw new Error('Seguimiento: no debería ofrecer la Vista 360')
+  if ((await boton('Red de pases').count()) !== 0) throw new Error('Seguimiento: la red de pases debería ser «Colocación»')
+  const nombres = await pagina.locator('[data-capa="seguimiento"] g[data-lado] > title').allTextContents()
+  if (!nombres.includes('Lamine Yamal')) throw new Error('Seguimiento: los puntos no llevan el nombre del jugador')
+  await pagina.waitForFunction(() => [...document.querySelectorAll('[data-presiona]')].some((l) => l.style.display !== 'none'), undefined, { timeout: 5000 })
+  await boton('Líneas').click()
+  await pagina.waitForFunction(() => [...document.querySelectorAll('[data-linea]')].filter((l) => l.style.display !== 'none').length >= 6, undefined, { timeout: 5000 })
+  const presiones = pagina.getByRole('region', { name: 'Presiones del partido' }).getByRole('button')
+  await presiones.first().waitFor({ timeout: 5000 })
+  await capturar('seguimiento', true)
+  await presiones.first().click()
+  await boton('Colocación').click()
+  await boton('Con balón').click() // en el ejemplo, España siempre tiene el balón
+  const colocados = pagina.locator('[data-capa="colocacion"] g[data-dorsal]')
+  await colocados.first().waitFor({ timeout: 5000 })
+  if ((await colocados.count()) !== 11) throw new Error(`Colocación: ${await colocados.count()} jugadores en vez de 11`)
+  await pagina.getByText(/^\d(-\d)+$/).first().waitFor({ timeout: 5000 })
+  await capturar('colocacion')
+}
+
 // al terminar, las capas Tiros y Red de pases.
 async function replay(pagina, capturar) {
   const boton = (name) => pagina.getByRole('button', { name, exact: true })
@@ -176,21 +211,7 @@ async function replay(pagina, capturar) {
 
   await atajos(pagina, fallos)
 
-  // Los 22 (ADR 0020): la final de ejemplo trae seguimiento; se ven por defecto, con su
-  // dorsal y su nombre. Después se apagan para mirar el balón de los eventos.
   await minuto('ArrowRight', 14)
-  const los22 = pagina.getByRole('group', { name: 'Los 22' }).getByRole('button', { name: 'Los 22' })
-  if ((await los22.getAttribute('aria-pressed')) !== 'true') throw new Error('Los 22: no salen por defecto')
-  await pagina.waitForFunction(
-    () => [...document.querySelectorAll('[data-capa="seguimiento"] g[data-lado]')].filter((g) => g.style.display !== 'none').length >= 22,
-    undefined,
-    { timeout: 10_000 },
-  )
-  const nombres = await pagina.locator('[data-capa="seguimiento"] g[data-lado] > title').allTextContents()
-  if (!nombres.includes('Lamine Yamal')) throw new Error('Los 22: los puntos no llevan el nombre del jugador')
-  await capturar('los22')
-  await los22.click()
-  if ((await pagina.locator('[data-capa="seguimiento"]').count()) !== 0) throw new Error('Los 22: no se apagan')
   await capturar('pases')
 
   // El balón (T803): a mitad del replay y con el replay en marcha (a ×10: la estela mide 5 s de juego).
@@ -281,13 +302,12 @@ async function replay(pagina, capturar) {
   if (final !== 'España 2, Inglaterra 1') throw new Error(`El replay acaba en «${final}»`)
   await boton('Tiros').click()
   await capturar('tiros')
-  // Con el replay en marcha, la red es la del tramo en curso (sale su etiqueta).
   await boton('Red de pases').click()
-  await pagina.locator('[data-tramo-red]').waitFor({ timeout: 5000 })
+  await pagina.locator('svg text', { hasText: /^16$/ }).waitFor()
   await capturar('red')
   // Cada jugador de la red lleva a su página del partido.
   const enlaces = pagina.getByRole('list', { name: /^Jugadores de / }).getByRole('link')
-  if ((await enlaces.count()) < 8) throw new Error('La red de pases no enlaza a sus jugadores')
+  if ((await enlaces.count()) < 11) throw new Error('La red de pases no enlaza a sus jugadores')
   if (!(await enlaces.first().getAttribute('href'))?.match(/^\/partido\/3943043\/jugador\/\d+$/)) {
     throw new Error('El enlace del jugador no apunta a su página')
   }
@@ -297,24 +317,12 @@ async function replay(pagina, capturar) {
   const zonas = pagina.locator('g[data-capa="amenaza"] rect')
   await zonas.first().waitFor({ timeout: 5000 })
   if ((await zonas.count()) !== 96) throw new Error('La capa Amenaza no pinta las 96 zonas')
-  await pagina.getByText('Más intenso = más xT generado desde esa zona').waitFor()
   if (!(await zonas.first().locator('title').textContent())?.match(/: \d+,\d{2}$/)) {
     throw new Error('Las zonas de Amenaza no enseñan su xT con dos decimales')
   }
   await capturar('amenaza')
   await boton('Inglaterra').click()
   await capturar('amenaza-visitante')
-
-  // La capa Táctica: sin balón, las presiones del tramo; con balón, los tres carriles.
-  await boton('Táctica').click()
-  const tactica = pagina.locator('g[data-capa="tactica"]')
-  await tactica.waitFor({ timeout: 5000 })
-  if ((await tactica.locator('circle').count()) < 5) throw new Error('La capa Táctica no pinta las presiones')
-  await pagina.getByText('Contrapresión').waitFor()
-  await capturar('tactica-sin')
-  await boton('Con balón').click()
-  if ((await pagina.locator('g[data-carril]').count()) !== 3) throw new Error('La capa Táctica no pinta los tres carriles')
-  await capturar('tactica-con')
 
   await vestuario(pagina, capturar)
 }
@@ -1650,6 +1658,11 @@ try {
         await replay(pagina, async (momento, entera = false, directa = false) => {
           if (!entera) await pagina.evaluate(() => window.scrollTo(0, 0))
           if (!directa) await pagina.waitForTimeout(400) // que terminen de trazarse las flechas
+          await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: entera })
+          await medir(`${nombre}-${momento}`)
+        })
+        await seguimiento(pagina, base, async (momento, entera = false) => {
+          await pagina.waitForTimeout(400)
           await pagina.screenshot({ path: `${destino}${nombre}-${momento}-${pantalla}.png`, fullPage: entera })
           await medir(`${nombre}-${momento}`)
         })

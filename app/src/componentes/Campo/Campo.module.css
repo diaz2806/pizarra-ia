@@ -473,10 +473,8 @@
 }
 
 @media (max-width: 768px) {
-  /* Cinco capas o seis tramos no caben en 390 px: pasan a una segunda línea. */
   .opciones {
     width: 100%;
-    flex-wrap: wrap;
   }
 
   /* «Red de pases» en una línea: con flex: 1 y el mismo ancho se partía en dos. */
@@ -495,10 +493,6 @@
 
   .destacada {
     stroke-width: 1.3;
-  }
-
-  .porcentajeCarril {
-    font-size: 5.5px;
   }
 
   .seguido {
@@ -549,56 +543,6 @@
   }
 }
 
-/* Capa «Táctica». */
-.bloque {
-  fill-opacity: 0.16;
-  stroke-opacity: 0.7;
-  stroke-width: 0.5;
-  stroke-dasharray: 1.6 1;
-  rx: 1.5;
-}
-
-.presion {
-  fill-opacity: 0.55;
-  stroke: var(--estadio);
-  stroke-width: 0.25;
-}
-
-.carril {
-  stroke-linecap: round;
-  stroke-opacity: 0.85;
-}
-
-.porcentajeCarril {
-  fill: var(--cal);
-  font-size: 3.6px;
-  font-weight: 700;
-  paint-order: stroke;
-  stroke: var(--estadio);
-  stroke-width: 0.8px;
-}
-
-.cifrasTactica {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-xs) var(--espacio-md);
-  color: var(--cal-tenue);
-}
-
-.cifrasTactica b {
-  color: var(--cal);
-  font-variant-numeric: tabular-nums;
-}
-
-.cifrasTactica div {
-  display: flex;
-  gap: var(--espacio-xs);
-}
-
-.cifrasTactica dd {
-  margin: 0;
-}
-
 /* Seguimiento de los 22 (ADR 0020). */
 .seguido {
   stroke: var(--estadio);
@@ -619,13 +563,105 @@
   stroke-width: 0.3;
 }
 
-.bloqueVivo {
-  fill: none;
-  stroke-width: 0.35;
-  stroke-opacity: 0.55;
-  stroke-dasharray: 1.2 0.8;
-}
-
 .tocable {
   cursor: pointer;
+}
+
+.lineaEquipo {
+  fill: none;
+  stroke-width: 0.5;
+  stroke-opacity: 0.75;
+  stroke-linejoin: round;
+}
+
+.hiloPresion {
+  stroke: var(--amarilla);
+  stroke-width: 0.45;
+  stroke-dasharray: 0.9 0.6;
+}
+
+.anilloPresion {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.45;
+}
+
+.nombreColocado {
+  fill: var(--cal);
+  font-size: 2.3px;
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--estadio);
+  stroke-width: 0.6px;
+  pointer-events: none;
+}
+
+.dibujo {
+  font-family: var(--cond);
+  font-size: var(--texto-lg);
+  color: var(--cal);
+  font-variant-numeric: tabular-nums;
+}
+
+.presiones {
+  margin-top: var(--espacio-md);
+}
+
+.presiones h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  margin: 0 0 var(--espacio-sm);
+  font-size: var(--texto-md);
+}
+
+.presiones ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.presiones button {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--espacio-md);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--grada);
+  color: var(--cal);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.presiones button:hover {
+  background: var(--grada-alta);
+}
+
+.presiones b {
+  min-width: 3.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.recupera,
+.noRecupera {
+  margin-left: auto;
+  font-size: var(--texto-sm);
+}
+
+.recupera {
+  color: var(--amarilla);
+}
+
+.noRecupera {
+  color: var(--cal-tenue);
 }
