@@ -152,7 +152,7 @@ function foto360DeEjemplo(
   const azar = semilla(posicion)
   const bx = e.x
   const jugadores: Foto360['jugadores'] = [
-    { companero: true, actor: true, portero: false, x: e.x, y: e.y },
+    { companero: true, actor: true, portero: false, x: e.x, y: e.y, nombre: e.jugador },
   ]
   // Diez compañeros y diez rivales en bloque alrededor del balón (la selección ataca hacia x = 120).
   const lineas = [-26, -12, 0, 14]
@@ -176,8 +176,8 @@ function foto360DeEjemplo(
       y: 6 + ((k * 7 + 11) % 68) + (azar() - 0.5) * 5,
     })
   }
-  jugadores.push({ companero: true, actor: false, portero: true, x: 5, y: 40 })
-  jugadores.push({ companero: false, actor: false, portero: true, x: 115, y: 40 })
+  jugadores.push({ companero: true, actor: false, portero: true, x: 5, y: 40, nombre: e.seleccion === 'England' ? 'Pickford' : 'Unai Simón' })
+  jugadores.push({ companero: false, actor: false, portero: true, x: 115, y: 40, nombre: e.seleccion === 'England' ? 'Unai Simón' : 'Pickford' })
   const izquierda = (y: number) => bx - 40 + (y / 80) * 18
   const derecha = (y: number) => bx + 40 - (y / 80) * 18
   const visibles = jugadores.filter((j) => j.x >= izquierda(j.y) && j.x <= derecha(j.y))

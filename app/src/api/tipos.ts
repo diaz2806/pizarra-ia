@@ -16,7 +16,7 @@ export interface Consulta<T> {
   aviso?: string
 }
 
-/** Un jugador de una foto 360 (ADR 0018): sin nombre; solo se sabe de qué lado está. */
+/** Un jugador de una foto 360 (ADR 0018): de qué lado está; nombre solo el actor y el portero. */
 export interface JugadorVisible {
   /** Compañero de quien hace el evento (o él mismo). */
   companero: boolean

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import type { Foto360, JugadorVisible } from '../../api'
-import { nombreSeleccion } from '../../estilos/selecciones'
+import type { Foto360 } from '../../api'
 import estilos from './Campo.module.css'
 import type { Lados } from './lados'
 
@@ -10,9 +9,8 @@ import type { Lados } from './lados'
  * portero, un borde claro; quien hace el evento, un aro amarillo. Lo que la cámara no abarca
  * queda apagado: fuera del área visible no hay datos, no «no hay jugadores».
  *
- * Al pasar el ratón por un punto (o tocarlo) dice lo que se sabe de él: su selección y, si
- * se conoce, su nombre. StatsBomb no dice quién es cada punto: solo se nombra a quien hace
- * la jugada y al portero.
+ * StatsBomb solo identifica a quien hace la jugada; el portero sale de la alineación. Esos
+ * puntos dicen su nombre al pasar el ratón (o al tocarlos); el resto, nada.
  */
 export default function Vista360({
   foto,
@@ -70,25 +68,27 @@ function Foto({
       {foto.jugadores.map((jugador, i) => {
         const [x, y] = proyectar(jugador.x, jugador.y)
         const seleccion = jugador.companero ? foto.seleccion : rival
-        const quien = quienEs(jugador, seleccion)
+        // StatsBomb solo identifica a quien hace la jugada; el portero sale de la alineación.
+        // El resto de puntos no se sabe quién es: ni título ni toque.
+        const quien = jugador.nombre ?? null
         return (
           <g
             key={i}
             transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}
             data-lado={jugador.companero ? 'companero' : 'rival'}
-            pointerEvents={atenuada ? 'none' : 'auto'}
-            style={{ cursor: 'pointer' }}
-            onClick={() => setElegido(elegido === i ? null : i)}
+            pointerEvents={atenuada || !quien ? 'none' : 'auto'}
+            style={quien ? { cursor: 'pointer' } : undefined}
+            onClick={quien ? () => setElegido(elegido === i ? null : i) : undefined}
           >
-            <title>{quien}</title>
+            {quien && <title>{quien}</title>}
             {/* Zona de toque mayor que el punto, invisible. */}
-            <circle r={3.2} fill="transparent" />
+            {quien && <circle r={3.2} fill="transparent" />}
             {jugador.actor && <circle className={estilos.actor360} />}
             <circle
               className={`${estilos.jugador360} ${jugador.portero ? estilos.portero360 : ''}`}
               fill={lados.colorDe(seleccion)}
             />
-            {elegido === i && !jugador.actor && (
+            {quien && elegido === i && !jugador.actor && (
               <text className={estilos.etiquetaBalon} x={2.4} y={-2.4}>
                 {quien}
               </text>
@@ -98,12 +98,4 @@ function Foto({
       })}
     </g>
   )
-}
-
-/** Lo que se sabe de un punto: su selección, si es portero y, si se conoce, su nombre. */
-function quienEs(jugador: JugadorVisible, seleccion: string): string {
-  const partes = [nombreSeleccion(jugador.seleccion ?? seleccion)]
-  if (jugador.nombre) partes.push(jugador.nombre)
-  else if (jugador.portero) partes.push('portero')
-  return partes.join(' · ')
 }
