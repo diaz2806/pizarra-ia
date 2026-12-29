@@ -203,11 +203,11 @@ def _carpeta(tmp_path):
 
     (tmp_path / "tracking").mkdir()
     (tmp_path / "metadata").mkdir()
-    (tmp_path / "rosters").mkdir()
+    (tmp_path / "roster").mkdir()  # como en la carpeta de Gradient Sports
     datos = (CARPETA / "3812.jsonl").read_bytes()
     (tmp_path / "tracking" / "3812.jsonl.bz2").write_bytes(bz2.compress(datos))
     shutil.copy(CARPETA / "metadata_3812.json", tmp_path / "metadata" / "3812.json")
-    shutil.copy(CARPETA / "rosters_3812.json", tmp_path / "rosters" / "3812.json")
+    shutil.copy(CARPETA / "rosters_3812.json", tmp_path / "roster" / "3812.json")
     # Otro partido sin rosters (no sale) y otro que no está en Gold.
     (tmp_path / "tracking" / "1.jsonl").write_bytes(datos)
     (tmp_path / "tracking" / "2.jsonl").write_bytes(datos)
