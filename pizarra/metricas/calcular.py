@@ -299,14 +299,19 @@ def cargar_estilos(engine, k=ESTILOS_K, semilla=ESTILOS_SEMILLA):
 
     Es de todo el torneo, no de un partido: se llama una vez, cuando todos los
     partidos y sus métricas ya están en Gold. Los estilos se calculan por torneo
-    (cada uno con sus propias selecciones y centroides, ADR 0016) y se guardan juntos.
+    (cada uno con sus propias selecciones y centroides, ADR 0016) y se guardan juntos; la
+    selección que juega varios se queda con el del primero de `TORNEOS`.
     Borrar e insertar va en una sola transacción, así que repetirlo con los mismos
     datos deja la misma tabla. Devuelve el número de selecciones guardadas.
     """
     por_torneo = [calcular_estilos(engine, k, semilla, t.origen) for t in TORNEOS]
     por_torneo = [estilos for estilos in por_torneo if len(estilos)]
     if por_torneo:
-        estilos = pd.concat(por_torneo, ignore_index=True)
+        # Una selección de varios torneos (Francia: Euro y Mundial) se queda con el estilo
+        # del primero en `TORNEOS`: `estilo_seleccion` tiene una fila por selección.
+        estilos = pd.concat(por_torneo, ignore_index=True).drop_duplicates(
+            "seleccion_id", keep="first"
+        )
     else:
         estilos = calcular_estilos(engine, k, semilla)  # vacío, con las columnas
     tabla = tablas.estilo_seleccion
