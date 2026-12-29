@@ -42,7 +42,7 @@ export default function ZonaFichero({ etiqueta, ayuda, archivo, aviso, deshabili
         {etiqueta}
       </h3>
       <p className={estilos.zonaAyuda}>
-        Suelta aquí <code>{ayuda}</code> o
+        <span className="solo-lectores">{ayuda}: </span>Arrástralo aquí o
       </p>
       <input
         ref={entrada}

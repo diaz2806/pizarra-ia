@@ -164,10 +164,6 @@ const FORMATOS: Record<
   },
 }
 
-/** Lo que dice el aviso de Wyscout: sus tiros no traen xG; el modelo propio lo cubre si está entrenado. */
-export const AVISO_WYSCOUT =
-  'Wyscout no trae xG: los tiros del partido usan el xG propio (modelo de TacticFox) si está entrenado; si no, saldrán sin xG («sin xG en los datos de origen»), no con un 0. El resto de métricas, sí.'
-
 type Clave = 'eventos' | 'alineaciones' | 'partido' | 'jugadores'
 type Comprobador = (texto: string, bytes?: number) => string | null
 
@@ -292,14 +288,6 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
           </label>
         ))}
       </fieldset>
-      <p className={estilos.ayuda}>
-        {formatoActual.ayuda} Máximo {MAX_BYTES / (1024 * 1024)} MB cada uno.
-      </p>
-      {formato === 'wyscout' && (
-        <p className={estilos.avisoFichero} role="note">
-          {AVISO_WYSCOUT}
-        </p>
-      )}
 
       <div className={estilos.zonas}>
         {formatoActual.zonas.map(({ clave, etiqueta, ayuda, comprobar }) => (
@@ -356,9 +344,6 @@ function Formulario({ alSubido }: { alSubido: () => void }) {
           />
         </label>
       </fieldset>
-      <p className={estilos.ayuda}>
-        Local y visitante deben llamarse como en los ficheros. La fecha y la competición son opcionales.
-      </p>
 
       {fase === 'reposo' || fase === 'procesando' ? (
         <button type="submit" className="boton-principal" disabled={!listo || procesando}>

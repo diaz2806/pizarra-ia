@@ -640,10 +640,9 @@ async function miPartido(pagina, fallos, capturar) {
   }
   const subir = pagina.getByRole('button', { name: 'Subir y analizar' })
   try {
-    // T1402: el selector de formato cambia los ficheros que hacen falta y avisa de que
-    // Wyscout no trae xG (capturas `mi-partido-wyscout-*`).
+    // T1402: el selector de formato cambia los ficheros que hacen falta (capturas `mi-partido-wyscout-*`).
     await pagina.getByLabel('Wyscout').check()
-    await pagina.getByText('Wyscout no trae xG').waitFor({ timeout: 5000 })
+    await pagina.locator('[data-zona="Jugadores"]').waitFor({ timeout: 5000 })
     if ((await pagina.locator('[data-entrada]').count()) !== 3) fallos.push(`${donde}: Wyscout no pide tres ficheros`)
     await capturar('wyscout-formato')
     await pagina.locator('[data-entrada="Eventos"]').setInputFiles(

@@ -16,6 +16,13 @@ from pizarra.ingesta.bronze import ruta_bronze
 from pizarra.ingesta.gold import resultado_eventos
 from tests.test_consultas import FINAL, FIXTURES
 
+
+@pytest.fixture(autouse=True)
+def _sin_modelo_xg(monkeypatch):
+    # Hermético: no depende de si hay un modelo de xG entrenado en `modelos/`.
+    monkeypatch.setattr(subida, "hay_modelo_xg", lambda: False)
+
+
 METADATOS = {
     "local": "Spain",
     "visitante": "England",
