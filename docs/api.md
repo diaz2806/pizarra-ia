@@ -141,6 +141,26 @@ Fecha, fase, selecciones y marcador.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/colocacion`
+
+Dónde se colocó cada jugador con balón y sin él (posición media y dibujo) entre
+`desde` y `hasta` de `periodo`, con el seguimiento (ADR 0020). Como mucho 1200 s.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+| `periodo` | query | entero | no | `1` |  |
+| `desde` | query | número | no | `0` |  |
+| `hasta` | query | número | no | `900` |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `POST /api/partidos/{partido_id}/explicar`
 
 Explicación del Analista de una alerta, con fuentes y veredicto.
@@ -337,6 +357,23 @@ Un partido sin 360 responde `datos` vacío y un `aviso`.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/presiones`
+
+Las presiones destacadas del partido: 3 o más rivales sobre quien lleva el balón,
+con si lo recuperaron (ADR 0020).
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/red-pases/{seleccion}`
 
 Red de pases de una selección, por nombre (`Spain`) o id, con dorsales.
@@ -409,22 +446,6 @@ y con `aviso`.
 | `periodo` | query | entero | no | `1` |  |
 | `desde` | query | número | no | `0` |  |
 | `hasta` | query | número | no | `60` |  |
-
-**Respuesta**
-
-- `200`: Successful Response
-  - `application/json`: cualquiera
-- `422`: error de validación (`HTTPValidationError`)
-
-## `GET /api/partidos/{partido_id}/tactica`
-
-Cómo presiona, por dónde progresa y qué forma tiene cada selección, por tramos.
-
-**Parámetros**
-
-| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
-| --- | --- | --- | --- | --- | --- |
-| `partido_id` | path | entero | sí |  |  |
 
 **Respuesta**
 

@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 
-import type { FormaSeguida, PosicionSeguida } from '../../api'
+import type { PosicionSeguida } from '../../api'
 import { textoSobre } from '../../estilos/selecciones'
 import { tiempoVivo, type RelojVivo } from '../../replay/useReplay'
 import estilos from './Campo.module.css'
@@ -27,19 +27,28 @@ interface Props {
   vivo: RelojVivo
   lados: Lados
   seguimiento: DatosSeguimiento
-  /** Pinta el bloque de cada selección (de su jugador de campo más retrasado al más adelantado). */
-  bloques?: boolean
+  /** Une a quien lleva el balón con los rivales que lo presionan (a menos de 5 m). */
+  presion?: boolean
+  /** Une a los jugadores de cada línea (defensa, medio, ataque) de cada selección. */
+  lineas?: boolean
 }
+
+/** Rivales que se pueden dibujar presionando a la vez. */
+const MAX_PRESIONAN = 6
 
 /**
  * Los 22 y el balón del seguimiento (ADR 0020), moviéndose con el reloj del replay. Como el
  * balón de *Jugadas*, se pinta con `requestAnimationFrame` escribiendo en el DOM: React solo
  * monta un punto por dorsal de la plantilla y el nombre del que se toca.
  */
-function Los22({ vivo, lados, seguimiento, bloques = true }: Props) {
+function Los22({ vivo, lados, seguimiento, presion = true, lineas = false }: Props) {
   const puntos = useRef(new Map<string, SVGGElement>())
   const balon = useRef<SVGCircleElement | null>(null)
-  const bloque = useRef<Record<Lado, SVGRectElement | null>>({ local: null, visitante: null })
+  const anillo = useRef<SVGCircleElement | null>(null)
+  const hilos = useRef<(SVGLineElement | null)[]>([])
+  const trazos = useRef<Record<Lado, (SVGPolylineElement | null)[]>>({ local: [], visitante: [] })
+  const opciones = useRef({ presion, lineas })
+  opciones.current = { presion, lineas }
   const [elegido, setElegido] = useState<string | null>(null)
   const ladosActuales = useRef(lados)
   ladosActuales.current = lados
@@ -58,6 +67,7 @@ function Los22({ vivo, lados, seguimiento, bloques = true }: Props) {
       const campo = ladosActuales.current
       const nombres: Record<Lado, string> = { local: campo.local, visitante: campo.visitante }
       const vistos = new Set<string>()
+      const sitio = new Map<string, [number, number]>()
       if (par) {
         const [a, b] = par
         for (const lado of ['local', 'visitante'] as const) {
@@ -69,22 +79,48 @@ function Los22({ vivo, lados, seguimiento, bloques = true }: Props) {
             const [px, py] = campo.punto(nombres[lado], x, y)
             const clave = `${lado}-${p[0]}`
             vistos.add(clave)
+            sitio.set(clave, [px, py])
             puntos.current.get(clave)?.setAttribute('transform', `translate(${px.toFixed(2)} ${py.toFixed(2)})`)
           }
-          const rect = bloque.current[lado]
-          const forma = a.forma[lado] as FormaSeguida | null
-          if (rect) {
-            if (forma) {
-              const [x1, y1] = campo.punto(nombres[lado], forma.x_min, forma.y_min)
-              const [x2, y2] = campo.punto(nombres[lado], forma.x_max, forma.y_max)
-              rect.setAttribute('x', String(Math.min(x1, x2)))
-              rect.setAttribute('y', String(Math.min(y1, y2)))
-              rect.setAttribute('width', String(Math.abs(x2 - x1)))
-              rect.setAttribute('height', String(Math.abs(y2 - y1)))
-              rect.style.display = ''
-            } else rect.style.display = 'none'
-          }
+          // Las líneas de la selección: por los jugadores de cada una, de banda a banda.
+          const suyas = opciones.current.lineas ? (a.lineas?.[lado] ?? null) : null
+          trazos.current[lado].forEach((trazo, i) => {
+            if (!trazo) return
+            const puntosLinea = (suyas?.[i] ?? [])
+              .map((dorsal) => sitio.get(`${lado}-${dorsal}`))
+              .filter((punto): punto is [number, number] => punto !== undefined)
+            if (puntosLinea.length < 2) {
+              trazo.style.display = 'none'
+              return
+            }
+            trazo.setAttribute('points', puntosLinea.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '))
+            trazo.style.display = ''
+          })
         }
+        // La presión: quien lleva el balón, con un anillo, y una línea a cada rival que lo presiona.
+        const quien = opciones.current.presion ? a.presion : null
+        const llevador = quien ? sitio.get(`${quien.lado}-${quien.dorsal}`) : undefined
+        const rival = quien?.lado === 'local' ? 'visitante' : 'local'
+        if (anillo.current) {
+          if (llevador) {
+            anillo.current.setAttribute('cx', llevador[0].toFixed(2))
+            anillo.current.setAttribute('cy', llevador[1].toFixed(2))
+            anillo.current.style.display = ''
+          } else anillo.current.style.display = 'none'
+        }
+        hilos.current.forEach((hilo, i) => {
+          if (!hilo) return
+          const desde = quien && llevador ? sitio.get(`${rival}-${quien.presionan[i]}`) : undefined
+          if (!desde || !llevador) {
+            hilo.style.display = 'none'
+            return
+          }
+          hilo.setAttribute('x1', desde[0].toFixed(2))
+          hilo.setAttribute('y1', desde[1].toFixed(2))
+          hilo.setAttribute('x2', llevador[0].toFixed(2))
+          hilo.setAttribute('y2', llevador[1].toFixed(2))
+          hilo.style.display = ''
+        })
         const bal = balon.current
         if (bal) {
           if (a.balon && b.balon) {
@@ -102,21 +138,43 @@ function Los22({ vivo, lados, seguimiento, bloques = true }: Props) {
   }, [vivo])
 
   const plantilla = (lado: Lado) => Object.entries(seguimiento.jugadores[lado])
+  // Lo que pinta el bucle empieza escondido; React no vuelve a tocar su estilo.
+  const escondido = <T extends SVGElement>(el: T | null, antes: T | null | undefined) => {
+    if (el && !antes) el.style.display = 'none'
+    return el
+  }
   return (
     <g data-capa="seguimiento">
-      {bloques &&
-        (['local', 'visitante'] as const).map((lado) => (
-          <rect
-            key={lado}
-            ref={(r) => {
-              // Escondido hasta que el bucle lo coloque; React no vuelve a tocar su estilo.
-              if (r && !bloque.current[lado]) r.style.display = 'none'
-              bloque.current[lado] = r
+      {(['local', 'visitante'] as const).flatMap((lado) =>
+        [0, 1, 2].map((i) => (
+          <polyline
+            key={`${lado}-linea-${i}`}
+            data-linea={lado}
+            ref={(el) => {
+              trazos.current[lado][i] = escondido(el, trazos.current[lado][i])
             }}
-            className={estilos.bloqueVivo}
+            className={estilos.lineaEquipo}
             stroke={lados.colorDe(lado === 'local' ? lados.local : lados.visitante)}
           />
-        ))}
+        )),
+      )}
+      {Array.from({ length: MAX_PRESIONAN }, (_, i) => (
+        <line
+          key={`hilo-${i}`}
+          data-presiona
+          ref={(el) => {
+            hilos.current[i] = escondido(el, hilos.current[i])
+          }}
+          className={estilos.hiloPresion}
+        />
+      ))}
+      <circle
+        ref={(el) => {
+          anillo.current = escondido(el, anillo.current)
+        }}
+        className={estilos.anilloPresion}
+        r={3}
+      />
       {(['local', 'visitante'] as const).flatMap((lado) => {
         const color = lados.colorDe(lado === 'local' ? lados.local : lados.visitante)
         return plantilla(lado).map(([dorsal, jugador]) => {

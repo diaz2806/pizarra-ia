@@ -494,12 +494,6 @@ def crear_app(
         partido_o_404(partido_id)
         return gold().xt_ranking(partido_id)
 
-    @app.get("/api/partidos/{partido_id}/tactica")
-    def tactica(partido_id: PartidoId):
-        """Cómo presiona, por dónde progresa y qué forma tiene cada selección, por tramos."""
-        partido_o_404(partido_id)
-        return gold().tactica(partido_id)
-
     @app.get("/api/partidos/{partido_id}/xt-zonas")
     def xt_zonas(partido_id: PartidoId):
         """xT generado por cada selección desde cada zona (12 x 8), para la capa Amenaza."""
@@ -551,6 +545,28 @@ def crear_app(
             return gold().seguimiento(partido_id, periodo, desde, hasta)
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
+
+    @app.get("/api/partidos/{partido_id}/colocacion")
+    def colocacion(
+        partido_id: PartidoId,
+        periodo: Annotated[int, Query(ge=1, le=4)] = 1,
+        desde: Annotated[float, Query(ge=0, le=12000)] = 0,
+        hasta: Annotated[float, Query(ge=0, le=12000)] = 900,
+    ):
+        """Dónde se colocó cada jugador con balón y sin él (posición media y dibujo) entre
+        `desde` y `hasta` de `periodo`, con el seguimiento (ADR 0020). Como mucho 1200 s."""
+        partido_o_404(partido_id)
+        try:
+            return gold().colocacion(partido_id, periodo, desde, hasta)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+
+    @app.get("/api/partidos/{partido_id}/presiones")
+    def presiones(partido_id: PartidoId):
+        """Las presiones destacadas del partido: 3 o más rivales sobre quien lleva el balón,
+        con si lo recuperaron (ADR 0020)."""
+        partido_o_404(partido_id)
+        return gold().presiones(partido_id)
 
     @app.get("/api/partidos/{partido_id}/fotos-360")
     def fotos_360(

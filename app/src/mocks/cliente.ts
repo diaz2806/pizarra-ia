@@ -22,10 +22,11 @@ import type {
   TiroDePartido,
   XtDeJugador,
   XtZonas,
-  Tactica,
   Seguimiento,
   FotogramaSeguimiento,
   PosicionSeguida,
+  Colocacion,
+  ColocacionFase,
 } from '../api/tipos'
 import { NoEncontrado, SinConexion } from '../api/errores'
 import comprobarJson from './datos/comprobar.json'
@@ -132,6 +133,38 @@ const ESPERA_SUBIDA = 2400
  * posiciones reales. Con la API real o la demo salen de `gold.foto_360`.
  */
 const idDeEjemplo = (posicion: number) => `ejemplo-${posicion}`
+/** Si la dirección pide el seguimiento de ejemplo (`?seguimiento`). */
+function conSeguimiento(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).has('seguimiento')
+}
+
+/** La colocación media del seguimiento de ejemplo: el local siempre «con balón». */
+function colocacionDeEjemplo(seguimiento: Consulta<Seguimiento>): Consulta<Colocacion> {
+  const fotogramas = seguimiento.datos.fotogramas
+  const medias = (lado: 'local' | 'visitante'): ColocacionFase => {
+    const suma = new Map<number, [number, number, number]>()
+    for (const f of fotogramas)
+      for (const [d, x, y] of f[lado]) {
+        const s = suma.get(d) ?? [0, 0, 0]
+        suma.set(d, [s[0] + x, s[1] + y, s[2] + 1])
+      }
+    return {
+      jugadores: [...suma].map(([d, [x, y, n]]) => [d, Math.round((x / n) * 100) / 100, Math.round((y / n) * 100) / 100, n]),
+      dibujo: '4-3-3',
+      fotogramas: fotogramas.length,
+    }
+  }
+  const vacia: ColocacionFase = { jugadores: [], dibujo: null, fotogramas: 0 }
+  return {
+    datos: {
+      jugadores: seguimiento.datos.jugadores,
+      local: { con: medias('local'), sin: vacia },
+      visitante: { con: vacia, sin: medias('visitante') },
+    },
+    fuente: { ...seguimiento.fuente },
+  }
+}
+
 /** Los onces de la final, para el seguimiento de ejemplo (dorsal, nombre). */
 const ONCE_ESPANA: [number, string][] = [
   [23, 'Unai Simón'], [2, 'Dani Carvajal'], [3, 'Robin Le Normand'], [14, 'Aymeric Laporte'], [24, 'Marc Cucurella'],
@@ -191,7 +224,12 @@ function seguimientoDeEjemplo(periodo: number, desde: number, hasta: number): Co
       local,
       visitante,
       forma: { local: forma(local), visitante: forma(visitante) },
-      presion: null,
+      lineas: {
+        local: [local.slice(1, 5), local.slice(5, 8), local.slice(8)].map((l) => l.map((j) => j[0])),
+        visitante: [visitante.slice(1, 5), visitante.slice(5, 8), visitante.slice(8)].map((l) => l.map((j) => j[0])),
+      },
+      // El 9 de Inglaterra presiona al de España más cercano al balón (de ejemplo).
+      presion: { lado: 'local', dorsal: 16, rivales: 2, presionan: [9, 10] },
     })
   }
   const jugadores = (lista: [number, string][]) =>
@@ -554,13 +592,6 @@ const clienteBase: ClienteApi = {
     return datos as unknown as Consulta<XtZonas>
   },
 
-  async tactica(id) {
-    soloLaFinal(id)
-    await marcasDePrueba('tactica')
-    const { default: datos } = await import('./datos/tactica.json')
-    return datos as unknown as Consulta<Tactica>
-  },
-
   async jugador(id, jugadorId) {
     soloLaFinal(id)
     await marcasDePrueba('jugador')
@@ -578,10 +609,31 @@ const clienteBase: ClienteApi = {
     return foto360DeEjemplo(datos as unknown as MensajeReplay[], eventoId)
   },
 
+  // El seguimiento de ejemplo solo sale con `?seguimiento` en la dirección: así la final de
+  // siempre sigue sin él (con el balón de los eventos) y las capturas prueban las dos.
   async seguimiento(id, periodo, desde, hasta) {
-    if (id !== FINAL) return null
+    if (id !== FINAL || !conSeguimiento()) return null
     await marcasDePrueba('seguimiento')
     return seguimientoDeEjemplo(periodo, desde, hasta)
+  },
+
+  async colocacion(id, periodo, desde, hasta) {
+    if (id !== FINAL || !conSeguimiento()) return null
+    await marcasDePrueba('colocacion')
+    return colocacionDeEjemplo(seguimientoDeEjemplo(periodo, desde, hasta))
+  },
+
+  async presiones(id) {
+    if (id !== FINAL || !conSeguimiento()) return null
+    await marcasDePrueba('presiones')
+    return {
+      datos: [
+        { presiona: 'local', periodo: 1, desde: 412.4, hasta: 415.0, jugadores: 3, dorsales: [7, 10, 16], nombres: ['Álvaro Morata', 'Dani Olmo', 'Rodri'], recupera: true },
+        { presiona: 'visitante', periodo: 1, desde: 1288.0, hasta: 1290.2, jugadores: 4, dorsales: [4, 9, 10, 26], nombres: ['Declan Rice', 'Harry Kane', 'Jude Bellingham', 'Kobbie Mainoo'], recupera: false },
+        { presiona: 'local', periodo: 2, desde: 3105.6, hasta: 3107.0, jugadores: 3, dorsales: [8, 16, 19], nombres: ['Fabián Ruiz', 'Rodri', 'Lamine Yamal'], recupera: true },
+      ],
+      fuente: { tabla: 'gold.seguimiento, gold.seguimiento_jugador', filtros: { partido_id: FINAL } },
+    }
   },
 
   async rivalesSuperados(id) {
