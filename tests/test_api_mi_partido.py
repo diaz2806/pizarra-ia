@@ -12,6 +12,14 @@ from pizarra.agentes.llm import LLMFalso
 from pizarra.api import app as api
 from pizarra.consultas import Consultas
 from pizarra.gold import modelo
+from pizarra.ingesta import subida
+
+
+@pytest.fixture(autouse=True)
+def _sin_modelo_xg(monkeypatch):
+    # Hermético: no depende de si hay un modelo de xG entrenado en `modelos/`.
+    monkeypatch.setattr(subida, "hay_modelo_xg", lambda: False)
+
 
 WYSCOUT = Path(__file__).parent / "fixtures" / "wyscout_partido"
 FORMULARIO = {"local": "Alfa", "visitante": "Beta", "fecha": "2018-03-18"}
@@ -246,3 +254,10 @@ def test_una_subida_demasiado_grande_se_corta_antes_de_leerla(cliente):
     )
 
     assert respuesta.status_code == 413
+
+
+def test_comprobar_wyscout_con_modelo_dice_xg_propio(cliente, monkeypatch):
+    monkeypatch.setattr(subida, "hay_modelo_xg", lambda: True)
+    cuerpo = _comprobar(cliente, _ficheros()).json()
+    assert _por_metrica(cuerpo)["xG propio"] == {"metrica": "xG propio", "calculable": True, "motivo": None}
+    assert "xG" not in _por_metrica(cuerpo)

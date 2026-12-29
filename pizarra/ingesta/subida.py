@@ -14,6 +14,7 @@ import json
 import logging
 import uuid
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 from pandera.errors import SchemaError, SchemaErrors
@@ -31,6 +32,7 @@ from pizarra.ingesta.pipeline import (
     calcular_y_cargar_metricas,
     silver_de_eventos,
 )
+from pizarra.metricas import xg
 from pizarra.metricas.calcular import rejilla_gold
 
 MAX_BYTES = 20 * 1024 * 1024  # por fichero
@@ -390,14 +392,23 @@ def _metricas_calculables(eventos):
     def fila(metrica, calculable, motivo):
         return {"metrica": metrica, "calculable": calculable, "motivo": None if calculable else motivo}
 
+    # Sin el xG del origen (Wyscout), los tiros llevan el xG propio si el modelo está entrenado.
+    xg_propio = bool(tiros) and not tiros_xg and hay_modelo_xg()
     return [
         fila("PPDA", bool(pases_pos and defensivas), "sin pases o sin acciones defensivas con posición"),
         fila("Field tilt", bool(pases_ok), "sin pases completados con posición"),
         fila("xT", bool(con_fin), "sin pases ni conducciones con posición final"),
-        fila("xG", bool(tiros_xg), "sin xG" if tiros else "sin tiros"),
+        fila("xG propio", True, None)
+        if xg_propio
+        else fila("xG", bool(tiros_xg), "sin xG" if tiros else "sin tiros"),
         fila("Red de pases", bool(receptores), "sin receptor del pase"),
         fila("Altura de recuperación", bool(recuperaciones), "sin recuperaciones con posición"),
     ]
+
+
+def hay_modelo_xg():
+    """Si está entrenado el modelo de xG propio (ADR 0017)."""
+    return Path(xg.RUTA_MODELO).exists()
 
 
 def comprobar_subido(eventos, alineaciones=None, partido=None, jugadores=None):

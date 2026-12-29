@@ -140,12 +140,19 @@ def _segundos(evento):
     return float(evento.get("eventSec") or 0)
 
 
+def _texto(valor):
+    """El dataset público trae los nombres con los escapes sin resolver («Peri\\u0161i\\u0107»)."""
+    if not valor or "\\u" not in valor:
+        return valor
+    return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), valor)
+
+
 def _nombres(jugadores):
     nombres, puestos = {}, {}
     for jugador in jugadores:
         id_ = int(jugador["wyId"])
         completo = f"{jugador.get('firstName', '')} {jugador.get('lastName', '')}".strip()
-        nombres[id_] = completo or jugador.get("shortName") or f"Jugador {id_}"
+        nombres[id_] = _texto(completo or jugador.get("shortName")) or f"Jugador {id_}"
         puestos[id_] = (jugador.get("role") or {}).get("code2")
     return nombres, puestos
 
@@ -160,7 +167,7 @@ def _equipos(partido, nombres_equipo):
     equipos.sort(key=lambda par: par[1].get("side") != "home")
     nombres = {int(k): v for k, v in (nombres_equipo or {}).items()}
     # El dataset público escribe «France - Croatia, 4 - 2»: el marcador con espacios.
-    etiqueta = re.match(r"^(.+?) - (.+), \d+ ?- ?\d+$", partido.get("label") or "")
+    etiqueta = re.match(r"^(.+?) - (.+), \d+ ?- ?\d+$", _texto(partido.get("label")) or "")
     de_etiqueta = {}
     if etiqueta:
         de_etiqueta = {equipos[0][0]: etiqueta.group(1), equipos[1][0]: etiqueta.group(2)}

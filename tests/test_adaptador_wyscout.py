@@ -254,3 +254,14 @@ def test_los_nombres_salen_de_la_etiqueta_con_o_sin_espacios_en_el_marcador(etiq
     partido = {**_leer("partido.json"), "label": etiqueta}
     _, alineaciones, _ = adaptar_partido(_leer("eventos.json"), partido, _leer("jugadores.json"))
     assert [a["team_name"] for a in alineaciones] == ["Alfa", "Beta"]
+
+
+def test_los_nombres_con_escapes_sin_resolver_se_leen_bien():
+    # El dataset público escribe «Ivan Peri\u0161i\u0107» con la barra literal.
+    jugadores = _leer("jugadores.json")
+    jugadores[0] = {**jugadores[0], "firstName": "Ivan", "lastName": "Peri\\u0161i\\u0107"}
+    partido = {**_leer("partido.json"), "label": "Alfa - Cro\\u00e1cia, 1-0"}
+    eventos, alineaciones, _ = adaptar_partido(_leer("eventos.json"), partido, jugadores)
+    nombres = {j["player_name"] for a in alineaciones for j in a["lineup"]}
+    assert "Ivan Perišić" in nombres
+    assert alineaciones[1]["team_name"] == "Croácia"
