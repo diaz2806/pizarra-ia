@@ -173,9 +173,10 @@ export async function recorrer(pagina, base, capturar = async () => {}) {
   // Jugador: la ficha sale de jugadores/<id>.json (el enlace va desde la red de pases).
   await pestana('Directo')
   await boton('Red de pases').click()
-  await pagina.locator('svg text', { hasText: /^16$/ }).waitFor({ timeout: 10_000 })
+  // Con el replay ya empezado, la red es la del tramo en curso.
   const enlaces = pagina.getByRole('list', { name: /^Jugadores de / }).getByRole('link')
-  esperar((await enlaces.count()) >= 11, 'La red de pases no enlaza a sus jugadores')
+  await enlaces.first().waitFor({ timeout: 10_000 })
+  esperar((await enlaces.count()) >= 8, 'La red de pases no enlaza a sus jugadores')
   const ficha = (await enlaces.first().getAttribute('href')) ?? ''
   esperar(/^#\/partido\/3943043\/jugador\/\d+$/.test(ficha), `Enlace de jugador: «${ficha}»`)
   await enlaces.first().click()

@@ -473,8 +473,10 @@
 }
 
 @media (max-width: 768px) {
+  /* Cinco capas o seis tramos no caben en 390 px: pasan a una segunda línea. */
   .opciones {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   /* «Red de pases» en una línea: con flex: 1 y el mismo ancho se partía en dos. */
@@ -493,6 +495,10 @@
 
   .destacada {
     stroke-width: 1.3;
+  }
+
+  .porcentajeCarril {
+    font-size: 5.5px;
   }
 
   .origen {
@@ -533,4 +539,54 @@
     margin-top: var(--espacio-sm);
     font-size: var(--texto-xs);
   }
+}
+
+/* Capa «Táctica». */
+.bloque {
+  fill-opacity: 0.16;
+  stroke-opacity: 0.7;
+  stroke-width: 0.5;
+  stroke-dasharray: 1.6 1;
+  rx: 1.5;
+}
+
+.presion {
+  fill-opacity: 0.55;
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.carril {
+  stroke-linecap: round;
+  stroke-opacity: 0.85;
+}
+
+.porcentajeCarril {
+  fill: var(--cal);
+  font-size: 3.6px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--estadio);
+  stroke-width: 0.8px;
+}
+
+.cifrasTactica {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-xs) var(--espacio-md);
+  color: var(--cal-tenue);
+}
+
+.cifrasTactica b {
+  color: var(--cal);
+  font-variant-numeric: tabular-nums;
+}
+
+.cifrasTactica div {
+  display: flex;
+  gap: var(--espacio-xs);
+}
+
+.cifrasTactica dd {
+  margin: 0;
 }

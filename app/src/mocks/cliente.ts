@@ -22,6 +22,7 @@ import type {
   TiroDePartido,
   XtDeJugador,
   XtZonas,
+  Tactica,
 } from '../api/tipos'
 import { NoEncontrado, SinConexion } from '../api/errores'
 import comprobarJson from './datos/comprobar.json'
@@ -474,6 +475,13 @@ const clienteBase: ClienteApi = {
     await marcasDePrueba('xt-zonas')
     const { default: datos } = await import('./datos/xt-zonas.json')
     return datos as unknown as Consulta<XtZonas>
+  },
+
+  async tactica(id) {
+    soloLaFinal(id)
+    await marcasDePrueba('tactica')
+    const { default: datos } = await import('./datos/tactica.json')
+    return datos as unknown as Consulta<Tactica>
   },
 
   async jugador(id, jugadorId) {

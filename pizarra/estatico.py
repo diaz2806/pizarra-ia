@@ -324,6 +324,7 @@ def exportar(
         exportacion.traer(f"{base}/tiros")
         exportacion.traer(f"{base}/xt-jugadores")
         exportacion.traer(f"{base}/xt-zonas")
+        exportacion.traer(f"{base}/tactica")
         exportacion.traer(f"{base}/rivales-superados")
         exportacion.traer(f"{base}/presion-al-recibir")
         exportacion.traer(

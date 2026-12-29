@@ -534,6 +534,7 @@ def main():
         eventos_final = pd.read_pickle(Path(base) / "silver" / "eventos" / f"{FINAL}.pkl")
         cargar_rejilla(engine, rejilla_xt(eventos_final), "final (datos de ejemplo)")
         guardar("xt-zonas.json", consultas.xt_zonas(FINAL))
+        guardar("tactica.json", consultas.tactica(FINAL))
         # «La Euro en datos» con lo que hay en el Gold de ejemplo (la final y las dos
         # semifinales): cifras reales de esos partidos, no inventadas.
         guardar(

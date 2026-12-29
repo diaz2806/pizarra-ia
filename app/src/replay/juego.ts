@@ -26,3 +26,18 @@ export function avance({ periodo, minuto, segundo }: Momento, prorroga: boolean)
   const fin = FIN_PERIODO[periodo] ?? 120
   return Math.min(minuto + segundo / 60, fin) / (prorroga ? 120 : 90)
 }
+
+/** Los tramos de 15 minutos (`pizarra.metricas.dominio.TRAMOS`): el descuento va con el último de su parte. */
+const TRAMOS: Record<number, [string, number][]> = {
+  1: [['0-15', 0], ['15-30', 15], ['30-45+', 30]],
+  2: [['45-60', 45], ['60-75', 60], ['75-90+', 75]],
+  3: [['90-105+', 90]],
+  4: [['105-120+', 105]],
+}
+
+/** El tramo de un momento del partido; `undefined` en la tanda de penaltis. */
+export function tramoDe({ periodo, minuto }: Pick<Momento, 'periodo' | 'minuto'>): string | undefined {
+  const tramos = TRAMOS[periodo]
+  if (!tramos) return undefined
+  return [...tramos].reverse().find(([, inicio]) => minuto >= inicio)?.[0]
+}
