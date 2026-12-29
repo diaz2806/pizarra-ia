@@ -180,7 +180,7 @@ export default function Inicio() {
         <div>
           <h1>Elige un partido</h1>
           <p className="sub">
-            {partidos.length === 1 ? 'El partido' : `Los ${partidos.length} partidos`} de la {torneo.nombre}.
+            {partidos.length === 1 ? 'El partido' : `Los ${partidos.length} partidos`} {torneo.delTorneo}.
           </p>
         </div>
         <ChipFuente fuente={consulta.fuente} />
@@ -250,6 +250,7 @@ export default function Inicio() {
         )}
       </section>
 
+      {torneo.grupos.length > 0 && (
       <section
         className={estilos.grupos}
         aria-label="Fase de grupos"
@@ -268,6 +269,7 @@ export default function Inicio() {
           </div>
         ))}
       </section>
+      )}
 
       <section className={`panel ${estilos.pregunta}`} aria-label="Pregunta al Analista sobre el torneo">
         <Pregunta propuestasTorneo={torneo.propuestas} />

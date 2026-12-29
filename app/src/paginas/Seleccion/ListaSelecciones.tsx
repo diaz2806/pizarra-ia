@@ -19,7 +19,7 @@ export function Punto({ seleccion }: { seleccion: string }) {
 /** Las selecciones del torneo elegido (24 de la Euro, 16 de la Copa América), por orden alfabético en español: la puerta de entrada a estas pantallas. */
 export default function ListaSelecciones() {
   const { torneo, enlace } = useTorneo()
-  const nombres = seleccionesDe(torneo.origen).sort((a, b) =>
+  const nombres = [...(torneo.selecciones ?? seleccionesDe(torneo.origen))].sort((a, b) =>
     nombreSeleccion(a).localeCompare(nombreSeleccion(b), 'es'),
   )
   return (

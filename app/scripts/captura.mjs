@@ -176,7 +176,21 @@ async function replay(pagina, capturar) {
 
   await atajos(pagina, fallos)
 
+  // Los 22 (ADR 0020): la final de ejemplo trae seguimiento; se ven por defecto, con su
+  // dorsal y su nombre. Después se apagan para mirar el balón de los eventos.
   await minuto('ArrowRight', 14)
+  const los22 = pagina.getByRole('group', { name: 'Los 22' }).getByRole('button', { name: 'Los 22' })
+  if ((await los22.getAttribute('aria-pressed')) !== 'true') throw new Error('Los 22: no salen por defecto')
+  await pagina.waitForFunction(
+    () => [...document.querySelectorAll('[data-capa="seguimiento"] g[data-lado]')].filter((g) => g.style.display !== 'none').length >= 22,
+    undefined,
+    { timeout: 10_000 },
+  )
+  const nombres = await pagina.locator('[data-capa="seguimiento"] g[data-lado] > title').allTextContents()
+  if (!nombres.includes('Lamine Yamal')) throw new Error('Los 22: los puntos no llevan el nombre del jugador')
+  await capturar('los22')
+  await los22.click()
+  if ((await pagina.locator('[data-capa="seguimiento"]').count()) !== 0) throw new Error('Los 22: no se apagan')
   await capturar('pases')
 
   // El balón (T803): a mitad del replay y con el replay en marcha (a ×10: la estela mide 5 s de juego).

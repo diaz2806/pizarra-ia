@@ -134,6 +134,10 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     async foto360(id, eventoId) {
       return (await traer(`${delPartido(id, `/foto-360/${encodeURIComponent(eventoId)}`)}`))?.json() ?? null
     },
+    // La demo no lleva seguimiento (los datos de PFF no se publican): siempre «sin seguimiento».
+    async seguimiento() {
+      return null
+    },
     async rivalesSuperados(id) {
       return (await traer(delPartido(id, '/rivales-superados')))?.json() ?? null
     },

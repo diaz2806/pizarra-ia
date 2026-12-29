@@ -501,6 +501,14 @@
     font-size: 5.5px;
   }
 
+  .seguido {
+    r: 2.5;
+  }
+
+  .dorsalSeguido {
+    font-size: 2.4px;
+  }
+
   .origen {
     r: 1.6;
   }
@@ -589,4 +597,35 @@
 
 .cifrasTactica dd {
   margin: 0;
+}
+
+/* Seguimiento de los 22 (ADR 0020). */
+.seguido {
+  stroke: var(--estadio);
+  stroke-width: 0.35;
+}
+
+.dorsalSeguido {
+  font-size: 1.9px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.balonSeguido {
+  fill: var(--cal);
+  stroke: var(--estadio);
+  stroke-width: 0.3;
+}
+
+.bloqueVivo {
+  fill: none;
+  stroke-width: 0.35;
+  stroke-opacity: 0.55;
+  stroke-dasharray: 1.2 0.8;
+}
+
+.tocable {
+  cursor: pointer;
 }
