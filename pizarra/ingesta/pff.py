@@ -245,12 +245,15 @@ def leer_partido(tracking, cada=CADA):
         return list(fotogramas(fichero, cada))
 
 
-def _buscar(carpeta, nombre, partido):
-    """El fichero `nombre` de `partido`: `nombre/{id}.json` o `{nombre}_{id}.json`."""
-    for patron in (f"**/{nombre}/{partido}.json", f"**/{nombre}_{partido}.json"):
-        encontrados = sorted(Path(carpeta).glob(patron))
-        if encontrados:
-            return encontrados[0]
+def _buscar(carpeta, nombres, partido):
+    """El fichero de `partido` con alguno de los `nombres`: `nombre/{id}.json` o
+    `{nombre}_{id}.json` (la carpeta de Gradient Sports se llama `roster`; la de kloppy,
+    `rosters`)."""
+    for nombre in nombres:
+        for patron in (f"**/{nombre}/{partido}.json", f"**/{nombre}_{partido}.json"):
+            encontrados = sorted(Path(carpeta).glob(patron))
+            if encontrados:
+                return encontrados[0]
     return None
 
 
@@ -258,7 +261,8 @@ def ficheros(carpeta):
     """`[(id, tracking, metadata, rosters)]` de los partidos de PFF que hay en `carpeta`.
 
     El seguimiento es `{id}.jsonl.bz2` (o `.jsonl`) en cualquier subcarpeta; su metadata y
-    sus rosters, `metadata/{id}.json` y `rosters/{id}.json` (o `metadata_{id}.json`…).
+    sus rosters, `metadata/{id}.json` y `rosters/{id}.json` o `roster/{id}.json` (o
+    `metadata_{id}.json`…).
     Un partido sin alguno de los tres no sale.
     """
     vistos = {}
@@ -268,7 +272,8 @@ def ficheros(carpeta):
             vistos.setdefault(int(nombre), ruta)
     salida = []
     for partido, tracking in sorted(vistos.items()):
-        meta, rosters = _buscar(carpeta, "metadata", partido), _buscar(carpeta, "rosters", partido)
+        meta = _buscar(carpeta, ("metadata",), partido)
+        rosters = _buscar(carpeta, ("rosters", "roster"), partido)
         if meta and rosters:
             salida.append((partido, tracking, meta, rosters))
     return salida
