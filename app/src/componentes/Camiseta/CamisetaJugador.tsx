@@ -7,7 +7,7 @@ import estilos from './Camiseta.module.css'
 import { SILUETA } from './silueta'
 
 interface Props {
-  /** `null` si no fue titular: la camiseta va sin número. */
+  /** `null` si no fue titular, `0` si el origen no lo da (Wyscout): la camiseta va sin número. */
   dorsal: number | null
   color: string
   /** Lado en píxeles. */
@@ -26,7 +26,7 @@ export default function CamisetaJugador({ dorsal, color, tamano = 32 }: Props) {
       aria-hidden="true"
     >
       <path className={`${estilos.tela} ${estilos.borde}`} d={SILUETA} />
-      {dorsal !== null && (
+      {!!dorsal && (
         <text className={estilos.dorsal} x="24" y="35">
           {dorsal}
         </text>

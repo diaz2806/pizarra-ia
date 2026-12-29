@@ -16,7 +16,7 @@ import Cesped from './Cesped'
 import JugadaGol from './JugadaGol'
 import Jugadas from './Jugadas'
 import { lados } from './lados'
-import Red, { MINIMO_ENLACE } from './Red'
+import Red from './Red'
 import Tiro from './Tiro'
 import { useFoto360, useTiene360 } from './useVista360'
 import Vista360 from './Vista360'
@@ -193,9 +193,6 @@ export default function Campo({
                 </button>
               ))}
             </Opciones>
-            <span>Número = dorsal</span>
-            <span>Grosor = pases entre los dos ({MINIMO_ENLACE} o más)</span>
-            <span>Hasta su primer cambio</span>
             {red.datos && <ChipFuente fuente={red.datos.fuente} />}
           </>
         ) : enAmenaza ? (
@@ -261,7 +258,7 @@ export default function Campo({
                 to={`/partido/${id}/jugador/${nodo.jugador_id}`}
                 aria-label={`Ver a ${nodo.jugador} en el partido`}
               >
-                <b>{nodo.dorsal}</b>
+                {!!nodo.dorsal && <b>{nodo.dorsal}</b>}
                 {nodo.jugador}
               </Link>
             </li>

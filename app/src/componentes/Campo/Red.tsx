@@ -77,12 +77,20 @@ export default function Red({
               {nodo.jugador}: {nodo.pases} pases
             </title>
             <circle className={estilos.jugador} cx={x} cy={y} r={3.6} fill={color} stroke="var(--estadio)" strokeWidth={0.5} />
+            {/* Sin dorsal en el origen (Wyscout lo da como 0), las iniciales del jugador. */}
             <text className={estilos.dorsal} x={x} y={y} fill={textoSobre(color)}>
-              {nodo.dorsal}
+              {nodo.dorsal || iniciales(nodo.jugador)}
             </text>
           </Link>
         )
       })}
     </>
   )
+}
+
+/** «Luka Modrić» → LM; «Pogba» → PO. */
+export function iniciales(nombre: string): string {
+  const palabras = nombre.trim().split(/\s+/)
+  if (palabras.length === 1) return palabras[0].slice(0, 2).toUpperCase()
+  return (palabras[0][0] + palabras[palabras.length - 1][0]).toUpperCase()
 }
