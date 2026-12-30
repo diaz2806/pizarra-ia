@@ -9,7 +9,6 @@ import Fisico from '../../componentes/Fisico/Fisico'
 import Jugadores from '../../componentes/Jugadores/Jugadores'
 import Controles from '../../componentes/Marcador/Controles'
 import Marcador from '../../componentes/Marcador/Marcador'
-import MapaTiros from '../../componentes/MapaTiros/MapaTiros'
 import ModoTele from '../../componentes/ModoTele/ModoTele'
 import { useModoTele } from '../../componentes/ModoTele/useModoTele'
 import Momentum from '../../componentes/Momentum/Momentum'
@@ -32,7 +31,7 @@ type Pestana = (typeof PESTANAS)[number]
 const PANELES: Record<Pestana, string> = {
   Directo: 'panel-campo panel-momentum',
   Vestuario: 'panel-vestuario',
-  Datos: 'panel-datos panel-jugadores panel-tiros panel-fisico',
+  Datos: 'panel-datos panel-jugadores panel-fisico',
   Pregunta: 'panel-pregunta',
 }
 
@@ -203,9 +202,6 @@ function Centro({ partido }: { partido: Consulta<DatosPartido> }) {
           {...panelDe('jugadores', 'Datos')}
         >
           <Jugadores partido={partido.datos} />
-        </section>
-        <section className={zona(estilos.tiros!, 'Datos')} {...panelDe('tiros', 'Datos')}>
-          <MapaTiros partido={partido.datos} />
         </section>
         <Fisico partido={partido.datos} className={zona(estilos.fisico!, 'Datos')} {...panelDe('fisico', 'Datos')} />
         <section
