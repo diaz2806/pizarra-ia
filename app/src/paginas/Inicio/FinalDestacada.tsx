@@ -11,6 +11,7 @@ import { useConsulta } from '../../useConsulta'
 import { useTorneo } from '../../useTorneo'
 import { goleadores } from './cuadro'
 import estilos from './FinalDestacada.module.css'
+import JugadaDestacada from './JugadaDestacada'
 import { minutoDeJuego } from '../../replay/juego'
 import { nombreCorto } from '../../estilos/nombres'
 
@@ -70,6 +71,11 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
     [partido.visitante, partido.goles_visitante],
   ] as const
   const goles = tiros.datos ? goleadores(tiros.datos.datos) : []
+  // El último gol (sin la tanda), para verlo con los 22 si hay seguimiento.
+  const ultimo = tiros.datos?.datos
+    .filter((tiro) => tiro.es_gol && tiro.periodo < 5)
+    .sort((a, b) => a.periodo - b.periodo || a.minuto - b.minuto || a.segundo - b.segundo)
+    .at(-1)
 
   return (
     <section className={`panel ${estilos.final}`} aria-labelledby="final-destacada">
@@ -145,6 +151,17 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
           Ver la final
         </Link>
       </div>
+      {ultimo && (
+        <JugadaDestacada
+          partido={partido}
+          gol={{
+            periodo: ultimo.periodo,
+            minuto: ultimo.minuto,
+            segundo: ultimo.segundo,
+            quien: nombreCorto({ jugador: ultimo.jugador ?? 'Sin nombre', apodo: ultimo.apodo ?? null }),
+          }}
+        />
+      )}
     </section>
   )
 }

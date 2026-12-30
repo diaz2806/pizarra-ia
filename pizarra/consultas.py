@@ -168,6 +168,7 @@ class Consultas:
         self._embebedor = embebedor
         self._cache_presiones = {}  # partido_id -> presiones destacadas (no cambian)
         self._cache_fisico = {}  # partido_id -> lo que corrió cada jugador
+        self._cache_calor = {}  # (partido_id, jugador_id) -> su mapa de calor
 
     @property
     def engine(self):
@@ -1842,6 +1843,49 @@ class Consultas:
         if not filas:
             respuesta["aviso"] = SIN_SEGUIMIENTO
         return respuesta
+
+    def seguimiento_de_jugador(self, partido_id, jugador_id):
+        """Un jugador en el seguimiento (ADR 0020): su `calor` (`metricas.seguimiento.calor`,
+        rejilla de 24 × 16 en sus coordenadas), lo que corrió (`fisico`), su `lado`, `dorsal`
+        y `nombre`. El jugador se busca por su `jugador_id` de StatsBomb en
+        `gold.seguimiento_jugador`; si no está (sin seguimiento o sin cruzar), `datos` es
+        `None` con `aviso`."""
+        self._comprobar_partido(partido_id)
+        fuente = (modelo.seguimiento, modelo.seguimiento_jugador)
+        jugador = modelo.seguimiento_jugador.c
+        fila = self._filas(
+            select(jugador.seleccion_id, jugador.dorsal, jugador.nombre).where(
+                jugador.partido_id == partido_id, jugador.jugador_id == int(jugador_id)
+            )
+        )
+        if not fila:
+            respuesta = _respuesta(None, *fuente, partido_id=partido_id, jugador_id=int(jugador_id))
+            respuesta["aviso"] = SIN_SEGUIMIENTO
+            return respuesta
+        fila = fila[0]
+        local_id = self._filas(select(modelo.partido.c.local_id).where(modelo.partido.c.id == partido_id))[0]["local_id"]
+        lado = "local" if fila["seleccion_id"] == local_id else "visitante"
+        clave = (partido_id, int(jugador_id))
+        if clave not in self._cache_calor:
+            self._cache_calor[clave] = metricas_seguimiento.calor(
+                self._fotogramas(partido_id), lado, fila["dorsal"]
+            )
+        corrio = next(
+            (
+                {k: f[k] for k in ("distancia", "punta", "sprints")}
+                for f in self.fisico(partido_id)["datos"]
+                if f["lado"] == lado and f["dorsal"] == fila["dorsal"]
+            ),
+            None,
+        )
+        datos = {
+            "lado": lado,
+            "dorsal": fila["dorsal"],
+            "nombre": fila["nombre"],
+            "calor": self._cache_calor[clave],
+            "fisico": corrio,
+        }
+        return _respuesta(datos, *fuente, partido_id=partido_id, jugador_id=int(jugador_id))
 
     def presiones(self, partido_id):
         """Las presiones destacadas del partido (`metricas.seguimiento.presiones_destacadas`),

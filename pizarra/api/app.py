@@ -600,6 +600,12 @@ def crear_app(
         except (ValueError, OverflowError):
             raise HTTPException(404, "El jugador no jugó este partido") from None
 
+    @app.get("/api/partidos/{partido_id}/jugadores/{jugador_id}/seguimiento")
+    def seguimiento_de_jugador(partido_id: PartidoId, jugador_id: JugadorId):
+        """Un jugador en el seguimiento (ADR 0020): por dónde anduvo y lo que corrió."""
+        partido_o_404(partido_id)
+        return gold().seguimiento_de_jugador(partido_id, jugador_id)
+
     @app.get("/api/partidos/{partido_id}/replay", response_class=StreamingResponse)
     def replay(
         partido_id: PartidoId,

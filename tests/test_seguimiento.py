@@ -300,6 +300,19 @@ def test_la_consulta_de_seguimiento(tmp_path):
     assert dia["lado"] == "local" and set(dia) == {"lado", "dorsal", "nombre", "jugador_id", "portero", "distancia", "punta", "sprints"}
     assert any(f["portero"] for f in filas)
     assert consultas.fisico(8)["aviso"] == SIN_SEGUIMIENTO
+    with engine.begin() as conexion:  # Boulaye Dia con su id de StatsBomb
+        conexion.execute(
+            modelo.seguimiento_jugador.update()
+            .where(modelo.seguimiento_jugador.c.nombre == "Boulaye Dia")
+            .values(jugador_id=4242)
+        )
+    del consultas._cache_fisico[7]
+    suyo = consultas.seguimiento_de_jugador(7, 4242)
+    assert suyo == consultas.seguimiento_de_jugador(7, 4242)  # de la caché
+    datos = suyo["datos"]
+    assert (datos["lado"], datos["dorsal"], datos["nombre"]) == ("local", 9, "Boulaye Dia")
+    assert datos["calor"]["fotogramas"] > 0 and datos["fisico"]["distancia"] >= 0
+    assert consultas.seguimiento_de_jugador(7, 1)["aviso"] == SIN_SEGUIMIENTO
     with pytest.raises(ValueError):
         consultas.colocacion(7, 1, 0, 1201)
     sin = consultas.seguimiento(8, 1, 0, 60)
@@ -409,3 +422,17 @@ def test_fisico_sin_movimiento():
     salida = s.fisico(quieto)
     assert salida["local"][1] == {"distancia": 0.0, "punta": 0.0, "sprints": 0}
     assert set(salida["visitante"]) == {9}
+
+
+def test_calor_cuenta_el_tiempo_en_cada_celda():
+    fotogramas = [
+        fotograma(0, [[10, 1, 1], [4, 60, 40]], [], None),
+        fotograma(0.2, [[10, 2, 2]], [], None),
+        fotograma(0.4, [[10, 119.9, 79.9]], [], None),
+        fotograma(0.6, [[10, 125, -3]], [], None),  # fuera del campo: al borde
+    ]
+    calor = s.calor(fotogramas, "local", 10, columnas=12, filas=8)
+    assert calor["fotogramas"] == 4
+    assert calor["celdas"][0] == [0, 0, 50.0]
+    assert sorted(calor["celdas"][1:]) == [[11, 0, 25.0], [11, 7, 25.0]]
+    assert s.calor(fotogramas, "visitante", 10) == {"fotogramas": 0, "celdas": []}

@@ -295,6 +295,23 @@ Un jugador en el partido: minutos, cifras, xT y sus acciones con posición.
   - `application/json`: cualquiera
 - `422`: error de validación (`HTTPValidationError`)
 
+## `GET /api/partidos/{partido_id}/jugadores/{jugador_id}/seguimiento`
+
+Un jugador en el seguimiento (ADR 0020): por dónde anduvo y lo que corrió.
+
+**Parámetros**
+
+| Nombre | En | Tipo | Obligatorio | Por defecto | Descripción |
+| --- | --- | --- | --- | --- | --- |
+| `partido_id` | path | entero | sí |  |  |
+| `jugador_id` | path | entero | sí |  |  |
+
+**Respuesta**
+
+- `200`: Successful Response
+  - `application/json`: cualquiera
+- `422`: error de validación (`HTTPValidationError`)
+
 ## `GET /api/partidos/{partido_id}/metricas`
 
 Métricas del partido y por tramos, cada una con su fuente.

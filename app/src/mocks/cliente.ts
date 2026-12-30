@@ -27,6 +27,7 @@ import type {
   PosicionSeguida,
   Colocacion,
   ColocacionFase,
+  SeguimientoDeJugador,
 } from '../api/tipos'
 import { NoEncontrado, SinConexion } from '../api/errores'
 import comprobarJson from './datos/comprobar.json'
@@ -642,6 +643,29 @@ const clienteBase: ClienteApi = {
     }))
     return {
       datos: filas.sort((a, b) => b.distancia - a.distancia),
+      fuente: { tabla: 'gold.seguimiento, gold.seguimiento_jugador', filtros: { partido_id: FINAL } },
+    }
+  },
+
+  async seguimientoDeJugador(id) {
+    if (id !== FINAL || !conSeguimiento()) return null
+    await marcasDePrueba('seguimiento-jugador')
+    // De ejemplo: un extremo izquierdo que vive pegado a la banda y llega al área.
+    const celdas: [number, number, number][] = []
+    for (let c = 6; c < 23; c++)
+      for (let f = 0; f < 7; f++) {
+        const peso = Math.exp(-((c - 17) ** 2) / 40 - ((f - 2) ** 2) / 6)
+        if (peso > 0.05) celdas.push([c, f, Math.round(peso * 400) / 100])
+      }
+    const datos: SeguimientoDeJugador = {
+      lado: 'local',
+      dorsal: 17,
+      nombre: 'Nico Williams',
+      calor: { fotogramas: 25000, celdas: celdas.sort((a, b) => b[2] - a[2]) },
+      fisico: { distancia: 12.3, punta: 33.4, sprints: 19 },
+    }
+    return {
+      datos,
       fuente: { tabla: 'gold.seguimiento, gold.seguimiento_jugador', filtros: { partido_id: FINAL } },
     }
   },

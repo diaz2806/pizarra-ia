@@ -262,3 +262,25 @@ def fisico(fotogramas):
                 "sprints": sprints,
             }
     return salida
+
+
+def calor(fotogramas, lado, dorsal, columnas=24, filas=16):
+    """Por dónde anduvo un jugador: el % de sus fotogramas en cada celda de una rejilla de
+    `columnas` × `filas` sobre el campo (en sus coordenadas, atacando hacia x = 120).
+    Devuelve `{"fotogramas": n, "celdas": [[columna, fila, %], ...]}` solo con las celdas
+    en las que estuvo, de más a menos.
+    """
+    cuenta, total = {}, 0
+    for f in fotogramas:
+        for d, x, y in f[lado]:
+            if d != dorsal:
+                continue
+            columna = min(max(int(x / (120 / columnas)), 0), columnas - 1)
+            fila = min(max(int(y / (80 / filas)), 0), filas - 1)
+            cuenta[(columna, fila)] = cuenta.get((columna, fila), 0) + 1
+            total += 1
+    celdas = sorted(
+        ([c, f, round(100 * n / total, 2)] for (c, f), n in cuenta.items()),
+        key=lambda celda: -celda[2],
+    )
+    return {"fotogramas": total, "celdas": celdas}
