@@ -53,7 +53,19 @@ const PANTALLAS = {
 // ←/→ mueven un minuto, y ni Espacio ni flechas actúan con el foco en un botón/pestaña.
 async function atajos(pagina, fallos) {
   const donde = `${pagina.viewportSize().width} px`
-  const reloj = () => pagina.locator('[role=progressbar]').getAttribute('aria-valuetext')
+  // Pulsar en la barra lleva a ese minuto: al 89 % de 90 minutos, el 80'.
+  const barra = pagina.locator('[aria-label="Ir a un minuto del partido"]')
+  const caja = await barra.boundingBox()
+  await pagina.mouse.click(caja.x + caja.width * 0.89, caja.y + caja.height / 2)
+  await pagina.waitForFunction(
+    () => /^8[01]'$/.test(document.querySelector('[aria-label="Ir a un minuto del partido"]').getAttribute('aria-valuetext')),
+    undefined,
+    { timeout: 10_000 },
+  ).catch(async () => {
+    throw new Error(`Barra (${donde}): pulsar al 89 % no lleva al 80' (${await barra.getAttribute('aria-valuetext')})`)
+  })
+  await pagina.mouse.click(caja.x + 2, caja.y + caja.height / 2) // y de vuelta al principio
+  const reloj = () => pagina.locator('[aria-label="Ir a un minuto del partido"]').getAttribute('aria-valuetext')
   const play = () => pagina.getByRole('group', { name: 'Replay' }).getByRole('button').first().getAttribute('aria-label')
   await pagina.evaluate(() => {
     document.activeElement?.blur()
@@ -521,11 +533,11 @@ async function momentum(pagina, capturar) {
   const marcas = grafico.getByRole('button', { name: /^Ir a la alerta/ })
   if ((await marcas.count()) < 10) throw new Error('El momentum no tiene las marcas de alerta')
 
-  const reloj = () => pagina.locator('[role=progressbar]').getAttribute('aria-valuetext')
+  const reloj = () => pagina.locator('[aria-label="Ir a un minuto del partido"]').getAttribute('aria-valuetext')
   const antes = await reloj()
   await marcas.first().click()
   await pagina.waitForFunction(
-    (previo) => document.querySelector('[role=progressbar]').getAttribute('aria-valuetext') !== previo,
+    (previo) => document.querySelector('[aria-label="Ir a un minuto del partido"]').getAttribute('aria-valuetext') !== previo,
     antes,
   )
   await grafico.scrollIntoViewIfNeeded()
@@ -969,7 +981,7 @@ async function entero(pagina) {
         requestAnimationFrame(function mirar(ahora) {
           m.mayorParon = Math.max(m.mayorParon, ahora - anterior)
           anterior = ahora
-          const reloj = document.querySelector('[role=progressbar]').getAttribute('aria-valuetext')
+          const reloj = document.querySelector('[aria-label="Ir a un minuto del partido"]').getAttribute('aria-valuetext')
           if (reloj !== antes && reloj !== 'Sin empezar') {
             // Solo se puede volver atrás del añadido de la primera parte al 46'.
             const paso = antes ? minutos(reloj) - minutos(antes) : 0

@@ -340,7 +340,15 @@ def test_dibujo_por_huecos():
     medias = [[1, 5, 40], [2, 20, 70], [3, 21, 10], [4, 19, 50], [5, 20, 30], [6, 38, 60], [8, 40, 20],
               [10, 39, 40], [7, 41, 70], [9, 65, 45], [11, 64, 25]]
     assert s.dibujo(medias, porteros={1}) == "4-4-2"
-    assert s.dibujo([[1, 5, 40]], porteros={1}) is None
+    # Las medias se juntan: aun así, tres líneas por los dos huecos más grandes.
+    juntas = [[1, 10, 40], [2, 40, 70], [3, 41, 10], [4, 40, 50], [5, 41, 30], [6, 46, 60], [8, 47, 20],
+              [10, 46, 40], [7, 50, 70], [9, 51, 45], [11, 50, 25]]
+    assert s.dibujo(juntas, porteros={1}) == "4-3-3"
+    # Un tercer hueco casi como el segundo: cuatro líneas (4-2-3-1).
+    cuatro = [[1, 5, 40], [2, 20, 70], [3, 21, 10], [4, 19, 50], [5, 20, 30], [6, 32, 30], [8, 33, 50],
+              [10, 44, 40], [7, 45, 70], [11, 44, 10], [9, 56, 40]]
+    assert s.dibujo(cuatro, porteros={1}) == "4-2-3-1"
+    assert s.dibujo([[1, 5, 40], [2, 20, 40], [3, 30, 40]], porteros={1}) is None
 
 
 def fotograma(t, local, visitante, balon, periodo=1):
@@ -362,7 +370,7 @@ def test_colocacion_con_y_sin_balon():
     salida = s.colocacion(fotogramas, {"local": {1}, "visitante": {1}})
     con = salida["local"]["con"]
     assert con["fotogramas"] == 2 and con["jugadores"][0] == [1, 6.0, 40.0, 2]
-    assert con["dibujo"] == "1-1"
+    assert con["dibujo"] is None  # dos de campo: no hay dibujo
     assert salida["local"]["sin"]["fotogramas"] == 1
     assert salida["visitante"]["con"]["jugadores"] == [[1, 5.0, 40.0, 1], [9, 20.0, 20.0, 1]]
 
