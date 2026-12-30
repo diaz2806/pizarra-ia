@@ -436,3 +436,27 @@ def test_calor_cuenta_el_tiempo_en_cada_celda():
     assert calor["celdas"][0] == [0, 0, 50.0]
     assert sorted(calor["celdas"][1:]) == [[11, 0, 25.0], [11, 7, 25.0]]
     assert s.calor(fotogramas, "visitante", 10) == {"fotogramas": 0, "celdas": []}
+
+
+def test_los_cambios_se_cruzan_por_el_nombre(meta):
+    rosters = [
+        {"equipo_id": "372", "dorsal": 9, "nombre": "Boulaye Dia", "portero": False},
+        {"equipo_id": "372", "dorsal": 20, "nombre": "Bamba Dieng", "portero": False},
+        {"equipo_id": "372", "dorsal": 22, "nombre": "Abdou Diallo", "portero": False},
+        {"equipo_id": "372", "dorsal": 5, "nombre": "Idrissa Gueye", "portero": False},
+    ]
+    candidatos = [
+        {"seleccion_id": 10, "jugador_id": 1, "nombre": "Boulaye Dia", "apodo": None},
+        {"seleccion_id": 10, "jugador_id": 2, "nombre": "Bamba Dieng", "apodo": None},
+        {"seleccion_id": 10, "jugador_id": 3, "nombre": "Abdou Diallo", "apodo": None},
+        {"seleccion_id": 10, "jugador_id": 4, "nombre": "Idrissa Gana Gueye", "apodo": None},
+        {"seleccion_id": 10, "jugador_id": 6, "nombre": "Idrissa Gueye Junior", "apodo": None},
+        {"seleccion_id": 20, "jugador_id": 7, "nombre": "Abdou Diallo", "apodo": None},  # otra selección
+    ]
+    alineacion = [{"seleccion_id": 10, "dorsal": 9, "jugador_id": 100}]  # el once manda
+    filas = pff.jugadores_de_seguimiento(meta, rosters, 7, (10, 20), False, alineacion, candidatos)
+    ids = {f["dorsal"]: f["jugador_id"] for f in filas}
+    assert ids == {9: 100, 20: 2, 22: 3, 5: None}  # dos Idrissa Gueye: no se adivina
+    assert pff._mismo_jugador("Lionel Messi", {"nombre": "Lionel Andrés Messi Cuccittini", "apodo": None})
+    assert pff._mismo_jugador("Pedri", {"nombre": "Pedro González López", "apodo": "Pedri"})
+    assert not pff._mismo_jugador("", {"nombre": "X", "apodo": None})
