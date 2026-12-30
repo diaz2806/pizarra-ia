@@ -187,6 +187,23 @@ async function seguimiento(pagina, base, capturar) {
   const presiones = pagina.getByRole('region', { name: 'Presiones del partido' }).getByRole('button')
   await presiones.first().waitFor({ timeout: 5000 })
   await capturar('seguimiento', true)
+  // Espacios (de quién es cada trozo del campo) y estelas (los últimos 2 s de cada uno).
+  await boton('Líneas').click()
+  await boton('Espacios').click()
+  await boton('Estelas').click()
+  await boton('Reproducir').click()
+  await pagina.waitForFunction(
+    () => [...document.querySelectorAll('[data-espacios] rect')].filter((r) => r.style.display !== 'none').length >= 2000,
+    undefined,
+    { timeout: 5000 },
+  )
+  await pagina.waitForFunction(() => [...document.querySelectorAll('[data-estela]')].some((l) => l.style.display !== 'none'), undefined, { timeout: 5000 })
+  await boton('Pausar').click()
+  await capturar('espacios')
+  // Lo que corrieron: tres destacados y una fila por jugador de cada selección.
+  const fisico = pagina.locator('#panel-fisico')
+  if ((await fisico.locator('li').count()) < 22) throw new Error('Físico: faltan jugadores')
+  if ((await fisico.getByText('El más rápido').count()) !== 1) throw new Error('Físico: falta el más rápido')
   await presiones.first().click()
   await boton('Colocación').click()
   await boton('Con balón').click() // en el ejemplo, España siempre tiene el balón

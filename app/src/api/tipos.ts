@@ -304,6 +304,20 @@ export interface PresionDestacada {
   recupera: boolean
 }
 
+/** Lo que corrió un jugador (`GET /api/partidos/{id}/fisico`, ADR 0020). */
+export interface FisicoJugador {
+  lado: 'local' | 'visitante'
+  dorsal: number
+  nombre: string | null
+  jugador_id: number | null
+  portero: boolean
+  /** km */
+  distancia: number
+  /** km/h */
+  punta: number
+  sprints: number
+}
+
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
 export interface TiroDePartido {
   periodo: number
@@ -621,6 +635,7 @@ export interface ClienteApi {
   seguimiento(id: number, periodo: number, desde: number, hasta: number): Promise<Consulta<Seguimiento> | null>
   colocacion(id: number, periodo: number, desde: number, hasta: number): Promise<Consulta<Colocacion> | null>
   presiones(id: number): Promise<Consulta<PresionDestacada[]> | null>
+  fisico(id: number): Promise<Consulta<FisicoJugador[]> | null>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** La foto 360 de un evento; `null` si ese evento no tiene (no es un error). */
   foto360(id: number, eventoId: string): Promise<Consulta<Foto360> | null>

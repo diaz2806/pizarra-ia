@@ -1,0 +1,71 @@
+/* Tres cifras destacadas: el que más corrió, el más rápido y el que más esprintó. */
+.destacados {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--espacio-sm);
+  margin-top: var(--espacio-md);
+}
+
+.destacado {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--espacio-md);
+  border: 1px solid var(--linea);
+  border-left-width: 4px;
+  border-radius: var(--radio-dato);
+  background: var(--grada-alta);
+}
+
+.titulo {
+  color: var(--cal-tenue);
+  font-size: var(--texto-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.valor {
+  color: var(--cal);
+  font: 700 var(--texto-xl) / 1.1 var(--cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.quien {
+  overflow: hidden;
+  color: var(--cal);
+  font-size: var(--texto-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ordenes {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: var(--espacio-md);
+  padding: 2px;
+  border-radius: var(--radio-dato);
+  background: var(--estadio);
+}
+
+.ordenes button {
+  min-height: 44px;
+  padding: 0 var(--espacio-md);
+  border: 1px solid transparent;
+  border-radius: var(--radio-dato);
+  background: none;
+  color: var(--cal-tenue);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ordenes button[aria-pressed='true'] {
+  border-color: var(--amarilla);
+  background: var(--grada-alta);
+  color: var(--cal);
+}
+
+@media (max-width: 768px) {
+  .destacados {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

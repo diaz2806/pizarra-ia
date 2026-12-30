@@ -143,6 +143,9 @@ export function clienteEstatico(baseDatos: string): ClienteApi & {
     async presiones() {
       return null
     },
+    async fisico() {
+      return null
+    },
     async rivalesSuperados(id) {
       return (await traer(delPartido(id, '/rivales-superados')))?.json() ?? null
     },

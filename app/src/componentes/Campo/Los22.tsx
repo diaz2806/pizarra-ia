@@ -31,7 +31,17 @@ interface Props {
   presion?: boolean
   /** Une a los jugadores de cada línea (defensa, medio, ataque) de cada selección. */
   lineas?: boolean
+  /** Colorea cada trozo del campo con la selección que tiene más cerca a un jugador. */
+  espacios?: boolean
+  /** El recorrido de cada jugador en los últimos `SEGUNDOS_ESTELA` segundos. */
+  estelas?: boolean
 }
+
+/** La rejilla de «Espacios»: celdas de 2 × 2 (60 × 40 en el campo de 120 × 80). */
+const CELDA = 2
+const COLUMNAS = 120 / CELDA
+const FILAS = Math.ceil(80 / CELDA)
+const SEGUNDOS_ESTELA = 2
 
 /** Rivales que se pueden dibujar presionando a la vez. */
 const MAX_PRESIONAN = 6
@@ -41,14 +51,20 @@ const MAX_PRESIONAN = 6
  * balón de *Jugadas*, se pinta con `requestAnimationFrame` escribiendo en el DOM: React solo
  * monta un punto por dorsal de la plantilla y el nombre del que se toca.
  */
-function Los22({ vivo, lados, seguimiento, presion = true, lineas = false }: Props) {
+function Los22({ vivo, lados, seguimiento, presion = true, lineas = false, espacios = false, estelas = false }: Props) {
   const puntos = useRef(new Map<string, SVGGElement>())
   const balon = useRef<SVGCircleElement | null>(null)
   const anillo = useRef<SVGCircleElement | null>(null)
   const hilos = useRef<(SVGLineElement | null)[]>([])
   const trazos = useRef<Record<Lado, (SVGPolylineElement | null)[]>>({ local: [], visitante: [] })
-  const opciones = useRef({ presion, lineas })
-  opciones.current = { presion, lineas }
+  const opciones = useRef({ presion, lineas, espacios, estelas })
+  opciones.current = { presion, lineas, espacios, estelas }
+  const celdas = useRef<(SVGRectElement | null)[]>([])
+  // De quién es cada celda, para no repintarla si no cambia (`undefined`: sin pintar aún).
+  const duenos = useRef<(Lado | null | undefined)[]>([])
+  const rastros = useRef(new Map<string, SVGPolylineElement>())
+  const historia = useRef(new Map<string, [number, number, number][]>())
+  const ultimo = useRef<{ periodo: number; segundo: number } | null>(null)
   const [elegido, setElegido] = useState<string | null>(null)
   const ladosActuales = useRef(lados)
   ladosActuales.current = lados
@@ -60,6 +76,12 @@ function Los22({ vivo, lados, seguimiento, presion = true, lineas = false }: Pro
     function pintar(ahora: number) {
       fotograma = requestAnimationFrame(pintar)
       const { periodo, segundo } = momentoDeJuego(vivo, tiempoVivo(vivo, ahora))
+      // Un salto atrás o de periodo borra las estelas: ya no son el recorrido de verdad.
+      const antes = ultimo.current
+      if (antes && (antes.periodo !== periodo || segundo < antes.segundo - 0.05 || segundo - antes.segundo > 3)) {
+        historia.current.clear()
+      }
+      ultimo.current = { periodo, segundo }
       const k = Math.floor(segundo / VENTANA)
       const lista = datos.current.fotogramas(periodo, k)
       datos.current.fotogramas(periodo, k + 1) // la siguiente, antes de necesitarla
@@ -96,6 +118,51 @@ function Los22({ vivo, lados, seguimiento, presion = true, lineas = false }: Pro
             trazo.setAttribute('points', puntosLinea.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '))
             trazo.style.display = ''
           })
+        }
+        // Espacios: cada celda, del color de la selección con el jugador más cerca.
+        const conEspacios = opciones.current.espacios
+        const colorLado: Record<Lado, string> = { local: campo.colorDe(campo.local), visitante: campo.colorDe(campo.visitante) }
+        const todos = [...sitio].map(([clave, punto]) => [clave.startsWith('local') ? 'local' : 'visitante', punto] as const)
+        celdas.current.forEach((celda, i) => {
+          if (!celda) return
+          if (!conEspacios || !todos.length) {
+            if (duenos.current[i] !== null) {
+              celda.style.display = 'none'
+              duenos.current[i] = null
+            }
+            return
+          }
+          const cx = (i % COLUMNAS) * CELDA + CELDA / 2
+          const cy = Math.floor(i / COLUMNAS) * CELDA + CELDA / 2
+          let mejor: Lado = 'local'
+          let menor = Infinity
+          for (const [lado, [px, py]] of todos) {
+            const d = (px - cx) ** 2 + (py - cy) ** 2
+            if (d < menor) {
+              menor = d
+              mejor = lado
+            }
+          }
+          if (duenos.current[i] !== mejor) {
+            celda.setAttribute('fill', colorLado[mejor])
+            celda.style.display = ''
+            duenos.current[i] = mejor
+          }
+        })
+        // Estelas: los últimos segundos de cada jugador.
+        const conEstelas = opciones.current.estelas
+        for (const [clave, rastro] of rastros.current) {
+          const punto = sitio.get(clave)
+          const lista = historia.current.get(clave) ?? []
+          if (punto && (!lista.length || segundo - lista[lista.length - 1]![0] >= 0.1)) lista.push([segundo, punto[0], punto[1]])
+          while (lista.length && lista[0]![0] < segundo - SEGUNDOS_ESTELA) lista.shift()
+          historia.current.set(clave, lista)
+          if (!conEstelas || !punto || lista.length < 2) {
+            rastro.style.display = 'none'
+            continue
+          }
+          rastro.setAttribute('points', [...lista.map(([, x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`), `${punto[0].toFixed(2)},${punto[1].toFixed(2)}`].join(' '))
+          rastro.style.display = ''
         }
         // La presión: quien lleva el balón, con un anillo, y una línea a cada rival que lo presiona.
         const quien = opciones.current.presion ? a.presion : null
@@ -145,6 +212,39 @@ function Los22({ vivo, lados, seguimiento, presion = true, lineas = false }: Pro
   }
   return (
     <g data-capa="seguimiento">
+      <g data-espacios aria-hidden="true">
+        {Array.from({ length: COLUMNAS * FILAS }, (_, i) => (
+          <rect
+            key={i}
+            ref={(el) => {
+              // React vuelve a enganchar la ref en cada render: la celda se repinta.
+              if (el !== celdas.current[i]) duenos.current[i] = undefined
+              celdas.current[i] = escondido(el, celdas.current[i])
+            }}
+            className={estilos.celdaEspacio}
+            x={(i % COLUMNAS) * CELDA}
+            y={Math.floor(i / COLUMNAS) * CELDA}
+            width={CELDA}
+            height={Math.min(CELDA, 80 - Math.floor(i / COLUMNAS) * CELDA)}
+          />
+        ))}
+      </g>
+      {(['local', 'visitante'] as const).flatMap((lado) =>
+        plantilla(lado).map(([dorsal]) => (
+          <polyline
+            key={`estela-${lado}-${dorsal}`}
+            data-estela
+            ref={(el) => {
+              const clave = `${lado}-${dorsal}`
+              if (el && !rastros.current.has(clave)) el.style.display = 'none'
+              if (el) rastros.current.set(clave, el)
+              else rastros.current.delete(clave)
+            }}
+            className={estilos.estela}
+            stroke={lados.colorDe(lado === 'local' ? lados.local : lados.visitante)}
+          />
+        )),
+      )}
       {(['local', 'visitante'] as const).flatMap((lado) =>
         [0, 1, 2].map((i) => (
           <polyline

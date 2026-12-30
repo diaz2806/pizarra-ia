@@ -66,6 +66,8 @@ export default function Campo({
   const ver22 = seguimiento !== null && (capa === 'Jugadas' || capa === 'Tiros')
   const [conPresion, setConPresion] = useState(true)
   const [conLineas, setConLineas] = useState(false)
+  const [conEspacios, setConEspacios] = useState(false)
+  const [conEstelas, setConEstelas] = useState(false)
   const capas: readonly Capa[] = seguimiento ? CAPAS_SEGUIMIENTO : CAPAS
   // Si el seguimiento llega con la red de pases abierta, se pasa a su sustituta.
   if (seguimiento && capa === 'Red de pases') setCapa('Colocación')
@@ -162,7 +164,15 @@ export default function Campo({
             />
           )}
           {ver22 && (
-            <Los22 vivo={replay.vivo} lados={campo} seguimiento={seguimiento} presion={conPresion} lineas={conLineas} />
+            <Los22
+              vivo={replay.vivo}
+              lados={campo}
+              seguimiento={seguimiento}
+              presion={conPresion}
+              lineas={conLineas}
+              espacios={conEspacios}
+              estelas={conEstelas}
+            />
           )}
           {enColocacion && colocacion.datos && (
             <Colocacion
@@ -315,6 +325,12 @@ export default function Campo({
                 </button>
                 <button type="button" aria-pressed={conLineas} onClick={() => setConLineas(!conLineas)}>
                   Líneas
+                </button>
+                <button type="button" aria-pressed={conEspacios} onClick={() => setConEspacios(!conEspacios)}>
+                  Espacios
+                </button>
+                <button type="button" aria-pressed={conEstelas} onClick={() => setConEstelas(!conEstelas)}>
+                  Estelas
                 </button>
               </Opciones>
             )}

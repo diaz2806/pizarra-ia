@@ -200,6 +200,20 @@ capturas están en [`app/README.md`](app/README.md).
   va a 60 fps a ×30. Cifras y cómo medirlas (`npm --prefix app run rendimiento`) en
   [`docs/rendimiento.md`](docs/rendimiento.md).
 
+### Los 22 en movimiento (Mundial 2022)
+
+En las eliminatorias del Mundial 2022 hay **seguimiento de PFF FC** ([ADR 0020](docs/adr/0020-seguimiento-pff-mundial-2022.md)): los 22 jugadores y el balón, cinco veces por segundo, con su nombre. En esos partidos, *El campo* los mueve al ritmo del replay y añade:
+
+- **Presión**: un anillo en quien lleva el balón y una línea a cada rival a menos de 5 m.
+- **Líneas**: defensa, medio y ataque de cada selección, unidos y en movimiento.
+- **Espacios**: cada trozo del campo, del color de la selección que tiene un jugador más cerca.
+- **Estelas**: el recorrido de cada jugador en los últimos 2 segundos.
+- **Colocación** (en lugar de la red de pases): la posición media de cada jugador con balón y sin él en cada tramo, con su dibujo («4-4-2»).
+- **Presiones del partido**: los momentos con 3 o más rivales encima, si recuperaron, y un clic para ir a cada uno.
+- **Lo que corrieron**: kilómetros, velocidad punta y sprints de cada jugador.
+
+Los datos se piden gratis a PFF FC (Gradient Sports) y se cargan con `scripts/cargar_mundial.py`; no se publican en la demo.
+
 ## Demo
 
 La demo es una web estática en GitHub Pages: https://diaz2806.github.io/pizarra-ia/ (tras
@@ -580,6 +594,11 @@ se regeneran con el pipeline.
 La rejilla de xT se entrena con el dataset público de Wyscout de la temporada 2017/18 (cinco
 grandes ligas), de L. Pappalardo et al., «A public data set of spatio-temporal match events
 in soccer competitions», *Scientific Data* 6:236 (2019), con licencia CC BY 4.0.
+
+El seguimiento de las eliminatorias del Mundial 2022 es de PFF FC (hoy Gradient Sports),
+abierto para uso no comercial citándolo. No se redistribuye en este repositorio, salvo una
+muestra de 30 fotogramas para los tests, tomada de las pruebas de
+[kloppy](https://github.com/PySport/kloppy).
 
 ## Límites conocidos
 

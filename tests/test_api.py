@@ -136,6 +136,8 @@ def test_seguimiento_sin_datos_y_ventana_valida(cliente):
     assert cliente.get(f"{URL}/colocacion?desde=0&hasta=1300").status_code == 422
     presiones = cliente.get(f"{URL}/presiones").json()
     assert presiones["datos"] == [] and presiones["aviso"]
+    fisico = cliente.get(f"{URL}/fisico").json()
+    assert fisico["datos"] == [] and fisico["aviso"]
 
 
 def test_xt_por_zonas(cliente, consultas):
@@ -608,6 +610,7 @@ def test_sin_configurar_arranca_y_documenta_los_endpoints(monkeypatch):
         "/api/partidos/{partido_id}/seguimiento",
         "/api/partidos/{partido_id}/colocacion",
         "/api/partidos/{partido_id}/presiones",
+        "/api/partidos/{partido_id}/fisico",
         "/api/partidos/{partido_id}/fotos-360",
         "/api/partidos/{partido_id}/jugadores/{jugador_id}",
         "/api/partidos/{partido_id}/replay",
