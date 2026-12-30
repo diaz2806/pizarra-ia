@@ -212,6 +212,21 @@ async function seguimiento(pagina, base, capturar) {
   if ((await colocados.count()) !== 11) throw new Error(`Colocación: ${await colocados.count()} jugadores en vez de 11`)
   await pagina.getByText(/^\d(-\d)+$/).first().waitFor({ timeout: 5000 })
   await capturar('colocacion')
+  // En Inicio, el último gol de la final con los 22, en bucle.
+  await pagina.goto(`${base}/?seguimiento`, { waitUntil: 'domcontentloaded' })
+  const jugada = pagina.locator('section[aria-labelledby="final-destacada"] figure svg')
+  await jugada.waitFor({ timeout: 10_000 })
+  const posicion = () => pagina.locator('section[aria-labelledby="final-destacada"] figure g[transform]').first().getAttribute('transform')
+  const antes = await posicion()
+  await pagina.waitForTimeout(700)
+  if (antes === (await posicion())) throw new Error('Jugada destacada: los jugadores no se mueven')
+  await capturar('inicio-jugada')
+  // En la página del jugador: por dónde anduvo y lo que corrió.
+  await pagina.goto(`${base}/partido/3943043/jugador/6685?seguimiento`, { waitUntil: 'domcontentloaded' })
+  const porDonde = pagina.locator('section[aria-labelledby="por-donde"]')
+  await porDonde.waitFor({ timeout: 10_000 })
+  if ((await porDonde.locator('li').count()) !== 3) throw new Error('Por dónde anduvo: faltan las cifras de lo que corrió')
+  await capturar('jugador-calor', true)
 }
 
 // al terminar, las capas Tiros y Red de pases.

@@ -211,6 +211,8 @@ En las eliminatorias del Mundial 2022 hay **seguimiento de PFF FC** ([ADR 0020](
 - **Colocación** (en lugar de la red de pases): la posición media de cada jugador con balón y sin él en cada tramo, con su dibujo («4-4-2»).
 - **Presiones del partido**: los momentos con 3 o más rivales encima, si recuperaron, y un clic para ir a cada uno.
 - **Lo que corrieron**: kilómetros, velocidad punta y sprints de cada jugador.
+- **Por dónde anduvo**: en la página de cada jugador, su mapa de calor de todo el partido y lo que corrió.
+- En **Inicio**, el último gol de la final se ve con los 22 en movimiento, en bucle.
 
 Los datos se piden gratis a PFF FC (Gradient Sports) y se cargan con `scripts/cargar_mundial.py`; no se publican en la demo.
 

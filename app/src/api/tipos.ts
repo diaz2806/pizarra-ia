@@ -318,6 +318,16 @@ export interface FisicoJugador {
   sprints: number
 }
 
+/** Un jugador en el seguimiento (`GET /api/partidos/{id}/jugadores/{jid}/seguimiento`). */
+export interface SeguimientoDeJugador {
+  lado: 'local' | 'visitante'
+  dorsal: number
+  nombre: string
+  /** % de sus fotogramas en cada celda de 24 × 16, en sus coordenadas. */
+  calor: { fotogramas: number; celdas: [number, number, number][] }
+  fisico: { distancia: number; punta: number; sprints: number } | null
+}
+
 /** Un tiro del partido (`GET /api/partidos/{id}/tiros`), sin la tanda de penaltis. */
 export interface TiroDePartido {
   periodo: number
@@ -636,6 +646,7 @@ export interface ClienteApi {
   colocacion(id: number, periodo: number, desde: number, hasta: number): Promise<Consulta<Colocacion> | null>
   presiones(id: number): Promise<Consulta<PresionDestacada[]> | null>
   fisico(id: number): Promise<Consulta<FisicoJugador[]> | null>
+  seguimientoDeJugador(id: number, jugadorId: number): Promise<Consulta<SeguimientoDeJugador | null> | null>
   jugador(id: number, jugadorId: number): Promise<Consulta<JugadorEnPartido>>
   /** La foto 360 de un evento; `null` si ese evento no tiene (no es un error). */
   foto360(id: number, eventoId: string): Promise<Consulta<Foto360> | null>

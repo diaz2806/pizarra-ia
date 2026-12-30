@@ -20,6 +20,7 @@ import { useConsulta } from '../../useConsulta'
 import { useTituloPagina } from '../../useTituloPagina'
 import { useFijarTorneo } from '../../useTorneo'
 import estilos from './Jugador.module.css'
+import PorDondeAnduvo from './PorDondeAnduvo'
 
 export default function Jugador() {
   const { id, jid } = useParams()
@@ -78,6 +79,7 @@ export default function Jugador() {
       <Cabecera jugador={jugador.datos} color={color} />
       <Cifras jugador={jugador} />
       <Cifras360 partido={partido} jugadorId={jugadorId} />
+      <PorDondeAnduvo partido={partido} jugadorId={jugadorId} color={color} />
       <Mapa jugador={jugador.datos} color={color} fuente={jugador.fuente} />
     </main>
   )
