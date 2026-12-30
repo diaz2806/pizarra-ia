@@ -194,11 +194,26 @@ def partido_de_statsbomb(meta, partidos):
     return None
 
 
-def jugadores_de_seguimiento(meta, rosters, partido_id, ids_seleccion, invertido, alineacion=()):
+def _mismo_jugador(nombre_pff, candidato):
+    """Si el nombre de PFF («Lionel Messi») es el jugador de StatsBomb: su apodo igual, o
+    todas sus palabras dentro del nombre completo («Lionel Andrés Messi Cuccittini»)."""
+    pff = _normal(nombre_pff).split()
+    if not pff:
+        return False
+    if candidato.get("apodo") and _normal(candidato["apodo"]).split() == pff:
+        return True
+    completo = set(_normal(candidato.get("nombre") or "").split())
+    return set(pff) <= completo
+
+
+def jugadores_de_seguimiento(meta, rosters, partido_id, ids_seleccion, invertido, alineacion=(), candidatos=()):
     """Las filas de `gold.seguimiento_jugador`.
 
     `ids_seleccion`: `(local_id, visitante_id)` de StatsBomb. `alineacion`:
-    `[{seleccion_id, dorsal, jugador_id}]` de StatsBomb, para poner su `jugador_id`.
+    `[{seleccion_id, dorsal, jugador_id}]` de StatsBomb (el once), para poner su
+    `jugador_id` por el dorsal. A los demás (los que entraron de cambio) se les busca por el
+    nombre entre los `candidatos` (`[{seleccion_id, jugador_id, nombre, apodo}]`, los
+    jugadores del partido en StatsBomb), solo si hay uno y solo uno que cuadre.
     """
     local_id, visitante_id = ids_seleccion
     casa_sb, fuera_sb = (visitante_id, local_id) if invertido else (local_id, visitante_id)
@@ -211,6 +226,14 @@ def jugadores_de_seguimiento(meta, rosters, partido_id, ids_seleccion, invertido
         if seleccion_id is None or clave in vistos:
             continue
         vistos.add(clave)
+        jugador_id = por_dorsal.get(clave)
+        if jugador_id is None:
+            cuadran = [
+                c["jugador_id"]
+                for c in candidatos
+                if c["seleccion_id"] == seleccion_id and _mismo_jugador(jugador["nombre"], c)
+            ]
+            jugador_id = cuadran[0] if len(set(cuadran)) == 1 else None
         filas.append(
             {
                 "partido_id": partido_id,
@@ -218,7 +241,7 @@ def jugadores_de_seguimiento(meta, rosters, partido_id, ids_seleccion, invertido
                 "dorsal": jugador["dorsal"],
                 "nombre": jugador["nombre"],
                 "portero": jugador["portero"],
-                "jugador_id": por_dorsal.get(clave),
+                "jugador_id": jugador_id,
             }
         )
     return filas
@@ -314,6 +337,23 @@ def cargar_carpeta(engine, carpeta, origen, aviso=print):
                 )
             )
         ]
+        # Quién jugó cada partido en StatsBomb (para los cambios, que no están en el once).
+        evento, jugador = modelo.evento.c, modelo.jugador.c
+        candidatos = [
+            dict(fila._mapping)
+            for fila in conexion.execute(
+                select(
+                    evento.partido_id,
+                    evento.seleccion_id,
+                    evento.jugador_id,
+                    jugador.nombre,
+                    jugador.apodo,
+                )
+                .distinct()
+                .join_from(modelo.evento, modelo.jugador, evento.jugador_id == jugador.id)
+                .where(evento.partido_id.in_([p["id"] for p in partidos]))
+            )
+        ]
     cargados = []
     for id_pff, tracking, ruta_meta, ruta_rosters in ficheros(carpeta):
         meta = leer_metadata(ruta_meta)
@@ -331,6 +371,7 @@ def cargar_carpeta(engine, carpeta, origen, aviso=print):
             (fila["local_id"], fila["visitante_id"]),
             invertido,
             [a for a in alineacion if a["partido_id"] == partido_id],
+            [c for c in candidatos if c["partido_id"] == partido_id],
         )
         guardar_seguimiento(engine, partido_id, filas, jugadores)
         aviso(f"PFF {id_pff} -> partido {partido_id}: {len(filas)} fotogramas")

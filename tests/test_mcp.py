@@ -48,7 +48,8 @@ HERRAMIENTAS_360 = {
     "presion": {"partido_id": FINAL, "seleccion": "Spain"},
     "linea_defensiva": {"partido_id": FINAL},
 }
-SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego"} | set(HERRAMIENTAS_360)
+# El seguimiento (ADR 0020) no está en la fixture de la final: «fisico» y «presiones» dan `aviso`.
+SIN_DATOS_EN_LA_FIXTURE = {"estilo_juego", "fisico", "presiones"} | set(HERRAMIENTAS_360)
 
 
 @pytest.fixture(scope="module")

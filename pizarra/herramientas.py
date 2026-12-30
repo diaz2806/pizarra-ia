@@ -336,6 +336,27 @@ HERRAMIENTAS = [
         limite=_entero(f"Jugadores como mucho; el máximo es {MAX_JUGADORES}.", 1),
     ),
     _herramienta(
+        "fisico",
+        "Lo que corrió cada jugador de un partido con seguimiento (solo las eliminatorias "
+        "del Mundial 2022), ya calculado: una fila por jugador con `lado` (`local` o "
+        "`visitante`), `dorsal`, `nombre`, `portero`, `distancia` (km), `punta` (velocidad "
+        "máxima en km/h) y `sprints` (rachas a 25 km/h o más), de más a menos distancia. "
+        "Si trae `aviso`, el partido no tiene seguimiento: no des ninguna cifra.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+    ),
+    _herramienta(
+        "presiones",
+        "Presiones destacadas de un partido con seguimiento (solo las eliminatorias del "
+        "Mundial 2022): cada momento en que 3 o más rivales estuvieron a menos de 5 m de "
+        "quien llevaba el balón. `presiona` (`local` o `visitante`), `periodo`, `desde` y "
+        "`hasta` (segundos de juego: el minuto es `desde` // 60 + 1), `jugadores` (los que "
+        "presionaban a la vez), `nombres` y `recupera` (si recuperaron el balón en 5 s). "
+        "Si trae `aviso`, el partido no tiene seguimiento: no des ninguna cifra.",
+        ["partido_id"],
+        partido_id=_PARTIDO_ID,
+    ),
+    _herramienta(
         "linea_defensiva",
         "Altura de la línea defensiva (datos 360) por `tramo` de 15 minutos y selección: "
         "`altura`, x media de 0 (su portería) a 120 de los cuatro defensas visibles más "
