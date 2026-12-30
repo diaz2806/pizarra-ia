@@ -603,14 +603,6 @@ async function caraACara(pagina, capturar) {
   await peligro.scrollIntoViewIfNeeded()
   await capturar('jugadores-xt', true)
 
-  // El mapa de tiros de la final: 3 goles y tiros de las dos selecciones.
-  const mapa = pagina.getByRole('img', { name: /^Mapa de tiros: \d+ tiros y 3 goles/ })
-  await mapa.waitFor({ timeout: 5000 })
-  if ((await mapa.locator('title', { hasText: /^Gol de / }).count()) !== 3) {
-    throw new Error('El mapa de tiros no marca los 3 goles de la final')
-  }
-  await mapa.scrollIntoViewIfNeeded()
-  await capturar('mapa-tiros', true)
 }
 
 // El chat: una propuesta, la camiseta del Analista trabajando y la respuesta con sello y fuentes.
@@ -1043,7 +1035,6 @@ const ESTADOS = [
   { nombre: 'partido-momentum', ruta: RUTAS.partido, recurso: 'metricas', forma: 'barras', pantallas: ['escritorio', 'movil'] },
   { nombre: 'partido-caraacara', ruta: RUTAS.partido, recurso: 'metricas', forma: 'filas', datos: true, pantallas: ['escritorio'] },
   { nombre: 'partido-jugadores', ruta: RUTAS.partido, recurso: 'xt-jugadores', forma: 'filas', datos: true, pantallas: ['escritorio'] },
-  { nombre: 'partido-tiros', ruta: RUTAS.partido, recurso: 'tiros', forma: 'campo', datos: true, pantallas: ['escritorio'] },
   { nombre: 'campo-red', ruta: RUTAS.partido, recurso: 'red-pases', forma: 'campo', capa: 'Red de pases', pantallas: ['escritorio'] },
   { nombre: 'campo-amenaza', ruta: RUTAS.partido, recurso: 'xt-zonas', forma: 'campo', capa: 'Amenaza', pantallas: ['escritorio'] },
   { nombre: 'jugador', ruta: RUTAS.jugador, recurso: 'jugador', forma: 'campo', pantallas: ['escritorio', 'movil'] },

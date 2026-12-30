@@ -10,13 +10,8 @@
     'momentum momentum momentum momentum momentum momentum momentum vest vest vest vest vest'
     'cara cara cara cara cara cara cara pregunta pregunta pregunta pregunta pregunta'
     'jugadores jugadores jugadores jugadores jugadores jugadores jugadores pregunta pregunta pregunta pregunta pregunta'
-    'tiros tiros tiros tiros tiros tiros tiros pregunta pregunta pregunta pregunta pregunta'
     'fisico fisico fisico fisico fisico fisico fisico pregunta pregunta pregunta pregunta pregunta';
   gap: var(--separacion);
-}
-
-.tiros {
-  grid-area: tiros;
 }
 
 .fisico {
@@ -136,7 +131,6 @@
       'momentum momentum'
       'vest cara'
       'jugadores jugadores'
-      'tiros tiros'
       'fisico fisico'
       'pregunta pregunta';
   }
