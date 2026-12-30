@@ -52,15 +52,51 @@
   color: var(--cal);
 }
 
+/* La barra: 44 px de alto para tocarla bien; la pista de 6 px va en medio. */
 .barra {
   position: relative;
+  display: flex;
+  align-items: center;
   flex: 1 1 320px;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.barra:focus-visible {
+  outline: 2px solid var(--amarilla);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.pista {
+  position: relative;
+  width: 100%;
   height: 6px;
   background: var(--linea);
   border-radius: 3px;
+  transition: height 120ms ease;
 }
 
-.barra i {
+.barra:hover .pista {
+  height: 8px;
+}
+
+/* El minuto al que se iría, sobre la barra. */
+.apuntado {
+  position: absolute;
+  bottom: 36px;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--grada-alta);
+  color: var(--cal);
+  font: 600 13px var(--cond);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.pista i {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--cal-tenue);
@@ -68,7 +104,7 @@
 }
 
 /* Un gol. */
-.barra s {
+.pista s {
   position: absolute;
   top: -5px;
   width: 3px;

@@ -11,7 +11,8 @@ METROS_X, METROS_Y = 105.0 / 120.0, 68.0 / 80.0
 DEFENSAS_LINEA = 4  # la línea defensiva: la x media de los cuatro de campo más retrasados
 RADIO_POSESION = 2.0  # m: quien está a menos del balón lo lleva
 RADIO_PRESION = 5.0  # m: rivales a menos de quien lleva el balón lo presionan
-HUECO_LINEA = 8.0  # unidades de StatsBomb (unos 7 m): más hueco en x entre dos jugadores, otra línea
+CUARTA_LINEA = 0.7  # el tercer hueco, frente al segundo, para partir en cuatro líneas
+HUECO_MINIMO = 3.0  # unidades de StatsBomb (unos 2,6 m): un hueco menor no separa líneas
 PRESION_FUERTE = 3  # rivales presionando a la vez para que cuente como presión destacada
 JUNTAR_PRESION = 1.0  # s: fotogramas de presión más separados son presiones distintas
 RECUPERA_EN = 5.0  # s: si en ese tiempo el balón es del que presiona, la presión lo recuperó
@@ -98,20 +99,23 @@ def lineas(jugadores, porteros=frozenset()):
 
 
 def dibujo(posiciones, porteros=frozenset()):
-    """El dibujo («4-4-2») de unas posiciones medias `[dorsal, x, y]`: los de campo, de
-    atrás adelante, en una línea nueva cada vez que hay más de `HUECO_LINEA` en `x`.
-    `None` sin jugadores de campo.
+    """El dibujo («4-3-3») de unas posiciones medias `[dorsal, x, y]`.
+
+    Los de campo, de atrás adelante, se parten en líneas por los huecos más grandes en `x`:
+    tres líneas, o cuatro si el tercer hueco es casi tan grande como el segundo
+    (`CUARTA_LINEA` veces y al menos `HUECO_MINIMO`), como en un 4-2-3-1. `None` con menos
+    de tres jugadores de campo.
     """
     campo = sorted(_de_campo(posiciones, porteros), key=lambda j: j[1])
-    if not campo:
+    if len(campo) < 3:
         return None
-    cuentas, anterior = [0], campo[0][1]
-    for jugador in campo:
-        if jugador[1] - anterior > HUECO_LINEA:
-            cuentas.append(0)
-        cuentas[-1] += 1
-        anterior = jugador[1]
-    return "-".join(str(c) for c in cuentas)
+    huecos = sorted(range(1, len(campo)), key=lambda i: campo[i][1] - campo[i - 1][1], reverse=True)
+    tamano = [campo[i][1] - campo[i - 1][1] for i in huecos]
+    cortes = huecos[:2]
+    if len(huecos) >= 3 and tamano[2] >= HUECO_MINIMO and tamano[2] >= CUARTA_LINEA * tamano[1]:
+        cortes = huecos[:3]
+    bordes = [0, *sorted(cortes), len(campo)]
+    return "-".join(str(bordes[i + 1] - bordes[i]) for i in range(len(bordes) - 1))
 
 
 def colocacion(fotogramas, porteros):
