@@ -255,6 +255,67 @@
   }
 }
 
+/* La celebración: papelillos desde la red y el rótulo «GOL» que entra y se va (500–1200 ms). */
+.golPapelillos rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: papelillo 0.7s cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+
+@keyframes papelillo {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(0.6);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--giro)) scale(1.1);
+  }
+}
+
+.golTexto {
+  fill: var(--amarilla);
+  stroke: var(--estadio);
+  stroke-width: 0.9px;
+  paint-order: stroke;
+  font: italic 800 15px var(--cond);
+  letter-spacing: 1.5px;
+  text-anchor: middle;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: rotuloGol 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) var(--gol-destello) both;
+  pointer-events: none;
+}
+
+@keyframes rotuloGol {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) skewX(-8deg);
+  }
+
+  35% {
+    opacity: 1;
+    transform: scale(1.12) skewX(-8deg);
+  }
+
+  75% {
+    opacity: 1;
+    transform: scale(1) skewX(-8deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.05) skewX(-8deg);
+  }
+}
+
 /* El balón (T803): lo mueve `Balon.tsx` con requestAnimationFrame, sin animaciones CSS. */
 .balon {
   fill: var(--cal);
@@ -470,6 +531,16 @@
   .golOnda {
     animation: none;
   }
+
+  /* Sin movimiento, ni papelillos ni rótulo que salta. */
+  .golPapelillos {
+    display: none;
+  }
+
+  .golTexto {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 @media (max-width: 768px) {
@@ -549,6 +620,12 @@
   stroke-width: 0.35;
 }
 
+/* La sombra de cada jugador bajo los focos: da volumen a los 22 sin tapar nada. */
+.sombra {
+  fill: #000;
+  opacity: 0.32;
+}
+
 .dorsalSeguido {
   font-size: 1.9px;
   font-weight: 700;
@@ -561,6 +638,7 @@
   fill: var(--cal);
   stroke: var(--estadio);
   stroke-width: 0.3;
+  filter: drop-shadow(0 0 0.9px rgb(255 255 255 / 0.9)) drop-shadow(0.4px 0.6px 0.3px rgb(0 0 0 / 0.5));
 }
 
 .tocable {
@@ -678,4 +756,262 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
+}
+
+/* El césped de noche (Cesped): luz de los focos, marcas y porterías. */
+.luzCampo {
+  pointer-events: none;
+}
+
+.puntos {
+  fill: var(--cal);
+  fill-opacity: 0.75;
+}
+
+.porterias path {
+  fill: none;
+  stroke: var(--cal);
+  stroke-width: 0.45;
+  stroke-linejoin: round;
+}
+
+/*
+ * Vista estadio: el campo se inclina como el plano de la cámara principal de la tele y, al
+ * fondo, aparece la grada. El marco mantiene su 3:2, así que no salta nada de la página.
+ */
+.marco.estadio {
+  perspective: 1000px;
+  perspective-origin: 50% -10%;
+  background: linear-gradient(180deg, #050b13 0%, #0a1624 40%, #0c1a10 100%);
+}
+
+.marco svg {
+  position: relative;
+  z-index: 1;
+  transform-origin: 50% 100%;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.marco.estadio svg {
+  transform: rotateX(34deg) scale(0.9);
+  box-shadow: 0 -8px 40px rgb(140 220 160 / 0.18);
+}
+
+.grada {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 21%;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.estadio .grada {
+  opacity: 1;
+}
+
+/* El cielo con el resplandor de los focos. */
+.cielo {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(40% 70% at 8% 0%, rgb(255 250 225 / 0.22), transparent 70%),
+    radial-gradient(40% 70% at 92% 0%, rgb(255 250 225 / 0.22), transparent 70%);
+}
+
+/* Torres de focos: una rejilla de bombillas en cada esquina. */
+.torre {
+  position: absolute;
+  z-index: 1;
+  top: 6%;
+  width: 7%;
+  aspect-ratio: 2.4;
+  border-radius: 2px;
+  background: radial-gradient(circle, #fffbe6 0 30%, transparent 38%) 0 0 / 20% 50%, #1b2633;
+  box-shadow:
+    0 0 18px 6px rgb(255 248 210 / 0.55),
+    0 0 60px 20px rgb(255 248 210 / 0.18);
+}
+
+.torre[data-lado='izquierda'] {
+  left: 3%;
+}
+
+.torre[data-lado='derecha'] {
+  right: 3%;
+}
+
+/* El público: dos mitades con el color de cada afición, hechas de cabezas en filas. */
+.publico {
+  position: absolute;
+  inset: 8% 0 16%;
+  overflow: hidden;
+  transform-origin: 50% 100%;
+}
+
+.aficion {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  opacity: 0.6;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / 160px 60px,
+    radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.22) 0 18%, transparent 24%) 1px 0 / 4px 4px,
+    radial-gradient(circle at 50% 45%, var(--aficion) 0 34%, transparent 42%) 0 2px / 4px 4px,
+    linear-gradient(180deg, #080f18, #142234);
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.5) 0%, #000 45%);
+  animation: ola 2.4s ease-in-out infinite alternate;
+}
+
+.aficion[data-lado='local'] {
+  left: 0;
+  --aficion: var(--aficion-local);
+}
+
+.aficion[data-lado='visitante'] {
+  right: 0;
+  --aficion: var(--aficion-visitante);
+  animation-delay: -1.2s;
+}
+
+@keyframes ola {
+  to {
+    background-position:
+      0 0,
+      1px -1px,
+      0 1px,
+      0 0;
+  }
+}
+
+.flash {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px 2px rgb(255 255 255 / 0.8);
+  opacity: 0;
+  animation: flash var(--ritmo) steps(1, end) infinite;
+}
+
+@keyframes flash {
+  0%,
+  94% {
+    opacity: 0;
+  }
+
+  95% {
+    opacity: 1;
+  }
+}
+
+/* Las vallas LED a pie de campo: una franja que corre con los colores de los dos equipos. */
+.vallas {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  bottom: 2%;
+  height: 12%;
+  border-radius: 1px;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, var(--aficion-local), #0f1e2e 30%, #0f1e2e 70%, var(--aficion-visitante)) 0 0 / 200% 100%;
+  box-shadow: 0 0 14px rgb(255 255 255 / 0.12);
+  opacity: 0.8;
+  animation: vallas 6s linear infinite;
+}
+
+@keyframes vallas {
+  to {
+    background-position:
+      0 0,
+      -200% 0;
+  }
+}
+
+/* ¡Gol! La grada salta, los flashes se disparan y las vallas se encienden. */
+.estalla .publico {
+  animation: salta 0.32s ease-in-out 4 alternate;
+}
+
+.estalla .aficion {
+  opacity: 0.95;
+}
+
+.estalla .flash {
+  animation-duration: 0.45s;
+}
+
+.estalla .vallas {
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px),
+    var(--color-gol);
+  box-shadow: 0 0 28px var(--color-gol);
+  opacity: 1;
+  animation: parpadeo 0.18s steps(2) 6;
+}
+
+@keyframes salta {
+  to {
+    transform: translateY(-4%) scaleY(1.04);
+  }
+}
+
+@keyframes parpadeo {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* El brillo del gol en el borde del campo, con el color de la selección que marca. */
+.brilloGol {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 2px var(--color-gol),
+    inset 0 0 60px var(--color-gol);
+  opacity: 0;
+  animation: brilloGol 1.3s ease-out 0.45s both;
+}
+
+@keyframes brilloGol {
+  15% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marco svg {
+    transition: none;
+  }
+
+  .aficion,
+  .flash,
+  .vallas,
+  .estalla .publico,
+  .estalla .vallas,
+  .brilloGol {
+    animation: none;
+  }
+
+  .flash {
+    opacity: 0.6;
+  }
+}
+
+/* Los avisos, esqueletos y notas van por encima del campo (que ahora tiene su propia capa). */
+.carga,
+.aviso,
+.nota360,
+.nota360Oculta {
+  z-index: 3;
 }

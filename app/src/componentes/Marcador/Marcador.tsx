@@ -86,6 +86,10 @@ export default function Marcador({
         {nombreSeleccion(local)} {golesLocal}, {nombreSeleccion(visitante)} {golesVisitante}
         {tanda && `. Pasa ${nombreSeleccion(pasa ?? '')} en los penaltis, ${tanda.local} a ${tanda.visitante}`}
       </h1>
+      {/* Cada gol del replay cruza el rótulo con un destello, como en la tele. */}
+      {enReplay && golesLocal + golesVisitante > 0 && (
+        <span key={`b${golesLocal + golesVisitante}`} className={estilos.brillo} aria-hidden="true" />
+      )}
       <div className={estilos.equipo} style={{ borderLeftColor: colorLocal }}>
         <Bandera seleccion={local} />
         <div>

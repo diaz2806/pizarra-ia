@@ -199,6 +199,11 @@ async function seguimiento(pagina, base, capturar) {
   const presiones = pagina.getByRole('region', { name: 'Presiones del partido' }).getByRole('button')
   await presiones.first().waitFor({ timeout: 5000 })
   await capturar('seguimiento', true)
+  // Los 22 en la vista estadio, con la grada al fondo.
+  await boton('Estadio').click()
+  await pagina.waitForTimeout(1000)
+  await capturar('seguimiento-estadio')
+  await boton('Estadio').click()
   // Espacios (de quién es cada trozo del campo) y estelas (los últimos 2 s de cada uno).
   await boton('Líneas').click()
   await boton('Espacios').click()
@@ -334,6 +339,12 @@ async function replay(pagina, capturar) {
     }
   })
   await capturar('gol')
+  // El mismo gol en la vista estadio: la grada estalla y el borde se ilumina.
+  await boton('Estadio').click()
+  await pagina.waitForTimeout(1000)
+  if ((await pagina.locator('[data-estadio]').count()) !== 1) throw new Error('Estadio: el campo no ha pasado a la vista estadio')
+  await capturar('gol-estadio')
+  await boton('Estadio').click()
   // La secuencia sigue su curso: el marcador cambia y la cola queda libre.
   await pagina.evaluate(() => sessionStorage.removeItem('pizarra:congela-gol'))
   await pagina.waitForFunction(() => document.querySelector('h1').textContent.includes('España 1'))

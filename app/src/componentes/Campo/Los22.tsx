@@ -293,6 +293,7 @@ function Los22({ vivo, lados, seguimiento, presion = true, lineas = false, espac
             >
               <title>{jugador.nombre}</title>
               <circle r={3.2} fill="transparent" />
+              <ellipse className={estilos.sombra} cx={0.5} cy={0.9} rx={2} ry={1.2} />
               <circle className={`${estilos.seguido} ${jugador.portero ? estilos.portero360 : ''}`} r={1.9} fill={color} />
               <text className={estilos.dorsalSeguido} fill={textoSobre(color)} aria-hidden="true">
                 {dorsal}

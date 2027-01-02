@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, type Partido } from '../../api'
@@ -13,6 +13,7 @@ import estilos from './Campo.module.css'
 import Amenaza from './Amenaza'
 import Balon from './Balon'
 import Cesped from './Cesped'
+import Grada from './Grada'
 import JugadaGol from './JugadaGol'
 import Jugadas from './Jugadas'
 import { lados } from './lados'
@@ -61,6 +62,8 @@ export default function Campo({
   // «Vista 360» (T3204, ADR 0018): solo si el partido tiene datos 360 y no en el modo televisión.
   const tiene360 = useTiene360(partido) && !tele
   const [vista360, setVista360] = useState(false)
+  const [estadio, setEstadio] = useVistaEstadio()
+  const marco = useRef<HTMLDivElement>(null)
   // Si el partido tiene seguimiento (ADR 0020), los 22 se ven siempre en Jugadas y Tiros.
   const seguimiento = useSeguimiento(id)
   const ver22 = seguimiento !== null && (capa === 'Jugadas' || capa === 'Tiros')
@@ -107,6 +110,22 @@ export default function Campo({
   const iGol = golActivo ? replay.recientes.findIndex((jugada) => jugada.n === golActivo.n) : -1
   const iPase = iGol >= 0 ? paseDelTiro(replay.recientes, iGol) : undefined
   const previo = iPase === undefined ? undefined : replay.recientes[iPase]
+  const colorGol = golActivo ? campo.colorDe(golActivo.seleccion) : undefined
+  // Con el gol, la cámara tiembla un instante (justo cuando el balón entra).
+  useEffect(() => {
+    if (!golActivo || !marco.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    marco.current.animate?.(
+      [
+        { translate: '0 0' },
+        { translate: '-5px 3px' },
+        { translate: '4px -3px' },
+        { translate: '-3px -2px' },
+        { translate: '2px 2px' },
+        { translate: '0 0' },
+      ],
+      { duration: 420, delay: 480, easing: 'ease-out' },
+    )
+  }, [golActivo?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const ocultas = new Set<number>()
   if (golActivo) ocultas.add(golActivo.n)
   if (previo) ocultas.add(previo.n)
@@ -136,6 +155,11 @@ export default function Campo({
             </button>
           ))}
         </Opciones>
+        <Opciones nombre="Vista">
+          <button type="button" aria-pressed={estadio} onClick={() => setEstadio(!estadio)}>
+            Estadio
+          </button>
+        </Opciones>
         {tiene360 && seguimiento === null && (
           <Opciones nombre="Vista 360">
             <button type="button" aria-pressed={vista360} onClick={() => setVista360(!vista360)}>
@@ -145,7 +169,12 @@ export default function Campo({
         )}
       </div>
 
-      <div className={`${estilos.marco} ${tele ? estilos.tele : ''}`}>
+      <div
+        ref={marco}
+        className={`${estilos.marco} ${tele ? estilos.tele : ''} ${estadio ? estilos.estadio : ''}`}
+        data-estadio={estadio || undefined}
+      >
+        <Grada colores={colores} estalla={golActivo !== undefined} colorGol={colorGol} />
         <svg viewBox="0 0 120 80" role="group" aria-label={resumen}>
           <Cesped apagado={enAmenaza} />
           <text className={estilos.sentido} x={117} y={77} textAnchor="end">
@@ -202,6 +231,14 @@ export default function Campo({
           {/* La jugada del gol, ~1,2 s: pase, tiro, destello en la portería y red que vibra. */}
           {golActivo && <JugadaGol key={golActivo.n} gol={golActivo} previo={previo} lados={campo} />}
         </svg>
+        {golActivo && (
+          <div
+            key={golActivo.n}
+            className={estilos.brilloGol}
+            style={{ '--color-gol': colorGol } as CSSProperties}
+            aria-hidden="true"
+          />
+        )}
         {cargandoCapa && (
           <div className={estilos.carga}>
             <Hueco forma="campo" texto={`Cargando ${nombreCapa}…`} />
@@ -381,4 +418,31 @@ function Opciones({ nombre, children }: { nombre: string; children: ReactNode })
       {children}
     </div>
   )
+}
+
+const CLAVE_ESTADIO = 'pizarra:vista-estadio'
+
+/**
+ * La vista estadio, recordada en este navegador. Empieza encendida, salvo en las capturas
+ * automáticas (`navigator.webdriver`), que comparan el campo plano.
+ */
+function useVistaEstadio(): [boolean, (valor: boolean) => void] {
+  const [estadio, setEstadio] = useState(() => {
+    try {
+      const guardado = localStorage.getItem(CLAVE_ESTADIO)
+      if (guardado !== null) return guardado === '1'
+    } catch {
+      // Sin almacenamiento: el valor por defecto.
+    }
+    return !navigator.webdriver
+  })
+  const cambiar = (valor: boolean) => {
+    setEstadio(valor)
+    try {
+      localStorage.setItem(CLAVE_ESTADIO, valor ? '1' : '0')
+    } catch {
+      // Sin almacenamiento, solo dura esta visita.
+    }
+  }
+  return [estadio, cambiar]
 }

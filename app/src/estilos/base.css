@@ -193,3 +193,57 @@ h1[tabindex='-1']:focus {
     transition: none !important;
   }
 }
+
+/*
+ * Noche de final: cuatro haces de luz desde las torres de los focos, detrás de todo,
+ * que se mecen muy despacio. Decoración pura: sin eventos, sin contenido y quieta si
+ * el sistema pide menos movimiento.
+ */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  top: -20vh;
+  width: 70vw;
+  height: 110vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    conic-gradient(from 168deg at 50% 0%, transparent 0deg, rgb(255 255 240 / 0.07) 8deg, transparent 16deg),
+    conic-gradient(from 182deg at 50% 0%, transparent 0deg, rgb(255 255 240 / 0.05) 6deg, transparent 12deg);
+  filter: blur(18px);
+  animation: haz 14s ease-in-out infinite alternate;
+}
+
+body::before {
+  left: -25vw;
+  transform-origin: 50% 0;
+  --giro: -22deg;
+}
+
+body::after {
+  right: -25vw;
+  transform-origin: 50% 0;
+  --giro: 22deg;
+  animation-delay: -7s;
+}
+
+@keyframes haz {
+  from {
+    transform: rotate(calc(var(--giro) - 3deg));
+    opacity: 0.8;
+  }
+
+  to {
+    transform: rotate(calc(var(--giro) + 3deg));
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    animation: none;
+    transform: rotate(var(--giro));
+  }
+}

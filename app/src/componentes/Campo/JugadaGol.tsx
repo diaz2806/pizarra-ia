@@ -9,6 +9,14 @@ import type { Lados } from './lados'
 const PALOS: [number, number] = [36, 44]
 /** Separación entre las tres líneas de la red, hacia dentro del campo. */
 const HONDO_RED = 1.4
+/** Papelillos del gol: salen de la portería en abanico, con su ángulo y su distancia. */
+const PAPELILLOS = Array.from({ length: 34 }, (_, i) => ({
+  angulo: ((i * 137.508) % 180) - 90, // repartidos sin agruparse (ángulo áureo)
+  lejos: 10 + ((i * 53) % 17),
+  giro: (i * 97) % 360,
+  retraso: (i % 6) * 18,
+  color: i % 3,
+}))
 
 /** Los tiempos de `TIEMPOS` llegan al CSS como variables: una sola fuente de verdad. */
 const tiempos = {
@@ -60,6 +68,7 @@ export default function JugadaGol({
     )
   }
   const origen = gol.x !== null && gol.y !== null ? lados.punto(gol.seleccion, gol.x, gol.y) : null
+  const colores = [lados.colorDe(gol.seleccion), 'var(--amarilla)', 'var(--cal)']
 
   return (
     <g data-gol-activo={gol.n} aria-hidden="true" style={tiempos}>
@@ -99,6 +108,35 @@ export default function JugadaGol({
       </g>
       <circle className={estilos.golDestello} cx={metaX} cy={metaY} r={14} fill="var(--amarilla)" />
       <circle className={estilos.golOnda} cx={metaX} cy={metaY} r={8} />
+      {/* Los papelillos salen de la red hacia el campo, en los colores de quien marca. */}
+      <g className={estilos.golPapelillos}>
+        {PAPELILLOS.map((p, i) => {
+          const radianes = (p.angulo * Math.PI) / 180
+          const dx = Math.cos(radianes) * p.lejos * haciaDentro
+          const dy = Math.sin(radianes) * p.lejos
+          return (
+            <rect
+              key={i}
+              x={metaX - 0.45}
+              y={metaY - 0.25}
+              width={0.9}
+              height={0.5}
+              fill={colores[p.color]}
+              style={
+                {
+                  '--dx': `${dx}px`,
+                  '--dy': `${dy}px`,
+                  '--giro': `${p.giro + 360}deg`,
+                  animationDelay: `calc(var(--gol-destello) + ${p.retraso}ms)`,
+                } as CSSProperties
+              }
+            />
+          )
+        })}
+      </g>
+      <text className={estilos.golTexto} x={60} y={44}>
+        GOL
+      </text>
     </g>
   )
 }

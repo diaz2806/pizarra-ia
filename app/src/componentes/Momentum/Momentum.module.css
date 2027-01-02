@@ -98,3 +98,26 @@
     stroke-width: 6px;
   }
 }
+
+/* Las barras crecen desde la línea central al llegar los datos. */
+.crece {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: crece 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.crece[data-arriba] {
+  transform-origin: 50% 100%;
+}
+
+@keyframes crece {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crece {
+    animation: none;
+  }
+}

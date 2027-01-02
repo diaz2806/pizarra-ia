@@ -67,3 +67,41 @@
   font-size: 13px;
   text-align: center;
 }
+
+/* Cada barra se llena desde el centro hacia fuera, una detrás de otra. */
+.lado {
+  animation: llena 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 100% 50%;
+}
+
+.lado + .lado {
+  transform-origin: 0 50%;
+}
+
+li:nth-child(2) .lado {
+  animation-delay: 80ms;
+}
+
+li:nth-child(3) .lado {
+  animation-delay: 160ms;
+}
+
+li:nth-child(4) .lado {
+  animation-delay: 240ms;
+}
+
+li:nth-child(5) .lado {
+  animation-delay: 320ms;
+}
+
+@keyframes llena {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lado {
+    animation: none;
+  }
+}
