@@ -78,8 +78,8 @@ export default function Momentum({
               <title>
                 {`Tramo ${tramo}: ${sigla(partido.local)} ${entero(local)}, ${sigla(partido.visitante)} ${entero(visitante)}`}
               </title>
-              <rect x={x} y={CENTRO - alto(local)} width={BARRA} height={alto(local)} rx="2" fill={colorLocal} />
-              <rect x={x} y={CENTRO} width={BARRA} height={alto(visitante)} rx="2" fill={colorVisitante} />
+              <rect className={estilos.crece} data-arriba="" style={{ animationDelay: `${i * 70}ms` }} x={x} y={CENTRO - alto(local)} width={BARRA} height={alto(local)} rx="2" fill={colorLocal} />
+              <rect className={estilos.crece} style={{ animationDelay: `${i * 70}ms` }} x={x} y={CENTRO} width={BARRA} height={alto(visitante)} rx="2" fill={colorVisitante} />
               <text className={estilos.cifra} x={x + BARRA / 2} y={CENTRO - MEDIA - 8} textAnchor="middle">
                 {entero(local)}
               </text>

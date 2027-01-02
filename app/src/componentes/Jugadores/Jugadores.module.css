@@ -70,7 +70,28 @@
 .relleno {
   display: block;
   height: 100%;
+  transform-origin: 0 50%;
   transition: width 300ms ease-out; /* base.css la detiene con prefers-reduced-motion */
+  animation: rellena 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Al aparecer, cada barra se llena desde la izquierda, en cascada por filas. */
+li:nth-child(2) .relleno { animation-delay: 40ms; }
+li:nth-child(3) .relleno { animation-delay: 80ms; }
+li:nth-child(4) .relleno { animation-delay: 120ms; }
+li:nth-child(5) .relleno { animation-delay: 160ms; }
+li:nth-child(n + 6) .relleno { animation-delay: 200ms; }
+
+@keyframes rellena {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .relleno {
+    animation: none;
+  }
 }
 
 @media (max-width: 768px) {

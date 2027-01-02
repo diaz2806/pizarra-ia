@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
 import { api, type MetricaTramo, type Partido } from '../../api'
@@ -78,7 +78,22 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
     .at(-1)
 
   return (
-    <section className={`panel ${estilos.final}`} aria-labelledby="final-destacada">
+    <section
+      className={`panel ${estilos.final}`}
+      aria-labelledby="final-destacada"
+      style={
+        {
+          '--color-local': coloresPartido(partido.local, partido.visitante)[0],
+          '--color-visitante': coloresPartido(partido.local, partido.visitante)[1],
+        } as CSSProperties
+      }
+    >
+      {/* El escenario: el césped en perspectiva, los focos y la luz de cada afición. */}
+      <div className={estilos.escenario} aria-hidden="true">
+        <div className={estilos.cesped} />
+        <div className={estilos.foco} data-lado="izquierda" />
+        <div className={estilos.foco} data-lado="derecha" />
+      </div>
       <div className="con-fuente">
         <h2 id="final-destacada">
           Partido destacado
