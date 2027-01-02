@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type Alerta, type EventoReplay, type Respuesta } from '../api'
 import { claveDeAlerta, explicacionDe } from './clave'
 import { useSecuenciaGol } from './gol'
+import { anotar, type Momento } from './momentos'
+import { useMomentos } from './useMomentos'
 import { esGol, esTiro, TANDA } from './juego'
 
 export const VELOCIDADES = [1, 10, 30] as const
@@ -43,6 +45,8 @@ function flujoVacio() {
   return {
     jugadas: [] as Jugada[],
     tiros: [] as Jugada[],
+    /** Tarjetas y cambios (los cambios seguidos de una selección, en un solo cartel). */
+    momentos: [] as Momento[],
     alertas: [] as AlertaDelReplay[],
     /** Explicaciones que el Analista ha hecho solo, por `claveDeAlerta`. */
     explicaciones: {} as Record<string, Respuesta>,
@@ -163,6 +167,7 @@ export function useReplay(id: number) {
           }
           datos.jugadas.push(jugada)
           if (esTiro(jugada)) datos.tiros.push(jugada)
+          anotar(datos.momentos, jugada)
         },
         alAlerta: (alerta) =>
           datos.alertas.push({ ...alerta, t: ultimo()?.t ?? 0, periodo: ultimo()?.periodo ?? 1 }),
@@ -282,6 +287,8 @@ export function useReplay(id: number) {
   const segundos = actual && actual.minuto * 60 + actual.segundo + Math.floor(t - actual.t)
   const goles = tirados.filter((tiro) => tiro.periodo !== TANDA && esGol(tiro))
   const secuencia = useSecuenciaGol(goles, { t, ventana, salto })
+  const momentos = flujo.current.momentos
+  const momento = useMomentos(momentos.slice(0, empezado ? hasta(momentos, t) : 0), { t, ventana, salto })
 
   return {
     estado,
@@ -311,6 +318,8 @@ export function useReplay(id: number) {
     golesVisibles: goles.filter((gol) => !secuencia.pendientes.has(gol.n)),
     /** La secuencia del gol: cuál se orquesta, cuál fue el último y cuáles esperan. */
     secuencia,
+    /** La tarjeta o el cambio que El campo canta ahora mismo. */
+    momento,
     /** Reloj del balón: se lee en `requestAnimationFrame`, no cambia con cada render. */
     vivo: vivo.current,
     alertas: alertas.slice(0, empezado ? hasta(alertas, t) : 0),

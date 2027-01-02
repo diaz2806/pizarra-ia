@@ -800,7 +800,7 @@
 .grada {
   position: absolute;
   inset: 0 0 auto;
-  height: 21%;
+  height: 19%;
   opacity: 0;
   transition: opacity 0.6s ease;
   pointer-events: none;
@@ -810,35 +810,11 @@
   opacity: 1;
 }
 
-/* El cielo con el resplandor de los focos. */
+/* La noche sobre la grada: una bruma clara, sin focos que se vean. */
 .cielo {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(40% 70% at 8% 0%, rgb(255 250 225 / 0.22), transparent 70%),
-    radial-gradient(40% 70% at 92% 0%, rgb(255 250 225 / 0.22), transparent 70%);
-}
-
-/* Torres de focos: una rejilla de bombillas en cada esquina. */
-.torre {
-  position: absolute;
-  z-index: 1;
-  top: 6%;
-  width: 7%;
-  aspect-ratio: 2.4;
-  border-radius: 2px;
-  background: radial-gradient(circle, #fffbe6 0 30%, transparent 38%) 0 0 / 20% 50%, #1b2633;
-  box-shadow:
-    0 0 18px 6px rgb(255 248 210 / 0.55),
-    0 0 60px 20px rgb(255 248 210 / 0.18);
-}
-
-.torre[data-lado='izquierda'] {
-  left: 3%;
-}
-
-.torre[data-lado='derecha'] {
-  right: 3%;
+  background: radial-gradient(70% 90% at 50% 0%, rgb(190 215 240 / 0.1), transparent 75%);
 }
 
 /* El público: dos mitades con el color de cada afición, hechas de cabezas en filas. */
@@ -854,13 +830,13 @@
   top: 0;
   bottom: 0;
   width: 50%;
-  opacity: 0.6;
+  opacity: 0.42;
+  filter: blur(0.6px);
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / 160px 60px,
-    radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.22) 0 18%, transparent 24%) 1px 0 / 4px 4px,
-    radial-gradient(circle at 50% 45%, var(--aficion) 0 34%, transparent 42%) 0 2px / 4px 4px,
-    linear-gradient(180deg, #080f18, #142234);
-  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.5) 0%, #000 45%);
+    repeating-linear-gradient(180deg, transparent 0 5px, rgb(4 8 14 / 0.55) 5px 6px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='80'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.55 0.9' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.02 0 0 0 0 0.04 0 0 0 0 0.07 0 0 0 -1.6 0.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E") 0 0 / 200px 80px,
+    linear-gradient(180deg, color-mix(in srgb, var(--aficion) 35%, #0a1420), color-mix(in srgb, var(--aficion) 60%, #0a1420));
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, #000 55%);
   animation: ola 2.4s ease-in-out infinite alternate;
 }
 
@@ -879,31 +855,8 @@
   to {
     background-position:
       0 0,
-      1px -1px,
-      0 1px,
+      2px -1px,
       0 0;
-  }
-}
-
-.flash {
-  position: absolute;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 6px 2px rgb(255 255 255 / 0.8);
-  opacity: 0;
-  animation: flash var(--ritmo) steps(1, end) infinite;
-}
-
-@keyframes flash {
-  0%,
-  94% {
-    opacity: 0;
-  }
-
-  95% {
-    opacity: 1;
   }
 }
 
@@ -912,8 +865,8 @@
   position: absolute;
   left: 13%;
   right: 13%;
-  bottom: 2%;
-  height: 12%;
+  bottom: 0;
+  height: 11%;
   border-radius: 1px;
   background:
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 1px, transparent 1px 3px),
@@ -931,17 +884,14 @@
   }
 }
 
-/* ¡Gol! La grada salta, los flashes se disparan y las vallas se encienden. */
+/* ¡Gol! La grada salta y se ilumina, y las vallas se encienden. */
 .estalla .publico {
   animation: salta 0.32s ease-in-out 4 alternate;
 }
 
 .estalla .aficion {
-  opacity: 0.95;
-}
-
-.estalla .flash {
-  animation-duration: 0.45s;
+  opacity: 0.9;
+  filter: brightness(1.35);
 }
 
 .estalla .vallas {
@@ -995,16 +945,11 @@
   }
 
   .aficion,
-  .flash,
   .vallas,
   .estalla .publico,
   .estalla .vallas,
   .brilloGol {
     animation: none;
-  }
-
-  .flash {
-    opacity: 0.6;
   }
 }
 
@@ -1014,4 +959,48 @@
 .nota360,
 .nota360Oculta {
   z-index: 3;
+}
+
+/* El sitio de la tarjeta: la carta pequeña y un latido a su alrededor. */
+.sitioTarjeta rect {
+  fill: var(--amarilla);
+  stroke: var(--estadio);
+  stroke-width: 0.25;
+}
+
+.sitioTarjeta[data-tarjeta='segunda'] rect,
+.sitioTarjeta[data-tarjeta='roja'] rect {
+  fill: var(--roja);
+}
+
+.latidoTarjeta {
+  fill: none;
+  stroke: var(--amarilla);
+  stroke-width: 0.4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: latidoTarjeta 0.9s ease-out 3;
+}
+
+.sitioTarjeta[data-tarjeta='segunda'] .latidoTarjeta,
+.sitioTarjeta[data-tarjeta='roja'] .latidoTarjeta {
+  stroke: var(--roja);
+}
+
+@keyframes latidoTarjeta {
+  from {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latidoTarjeta {
+    animation: none;
+  }
 }

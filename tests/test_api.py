@@ -272,6 +272,14 @@ def test_replay_emite_los_eventos_y_las_alertas_de_gol(crear, datos):
     ]
     tiros = [e for e in eventos if e["resultado"] == "Goal" and e["tipo"] == "Shot"]
     assert len(tiros) == 3 and all(t["xg"] and t["jugador"] for t in tiros)
+    # Los cambios dicen quién entra y las faltas, su tarjeta: la app los celebra en el campo.
+    cambios = [e for e in eventos if e["tipo"] == "Substitution"]
+    assert ("Álvaro Borja Morata Martín", "Mikel Oyarzabal Ugarte") in [
+        (c["jugador"], c["entra"]) for c in cambios
+    ]
+    assert all(e["entra"] is None for e in eventos if e["tipo"] != "Substitution")
+    tarjetas = [(e["minuto"], e["jugador"]) for e in eventos if e["resultado"] == "Yellow Card"]
+    assert tarjetas == [(24, "Harry Kane"), (29, "Daniel Olmo Carvajal"), (52, "John Stones"), (90, "Ollie Watkins")]
     assert recibidos[-1] == ("fin", {})
     # Espera lo que dura el juego entre la velocidad pedida.
     assert 5 < sum(esperas) < 7

@@ -82,6 +82,8 @@ CAMPOS_EVENTO = {
     "fin_y": "fin_y",
     "xg": "shot_statsbomb_xg",
     "resultado": "resultado",
+    # En un `Substitution`, quien entra (`jugador` es quien sale); `None` en el resto.
+    "entra": "substitution_replacement",
     # Con él la app pide la foto 360 del evento (ADR 0018); `None` si el origen no lo trae.
     "evento_id": "id",
 }
