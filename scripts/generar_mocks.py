@@ -226,7 +226,13 @@ def replay(base):
     mensajes, alertas = [], []
     for evento in ReplaySource(eventos, velocidad=1, dormir=lambda _: None):
         datos = {campo: evento.get(columna) for campo, columna in CAMPOS_EVENTO.items()}
-        datos["resultado"] = evento.get("shot_outcome") or evento.get("pass_outcome")
+        # Como la API: el *outcome* o, en faltas y conductas, la tarjeta.
+        datos["resultado"] = (
+            evento.get("shot_outcome")
+            or evento.get("pass_outcome")
+            or evento.get("foul_committed_card")
+            or evento.get("bad_behaviour_card")
+        )
         mensajes.append({"evento": "evento", "datos": datos})
         for alerta in observador.procesar(evento):
             alertas.append(alerta)

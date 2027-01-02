@@ -88,11 +88,9 @@ export default function FinalDestacada({ partido }: { partido: Partido }) {
         } as CSSProperties
       }
     >
-      {/* El escenario: el césped en perspectiva, los focos y la luz de cada afición. */}
+      {/* El escenario: el césped en perspectiva y la luz de cada afición. */}
       <div className={estilos.escenario} aria-hidden="true">
         <div className={estilos.cesped} />
-        <div className={estilos.foco} data-lado="izquierda" />
-        <div className={estilos.foco} data-lado="derecha" />
       </div>
       <div className="con-fuente">
         <h2 id="final-destacada">

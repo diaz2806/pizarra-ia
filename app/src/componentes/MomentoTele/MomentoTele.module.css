@@ -1,0 +1,312 @@
+/*
+ * Los rótulos de la tele para tarjetas y cambios (MomentoTele). Van encima del campo, fuera
+ * del SVG: no se inclinan con la vista estadio, como un grafismo de retransmisión.
+ * Duran ~2,6 s (DURA_MOMENTO): entran, aguantan y salen solos.
+ */
+.tarjeta,
+.cambio {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ---------- Tarjeta: la carta gira hacia la cámara y el rótulo entra a su lado ---------- */
+.tarjeta {
+  left: 5%;
+  bottom: 15%;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  perspective: 500px;
+  animation: seVa 2.6s ease-in both;
+}
+
+.cartas {
+  position: relative;
+  width: 46px;
+  height: 64px;
+}
+
+.carta {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  transform-origin: 50% 100%;
+  box-shadow:
+    0 10px 24px rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  overflow: hidden;
+  animation: saleCarta 0.75s cubic-bezier(0.2, 1.5, 0.45, 1) both;
+}
+
+.carta[data-color='amarilla'] {
+  background: linear-gradient(160deg, #ffe066, var(--amarilla) 45%, #d9a800);
+}
+
+.carta[data-color='roja'] {
+  background: linear-gradient(160deg, #ff7076, var(--roja) 45%, #b3262b);
+}
+
+/* El brillo del plástico al girar. */
+.carta::after {
+  content: '';
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 0.65) 50%, transparent 60%);
+  animation: brilloCarta 0.9s ease-out 0.5s both;
+}
+
+/* En la segunda amarilla, la roja sale de detrás de la amarilla. */
+[data-tarjeta='segunda'] .carta[data-color='amarilla'] {
+  animation-name: saleCarta, apartaAmarilla;
+  animation-duration: 0.75s, 0.5s;
+  animation-delay: 0s, 0.7s;
+  animation-fill-mode: both, forwards;
+}
+
+[data-tarjeta='segunda'] .carta[data-color='roja'] {
+  animation-delay: 0.75s;
+}
+
+@keyframes saleCarta {
+  0% {
+    opacity: 0;
+    transform: translateY(60px) rotateX(75deg) rotateZ(-22deg) scale(0.6);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateX(0) rotateZ(-7deg) scale(1);
+  }
+}
+
+@keyframes apartaAmarilla {
+  to {
+    transform: translate(-18px, 4px) rotateZ(-18deg) scale(0.92);
+    filter: brightness(0.8);
+  }
+}
+
+@keyframes brilloCarta {
+  from {
+    transform: translateX(-60%);
+  }
+
+  to {
+    transform: translateX(60%);
+  }
+}
+
+.rotulo {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 16px 8px 12px;
+  border-left: 4px solid var(--color-equipo);
+  border-radius: 0 var(--radio-dato) var(--radio-dato) 0;
+  background: linear-gradient(90deg, rgb(10 20 32 / 0.96), rgb(15 30 46 / 0.88));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  clip-path: inset(0 100% 0 0);
+  animation: abreRotulo 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+}
+
+.rotulo svg {
+  width: 24px;
+  height: 16px;
+}
+
+.quien {
+  font: 700 22px/1.1 var(--cond);
+  color: var(--cal);
+}
+
+.que {
+  grid-column: 1 / -1;
+  font: 600 var(--texto-sm) var(--cond);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--cal-tenue);
+}
+
+[data-tarjeta='amarilla'] .que {
+  color: var(--amarilla);
+}
+
+[data-tarjeta='segunda'] .que,
+[data-tarjeta='roja'] .que {
+  color: var(--roja-texto);
+}
+
+@keyframes abreRotulo {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ---------- Cambio: el cartel luminoso del cuarto árbitro ---------- */
+.cambio {
+  left: 50%;
+  bottom: 14%;
+  transform: translateX(-50%);
+  animation: seVa 2.6s ease-in both;
+}
+
+.cartel {
+  min-width: 220px;
+  padding: 10px 18px 12px;
+  border-radius: 8px;
+  border: 2px solid #2b3440;
+  border-top: 4px solid var(--color-equipo);
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.05) 0 35%, transparent 40%) 0 0 / 4px 4px,
+    linear-gradient(180deg, #0b0f14, #05080b);
+  box-shadow:
+    0 14px 34px rgb(0 0 0 / 0.6),
+    0 0 0 1px rgb(255 255 255 / 0.06) inset;
+  animation: subeCartel 0.6s cubic-bezier(0.2, 1.4, 0.45, 1) both;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font: 700 var(--texto-md) var(--cond);
+  letter-spacing: 1px;
+  color: var(--cal);
+}
+
+.cabecera svg {
+  width: 21px;
+  height: 14px;
+}
+
+.minuto {
+  margin-left: auto;
+  color: var(--amarilla);
+}
+
+.cambio ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cambio li {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+  opacity: 0;
+  animation: enciendeFila 0.35s steps(3, end) both;
+}
+
+.cambio li + li {
+  border-top: 1px dashed rgb(255 255 255 / 0.12);
+}
+
+/* Los nombres, como luces LED. */
+.entra,
+.sale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 22px/1.1 var(--cond);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.entra {
+  color: #4ee38a;
+  text-shadow: 0 0 8px rgb(78 227 138 / 0.75);
+}
+
+.sale {
+  color: var(--roja-texto);
+  text-shadow: 0 0 8px rgb(255 138 142 / 0.7);
+}
+
+.flecha {
+  font-size: 14px;
+  animation: late 0.6s ease-in-out 0.8s 3 alternate;
+}
+
+@keyframes subeCartel {
+  0% {
+    opacity: 0;
+    transform: translateY(80px) rotateZ(-3deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateZ(0);
+  }
+}
+
+@keyframes enciendeFila {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes late {
+  to {
+    transform: translateY(-3px);
+  }
+}
+
+/* Los dos se van igual: aguantan y, al final, bajan y se desvanecen. */
+@keyframes seVa {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .quien,
+  .entra,
+  .sale {
+    font-size: 17px;
+  }
+
+  .cartas {
+    width: 34px;
+    height: 48px;
+  }
+
+  .cartel {
+    min-width: 170px;
+    padding: 8px 12px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarjeta,
+  .cambio,
+  .carta,
+  .carta::after,
+  .rotulo,
+  .cartel,
+  .cambio li,
+  .flecha {
+    animation: none;
+  }
+
+  .rotulo {
+    clip-path: none;
+  }
+
+  .cambio li {
+    opacity: 1;
+  }
+}

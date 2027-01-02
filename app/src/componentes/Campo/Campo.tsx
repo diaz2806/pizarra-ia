@@ -15,6 +15,7 @@ import Balon from './Balon'
 import Cesped from './Cesped'
 import Grada from './Grada'
 import JugadaGol from './JugadaGol'
+import MomentoTele from '../MomentoTele/MomentoTele'
 import Jugadas from './Jugadas'
 import { lados } from './lados'
 import Colocacion from './Colocacion'
@@ -111,6 +112,7 @@ export default function Campo({
   const iPase = iGol >= 0 ? paseDelTiro(replay.recientes, iGol) : undefined
   const previo = iPase === undefined ? undefined : replay.recientes[iPase]
   const colorGol = golActivo ? campo.colorDe(golActivo.seleccion) : undefined
+  const momento = replay.estado === 'sin-empezar' ? undefined : replay.momento
   // Con el gol, la cámara tiembla un instante (justo cuando el balón entra).
   useEffect(() => {
     if (!golActivo || !marco.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -155,18 +157,17 @@ export default function Campo({
             </button>
           ))}
         </Opciones>
+        {/* Un solo grupo para las dos formas de ver el campo: en el móvil ocupan una fila. */}
         <Opciones nombre="Vista">
           <button type="button" aria-pressed={estadio} onClick={() => setEstadio(!estadio)}>
             Estadio
           </button>
-        </Opciones>
-        {tiene360 && seguimiento === null && (
-          <Opciones nombre="Vista 360">
+          {tiene360 && seguimiento === null && (
             <button type="button" aria-pressed={vista360} onClick={() => setVista360(!vista360)}>
               Vista 360
             </button>
-          </Opciones>
-        )}
+          )}
+        </Opciones>
       </div>
 
       <div
@@ -230,7 +231,21 @@ export default function Campo({
           )}
           {/* La jugada del gol, ~1,2 s: pase, tiro, destello en la portería y red que vibra. */}
           {golActivo && <JugadaGol key={golActivo.n} gol={golActivo} previo={previo} lados={campo} />}
+          {/* Dónde se vio la tarjeta: un latido en el sitio de la falta. */}
+          {momento?.clase === 'tarjeta' && momento.jugada.x !== null && momento.jugada.y !== null && (
+            <g
+              key={`t${momento.n}`}
+              className={estilos.sitioTarjeta}
+              data-tarjeta={momento.tarjeta}
+              transform={`translate(${campo.punto(momento.jugada.seleccion, momento.jugada.x, momento.jugada.y).join(' ')})`}
+              aria-hidden="true"
+            >
+              <circle className={estilos.latidoTarjeta} r={2.2} />
+              <rect x={-0.9} y={-1.3} width={1.8} height={2.6} rx={0.3} />
+            </g>
+          )}
         </svg>
+        {momento && <MomentoTele momento={momento} color={campo.colorDe(momento.jugada.seleccion)} />}
         {golActivo && (
           <div
             key={golActivo.n}

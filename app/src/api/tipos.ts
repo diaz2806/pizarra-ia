@@ -513,6 +513,8 @@ export interface EventoReplay {
   resultado: string | null
   /** Id del evento en Gold: con él se pide su foto 360. `null`/ausente si el origen no lo trae. */
   evento_id?: string | null
+  /** En un `Substitution`, quien entra (`jugador` es quien sale). */
+  entra?: string | null
 }
 
 /** Tipos de alerta que el Vestuario trata de forma propia (el resto se pintan en genérico). */

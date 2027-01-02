@@ -106,7 +106,7 @@ async function atajos(pagina, fallos) {
 // hacia atrás de minuto en minuto y, al acabar, se devuelve al minuto de partida.
 async function vista360(pagina, capturar) {
   const donde = `${pagina.viewportSize().width} px`
-  const interruptor = pagina.getByRole('group', { name: 'Vista 360' }).getByRole('button', { name: 'Vista 360' })
+  const interruptor = pagina.getByRole('group', { name: 'Vista' }).getByRole('button', { name: 'Vista 360' })
   if ((await interruptor.count()) !== 1) throw new Error(`Vista 360 (${donde}): falta el interruptor`)
   if ((await pagina.locator('[data-vista360]').count()) !== 0) throw new Error(`Vista 360 (${donde}): se pinta sin pulsar el interruptor`)
   let atras = 0
@@ -189,7 +189,7 @@ async function seguimiento(pagina, base, capturar) {
     )
   await visibles()
   await boton('Pausar').click()
-  if ((await pagina.getByRole('group', { name: 'Vista 360' }).count()) !== 0) throw new Error('Seguimiento: no debería ofrecer la Vista 360')
+  if ((await pagina.getByRole('button', { name: 'Vista 360', exact: true }).count()) !== 0) throw new Error('Seguimiento: no debería ofrecer la Vista 360')
   if ((await boton('Red de pases').count()) !== 0) throw new Error('Seguimiento: la red de pases debería ser «Colocación»')
   const nombres = await pagina.locator('[data-capa="seguimiento"] g[data-lado] > title').allTextContents()
   if (!nombres.includes('Lamine Yamal')) throw new Error('Seguimiento: los puntos no llevan el nombre del jugador')
@@ -1368,6 +1368,50 @@ async function marcadorAlAbrir(navegador, base, fallos) {
   await pagina.close()
 }
 
+// Tarjetas y cambios: el replay canta la amarilla de Kane (24') con su rótulo y el doble
+// cambio de España del 67' con el cartel del cuarto árbitro. La marca `pizarra:congela-momento`
+// lo deja en pantalla y las animaciones se adelantan a 1,4 s, con todo ya entrado.
+// Capturas `partido-tarjeta-<pantalla>` y `partido-cambio-<pantalla>`.
+async function momentosDelPartido(navegador, base, fallos) {
+  for (const [pantalla, viewport] of [
+    ['escritorio', PANTALLAS.escritorio],
+    ['movil', PANTALLAS.movil],
+  ]) {
+    const pagina = await navegador.newPage({ viewport })
+    try {
+      for (const [clase, minuto, texto] of [
+        ['tarjeta', 23, 'Kane'],
+        ['cambio', 66, 'Oyarzabal'],
+      ]) {
+        await pagina.goto(`${base}/partido/3943043?minuto=${minuto}`, { waitUntil: 'networkidle' })
+        await pagina.evaluate(() => sessionStorage.setItem('pizarra:congela-momento', '1'))
+        await pagina.locator('[data-descargado="true"]').waitFor({ timeout: 60_000 })
+        await pagina.getByRole('button', { name: '×10', exact: true }).click()
+        await pagina.getByRole('button', { name: 'Reproducir', exact: true }).click()
+        const momento = pagina.locator(`[data-momento="${clase}"]`)
+        await momento.waitFor({ timeout: 30_000 })
+        await pagina.getByRole('button', { name: 'Pausar', exact: true }).click()
+        await pagina.evaluate(() => {
+          // Solo las del rótulo y el sitio de la tarjeta: el resto del campo sigue como está.
+          for (const animacion of document.getAnimations()) {
+            if (!animacion.effect?.target?.closest?.('[data-momento], g[data-tarjeta]')) continue
+            animacion.pause()
+            animacion.currentTime = 1400
+          }
+        })
+        const dice = await momento.textContent()
+        if (!dice.includes(texto)) fallos.push(`${clase} ${pantalla}: el rótulo dice «${dice}», sin «${texto}»`)
+        await momento.scrollIntoViewIfNeeded()
+        await pagina.screenshot({ path: `${destino}partido-${clase}-${pantalla}.png` })
+        await pagina.evaluate(() => sessionStorage.removeItem('pizarra:congela-momento'))
+      }
+    } catch (error) {
+      fallos.push(`tarjetas y cambios ${pantalla}: ${error.message}`)
+    }
+    await pagina.close()
+  }
+}
+
 // Modo televisión (T1003): F lo activa (Playwright no entra en pantalla completa real: vale el
 // respaldo del viewport), el rótulo de la última alerta se ve, los controles se esconden a los 3 s
 // y vuelven al mover el ratón, y Esc sale. Capturas `partido-tele-escritorio-fhd` (1920 × 1080),
@@ -1754,6 +1798,7 @@ try {
     if (pantalla === 'escritorio') {
       await momentoEnlazado(navegador, `${base}/partido/3943043?minuto=73`, 'normal', fallos)
       await marcadorAlAbrir(navegador, base, fallos)
+      await momentosDelPartido(navegador, base, fallos)
     }
     if (pantalla === 'escritorio' && process.argv.includes('--entero')) {
       await pagina.goto(base + RUTAS.partido, { waitUntil: 'networkidle' })
